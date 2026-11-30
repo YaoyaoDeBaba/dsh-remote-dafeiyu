@@ -22058,13 +22058,13 @@ function initializeContext(params) {
     external: params?.external ?? void 0
   };
 }
-function handleUnrepresentable(schema, ctx, json13, params, message) {
+function handleUnrepresentable(schema, ctx, json12, params, message) {
   const result2 = typeof ctx.unrepresentable === "function" ? ctx.unrepresentable({ zodSchema: schema, path: params.path, message }) : ctx.unrepresentable;
   if (result2 === "any")
     return false;
   if (result2 === void 0 || result2 === "throw")
     throw new Error(message);
-  Object.assign(json13, result2);
+  Object.assign(json12, result2);
   return true;
 }
 function processSchema(schema, ctx, _params = { path: [], schemaPath: [] }) {
@@ -22300,12 +22300,12 @@ function foldObjects(members2) {
   }
   return folded;
 }
-function foldIntersection(json13) {
-  const allOf = json13.allOf;
+function foldIntersection(json12) {
+  const allOf = json12.allOf;
   if (!Array.isArray(allOf) || allOf.length < 2)
     return;
   for (const key of FOLDABLE_KEYS)
-    if (key in json13)
+    if (key in json12)
       return;
   const unions = allOf.filter((m) => UNION_KEYS.some((k) => Array.isArray(m[k])));
   let folded = null;
@@ -22324,8 +22324,8 @@ function foldIntersection(json13) {
   }
   if (!folded)
     return;
-  delete json13.allOf;
-  assignProps(json13, folded);
+  delete json12.allOf;
+  assignProps(json12, folded);
 }
 function finalize(ctx, schema) {
   const root = ctx.seen.get(schema);
@@ -22407,20 +22407,20 @@ function finalize(ctx, schema) {
     if (ctx.intersections.length) {
       const carriers = /* @__PURE__ */ new Map();
       for (const seen of ctx.seen.values()) {
-        for (const json13 of [seen.schema, seen.def]) {
-          const allOf = json13?.allOf;
+        for (const json12 of [seen.schema, seen.def]) {
+          const allOf = json12?.allOf;
           if (!Array.isArray(allOf))
             continue;
           const existing = carriers.get(allOf);
           if (existing)
-            existing.push(json13);
+            existing.push(json12);
           else
-            carriers.set(allOf, [json13]);
+            carriers.set(allOf, [json12]);
         }
       }
       for (const allOf of ctx.intersections) {
-        for (const json13 of carriers.get(allOf) ?? [])
-          foldIntersection(json13);
+        for (const json12 of carriers.get(allOf) ?? [])
+          foldIntersection(json12);
       }
     }
   }
@@ -22655,29 +22655,29 @@ var exactPatterns = /* @__PURE__ */ new Map([
 ]);
 var exactPattern = (p) => exactPatterns.get(p) ?? p;
 var stringProcessor = (schema, ctx, _json, _params) => {
-  const json13 = _json;
-  json13.type = "string";
+  const json12 = _json;
+  json12.type = "string";
   const { minimum, maximum, format, patterns, contentEncoding, laxFormat } = aggregateChecks(schema);
   if (typeof minimum === "number")
-    json13.minLength = minimum;
+    json12.minLength = minimum;
   if (typeof maximum === "number")
-    json13.maxLength = maximum;
+    json12.maxLength = maximum;
   if (format) {
-    json13.format = formatMap[format] ?? format;
-    if (json13.format === "")
-      delete json13.format;
+    json12.format = formatMap[format] ?? format;
+    if (json12.format === "")
+      delete json12.format;
     if (format === "time" || laxFormat) {
-      delete json13.format;
+      delete json12.format;
     }
   }
   if (contentEncoding)
-    json13.contentEncoding = contentEncoding;
+    json12.contentEncoding = contentEncoding;
   if (patterns && patterns.size > 0) {
     const patternList = [...patterns].map(exactPattern);
     if (patternList.length === 1)
-      json13.pattern = patternList[0].source;
+      json12.pattern = patternList[0].source;
     else if (patternList.length > 1) {
-      json13.allOf = [
+      json12.allOf = [
         ...patternList.map((regex) => ({
           ...ctx.target === "draft-07" || ctx.target === "draft-04" || ctx.target === "openapi-3.0" ? { type: "string" } : {},
           pattern: regex.source
@@ -22687,31 +22687,31 @@ var stringProcessor = (schema, ctx, _json, _params) => {
   }
 };
 var numberProcessor = (schema, ctx, _json, params) => {
-  const json13 = _json;
+  const json12 = _json;
   const { minimum, maximum, multipleOf, exclusiveMaximum, exclusiveMinimum, isInt } = aggregateChecks(schema);
-  json13.type = isInt ? "integer" : "number";
+  json12.type = isInt ? "integer" : "number";
   const exMin = typeof exclusiveMinimum === "number" && exclusiveMinimum >= (minimum ?? Number.NEGATIVE_INFINITY);
   const exMax = typeof exclusiveMaximum === "number" && exclusiveMaximum <= (maximum ?? Number.POSITIVE_INFINITY);
   const legacy = ctx.target === "draft-04" || ctx.target === "openapi-3.0";
   if (exMin) {
     if (legacy) {
-      json13.minimum = exclusiveMinimum;
-      json13.exclusiveMinimum = true;
+      json12.minimum = exclusiveMinimum;
+      json12.exclusiveMinimum = true;
     } else {
-      json13.exclusiveMinimum = exclusiveMinimum;
+      json12.exclusiveMinimum = exclusiveMinimum;
     }
   } else if (typeof minimum === "number") {
-    json13.minimum = minimum;
+    json12.minimum = minimum;
   }
   if (exMax) {
     if (legacy) {
-      json13.maximum = exclusiveMaximum;
-      json13.exclusiveMaximum = true;
+      json12.maximum = exclusiveMaximum;
+      json12.exclusiveMaximum = true;
     } else {
-      json13.exclusiveMaximum = exclusiveMaximum;
+      json12.exclusiveMaximum = exclusiveMaximum;
     }
   } else if (typeof maximum === "number") {
-    json13.maximum = maximum;
+    json12.maximum = maximum;
   }
   if (multipleOf) {
     const divisors = /* @__PURE__ */ new Set();
@@ -22719,75 +22719,75 @@ var numberProcessor = (schema, ctx, _json, params) => {
       if (Number.isFinite(divisor) && divisor !== 0)
         divisors.add(Math.abs(divisor));
       else
-        handleUnrepresentable(schema, ctx, json13, params, `A multipleOf divisor of ${divisor} cannot be represented in JSON Schema`);
+        handleUnrepresentable(schema, ctx, json12, params, `A multipleOf divisor of ${divisor} cannot be represented in JSON Schema`);
     }
     const [first, ...rest] = divisors;
     if (first !== void 0)
-      json13.multipleOf = first;
+      json12.multipleOf = first;
     if (rest.length)
-      json13.allOf = [...json13.allOf ?? [], ...rest.map((m) => ({ multipleOf: m }))];
+      json12.allOf = [...json12.allOf ?? [], ...rest.map((m) => ({ multipleOf: m }))];
   }
 };
-var booleanProcessor = (_schema, _ctx, json13, _params) => {
-  json13.type = "boolean";
+var booleanProcessor = (_schema, _ctx, json12, _params) => {
+  json12.type = "boolean";
 };
-var bigintProcessor = (schema, ctx, json13, params) => {
-  handleUnrepresentable(schema, ctx, json13, params, "BigInt cannot be represented in JSON Schema");
+var bigintProcessor = (schema, ctx, json12, params) => {
+  handleUnrepresentable(schema, ctx, json12, params, "BigInt cannot be represented in JSON Schema");
 };
-var symbolProcessor = (schema, ctx, json13, params) => {
-  handleUnrepresentable(schema, ctx, json13, params, "Symbols cannot be represented in JSON Schema");
+var symbolProcessor = (schema, ctx, json12, params) => {
+  handleUnrepresentable(schema, ctx, json12, params, "Symbols cannot be represented in JSON Schema");
 };
-var nullProcessor = (_schema, ctx, json13, _params) => {
+var nullProcessor = (_schema, ctx, json12, _params) => {
   if (ctx.target === "openapi-3.0") {
-    json13.type = "string";
-    json13.nullable = true;
-    json13.enum = [null];
+    json12.type = "string";
+    json12.nullable = true;
+    json12.enum = [null];
   } else {
-    json13.type = "null";
+    json12.type = "null";
   }
 };
-var undefinedProcessor = (schema, ctx, json13, params) => {
-  handleUnrepresentable(schema, ctx, json13, params, "Undefined cannot be represented in JSON Schema");
+var undefinedProcessor = (schema, ctx, json12, params) => {
+  handleUnrepresentable(schema, ctx, json12, params, "Undefined cannot be represented in JSON Schema");
 };
-var voidProcessor = (schema, ctx, json13, params) => {
-  handleUnrepresentable(schema, ctx, json13, params, "Void cannot be represented in JSON Schema");
+var voidProcessor = (schema, ctx, json12, params) => {
+  handleUnrepresentable(schema, ctx, json12, params, "Void cannot be represented in JSON Schema");
 };
-var neverProcessor = (_schema, _ctx, json13, _params) => {
-  json13.not = {};
+var neverProcessor = (_schema, _ctx, json12, _params) => {
+  json12.not = {};
 };
 var anyProcessor = (_schema, _ctx, _json, _params) => {
 };
 var unknownProcessor = (_schema, _ctx, _json, _params) => {
 };
-var dateProcessor = (schema, ctx, json13, params) => {
-  handleUnrepresentable(schema, ctx, json13, params, "Date cannot be represented in JSON Schema");
+var dateProcessor = (schema, ctx, json12, params) => {
+  handleUnrepresentable(schema, ctx, json12, params, "Date cannot be represented in JSON Schema");
 };
-var enumProcessor = (schema, _ctx, json13, _params) => {
+var enumProcessor = (schema, _ctx, json12, _params) => {
   const def = schema._zod.def;
   const values = getEnumValues(def.entries);
   if (values.length === 0) {
-    json13.not = {};
+    json12.not = {};
     return;
   }
   if (values.every((v) => typeof v === "number"))
-    json13.type = "number";
+    json12.type = "number";
   if (values.every((v) => typeof v === "string"))
-    json13.type = "string";
-  json13.enum = values;
+    json12.type = "string";
+  json12.enum = values;
 };
-var literalProcessor = (schema, ctx, json13, params) => {
+var literalProcessor = (schema, ctx, json12, params) => {
   const def = schema._zod.def;
   if (def.values.length === 0) {
-    json13.not = {};
+    json12.not = {};
     return;
   }
   const vals = [];
   for (const val of def.values) {
     if (val === void 0) {
-      if (handleUnrepresentable(schema, ctx, json13, params, "Literal `undefined` cannot be represented in JSON Schema"))
+      if (handleUnrepresentable(schema, ctx, json12, params, "Literal `undefined` cannot be represented in JSON Schema"))
         return;
     } else if (typeof val === "bigint") {
-      if (handleUnrepresentable(schema, ctx, json13, params, "BigInt literals cannot be represented in JSON Schema"))
+      if (handleUnrepresentable(schema, ctx, json12, params, "BigInt literals cannot be represented in JSON Schema"))
         return;
       vals.push(Number(val));
     } else {
@@ -22797,37 +22797,37 @@ var literalProcessor = (schema, ctx, json13, params) => {
   if (vals.length === 0) {
   } else if (vals.length === 1) {
     const val = vals[0];
-    json13.type = val === null ? "null" : typeof val;
+    json12.type = val === null ? "null" : typeof val;
     if (ctx.target === "draft-04" || ctx.target === "openapi-3.0") {
-      json13.enum = [val];
+      json12.enum = [val];
     } else {
-      json13.const = val;
+      json12.const = val;
     }
   } else {
     if (vals.every((v) => typeof v === "number"))
-      json13.type = "number";
+      json12.type = "number";
     if (vals.every((v) => typeof v === "string"))
-      json13.type = "string";
+      json12.type = "string";
     if (vals.every((v) => typeof v === "boolean"))
-      json13.type = "boolean";
+      json12.type = "boolean";
     if (vals.every((v) => v === null))
-      json13.type = "null";
-    json13.enum = vals;
+      json12.type = "null";
+    json12.enum = vals;
   }
 };
-var nanProcessor = (schema, ctx, json13, params) => {
-  handleUnrepresentable(schema, ctx, json13, params, "NaN cannot be represented in JSON Schema");
+var nanProcessor = (schema, ctx, json12, params) => {
+  handleUnrepresentable(schema, ctx, json12, params, "NaN cannot be represented in JSON Schema");
 };
-var templateLiteralProcessor = (schema, _ctx, json13, _params) => {
-  const _json = json13;
+var templateLiteralProcessor = (schema, _ctx, json12, _params) => {
+  const _json = json12;
   const pattern = schema._zod.pattern;
   if (!pattern)
     throw new Error("Pattern not found in template literal");
   _json.type = "string";
   _json.pattern = pattern.source;
 };
-var fileProcessor = (schema, _ctx, json13, _params) => {
-  const _json = json13;
+var fileProcessor = (schema, _ctx, json12, _params) => {
+  const _json = json12;
   _json.type = "string";
   _json.format = "binary";
   _json.contentEncoding = "binary";
@@ -22845,34 +22845,34 @@ var fileProcessor = (schema, _ctx, json13, _params) => {
   else
     _json.anyOf = mime.map((m) => ({ contentMediaType: m }));
 };
-var successProcessor = (_schema, _ctx, json13, _params) => {
-  json13.type = "boolean";
+var successProcessor = (_schema, _ctx, json12, _params) => {
+  json12.type = "boolean";
 };
-var customProcessor = (schema, ctx, json13, params) => {
-  handleUnrepresentable(schema, ctx, json13, params, "Custom types cannot be represented in JSON Schema");
+var customProcessor = (schema, ctx, json12, params) => {
+  handleUnrepresentable(schema, ctx, json12, params, "Custom types cannot be represented in JSON Schema");
 };
-var functionProcessor = (schema, ctx, json13, params) => {
-  handleUnrepresentable(schema, ctx, json13, params, "Function types cannot be represented in JSON Schema");
+var functionProcessor = (schema, ctx, json12, params) => {
+  handleUnrepresentable(schema, ctx, json12, params, "Function types cannot be represented in JSON Schema");
 };
-var transformProcessor = (schema, ctx, json13, params) => {
-  handleUnrepresentable(schema, ctx, json13, params, "Transforms cannot be represented in JSON Schema");
+var transformProcessor = (schema, ctx, json12, params) => {
+  handleUnrepresentable(schema, ctx, json12, params, "Transforms cannot be represented in JSON Schema");
 };
-var mapProcessor = (schema, ctx, json13, params) => {
-  handleUnrepresentable(schema, ctx, json13, params, "Map cannot be represented in JSON Schema");
+var mapProcessor = (schema, ctx, json12, params) => {
+  handleUnrepresentable(schema, ctx, json12, params, "Map cannot be represented in JSON Schema");
 };
-var setProcessor = (schema, ctx, json13, params) => {
-  handleUnrepresentable(schema, ctx, json13, params, "Set cannot be represented in JSON Schema");
+var setProcessor = (schema, ctx, json12, params) => {
+  handleUnrepresentable(schema, ctx, json12, params, "Set cannot be represented in JSON Schema");
 };
 var arrayProcessor = (schema, ctx, _json, params) => {
-  const json13 = _json;
+  const json12 = _json;
   const def = schema._zod.def;
   const { minimum, maximum } = aggregateChecks(schema);
   if (typeof minimum === "number")
-    json13.minItems = minimum;
+    json12.minItems = minimum;
   if (typeof maximum === "number")
-    json13.maxItems = maximum;
-  json13.type = "array";
-  json13.items = processSchema(def.element, ctx, {
+    json12.maxItems = maximum;
+  json12.type = "array";
+  json12.items = processSchema(def.element, ctx, {
     ...params,
     path: [...params.path, "items"]
   });
@@ -22888,17 +22888,17 @@ function inputOptin(schema) {
   return schema._zod.optin;
 }
 var objectProcessor = (schema, ctx, _json, params) => {
-  const json13 = _json;
+  const json12 = _json;
   const def = schema._zod.def;
   const shape = def.shape;
   const symbolKeys = Object.getOwnPropertySymbols(shape);
-  if (symbolKeys.length && handleUnrepresentable(schema, ctx, json13, params, "Symbol keys cannot be represented in JSON Schema")) {
+  if (symbolKeys.length && handleUnrepresentable(schema, ctx, json12, params, "Symbol keys cannot be represented in JSON Schema")) {
     return;
   }
-  json13.type = "object";
-  json13.properties = {};
+  json12.type = "object";
+  json12.properties = {};
   for (const key in shape) {
-    assignProp(json13.properties, key, processSchema(shape[key], ctx, {
+    assignProp(json12.properties, key, processSchema(shape[key], ctx, {
       ...params,
       path: [...params.path, "properties", key]
     }));
@@ -22911,21 +22911,21 @@ var objectProcessor = (schema, ctx, _json, params) => {
     }
   }
   if (requiredKeys.length > 0) {
-    json13.required = requiredKeys;
+    json12.required = requiredKeys;
   }
   if (def.catchall?._zod.def.type === "never") {
-    json13.additionalProperties = false;
+    json12.additionalProperties = false;
   } else if (!def.catchall) {
     if (ctx.io === "output")
-      json13.additionalProperties = false;
+      json12.additionalProperties = false;
   } else if (def.catchall) {
-    json13.additionalProperties = processSchema(def.catchall, ctx, {
+    json12.additionalProperties = processSchema(def.catchall, ctx, {
       ...params,
       path: [...params.path, "additionalProperties"]
     });
   }
 };
-var unionProcessor = (schema, ctx, json13, params) => {
+var unionProcessor = (schema, ctx, json12, params) => {
   const def = schema._zod.def;
   const isExclusive = def.inclusive === false;
   const options = def.options.map((x, i) => processSchema(x, ctx, {
@@ -22933,12 +22933,12 @@ var unionProcessor = (schema, ctx, json13, params) => {
     path: [...params.path, isExclusive ? "oneOf" : "anyOf", i]
   }));
   if (isExclusive) {
-    json13.oneOf = options;
+    json12.oneOf = options;
   } else {
-    json13.anyOf = options;
+    json12.anyOf = options;
   }
 };
-var intersectionProcessor = (schema, ctx, json13, params) => {
+var intersectionProcessor = (schema, ctx, json12, params) => {
   const def = schema._zod.def;
   const a = processSchema(def.left, ctx, {
     ...params,
@@ -22953,13 +22953,13 @@ var intersectionProcessor = (schema, ctx, json13, params) => {
     ...isSimpleIntersection(a) ? a.allOf : [a],
     ...isSimpleIntersection(b) ? b.allOf : [b]
   ];
-  json13.allOf = allOf;
+  json12.allOf = allOf;
   ctx.intersections.push(allOf);
 };
 var tupleProcessor = (schema, ctx, _json, params) => {
-  const json13 = _json;
+  const json12 = _json;
   const def = schema._zod.def;
-  json13.type = "array";
+  json12.type = "array";
   const prefixPath = ctx.target === "draft-2020-12" ? "prefixItems" : "items";
   const restPath = ctx.target === "draft-2020-12" ? "items" : ctx.target === "openapi-3.0" ? "items" : "additionalItems";
   const prefixItems = def.items.map((x, i) => processSchema(x, ctx, {
@@ -22981,70 +22981,70 @@ var tupleProcessor = (schema, ctx, _json, params) => {
   const maxItems = def.items.length;
   const isClosed = !def.rest;
   if (ctx.target === "draft-2020-12") {
-    json13.prefixItems = prefixItems;
+    json12.prefixItems = prefixItems;
     if (isClosed) {
-      json13.items = false;
+      json12.items = false;
     } else if (rest) {
-      json13.items = rest;
+      json12.items = rest;
     }
     if (minItems > 0)
-      json13.minItems = minItems;
+      json12.minItems = minItems;
     if (isClosed)
-      json13.maxItems = maxItems;
+      json12.maxItems = maxItems;
   } else if (ctx.target === "openapi-3.0") {
-    json13.items = {
+    json12.items = {
       anyOf: prefixItems
     };
     if (rest) {
-      json13.items.anyOf.push(rest);
+      json12.items.anyOf.push(rest);
     }
     if (minItems > 0)
-      json13.minItems = minItems;
+      json12.minItems = minItems;
     if (isClosed)
-      json13.maxItems = maxItems;
+      json12.maxItems = maxItems;
   } else {
-    json13.items = prefixItems;
+    json12.items = prefixItems;
     if (isClosed) {
-      json13.additionalItems = false;
+      json12.additionalItems = false;
     } else if (rest) {
-      json13.additionalItems = rest;
+      json12.additionalItems = rest;
     }
     if (minItems > 0)
-      json13.minItems = minItems;
+      json12.minItems = minItems;
     if (isClosed)
-      json13.maxItems = maxItems;
+      json12.maxItems = maxItems;
   }
   const { minimum, maximum } = aggregateChecks(schema);
   if (typeof minimum === "number")
-    json13.minItems = minimum;
+    json12.minItems = minimum;
   if (typeof maximum === "number")
-    json13.maxItems = maximum;
+    json12.maxItems = maximum;
 };
-function stringifyKeyNames(bySchema, json13, visited) {
-  if (json13.$ref) {
-    if (visited.has(json13))
-      return json13;
-    visited.add(json13);
-    const def = bySchema.get(json13)?.def;
+function stringifyKeyNames(bySchema, json12, visited) {
+  if (json12.$ref) {
+    if (visited.has(json12))
+      return json12;
+    visited.add(json12);
+    const def = bySchema.get(json12)?.def;
     if (!def)
-      return json13;
+      return json12;
     const inlined = stringifyKeyNames(bySchema, def, visited);
-    return inlined === def ? json13 : inlined;
+    return inlined === def ? json12 : inlined;
   }
   for (const keyword of ["anyOf", "oneOf"]) {
-    const branches = json13[keyword];
+    const branches = json12[keyword];
     if (!Array.isArray(branches))
       continue;
     const mapped = branches.map((branch) => stringifyKeyNames(bySchema, branch, visited));
     if (mapped.some((branch, i) => branch !== branches[i]))
-      json13 = { ...json13, [keyword]: mapped };
+      json12 = { ...json12, [keyword]: mapped };
   }
-  const types = Array.isArray(json13.type) ? json13.type : [json13.type];
+  const types = Array.isArray(json12.type) ? json12.type : [json12.type];
   const numericType = !types.includes("string") && types.some((t) => t === "number" || t === "integer");
-  const values = json13.enum ?? (json13.const !== void 0 ? [json13.const] : void 0);
+  const values = json12.enum ?? (json12.const !== void 0 ? [json12.const] : void 0);
   if (!numericType && !values?.some((v) => typeof v === "number"))
-    return json13;
-  const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, format, id, ...rest } = json13;
+    return json12;
+  const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, format, id, ...rest } = json12;
   if (rest.enum)
     rest.enum = rest.enum.map((v) => typeof v === "number" ? String(v) : v);
   else if (typeof rest.const === "number")
@@ -23084,9 +23084,9 @@ function rewriteKeyNames(ctx) {
   }
 }
 var recordProcessor = (schema, ctx, _json, params) => {
-  const json13 = _json;
+  const json12 = _json;
   const def = schema._zod.def;
-  json13.type = "object";
+  json12.type = "object";
   const keyType = def.keyType;
   const patterns = aggregateChecks(keyType).patterns;
   if (def.mode === "loose" && patterns && patterns.size > 0) {
@@ -23094,13 +23094,13 @@ var recordProcessor = (schema, ctx, _json, params) => {
       ...params,
       path: [...params.path, "patternProperties", "*"]
     });
-    json13.patternProperties = {};
+    json12.patternProperties = {};
     for (const pattern of patterns) {
-      assignProp(json13.patternProperties, exactPattern(pattern).source, valueSchema);
+      assignProp(json12.patternProperties, exactPattern(pattern).source, valueSchema);
     }
   } else {
     if (ctx.target === "draft-07" || ctx.target === "draft-2020-12") {
-      json13.propertyNames = processSchema(def.keyType, ctx, {
+      json12.propertyNames = processSchema(def.keyType, ctx, {
         ...params,
         path: [...params.path, "propertyNames"]
       });
@@ -23112,7 +23112,7 @@ var recordProcessor = (schema, ctx, _json, params) => {
       }
       pending2.push(schema);
     }
-    json13.additionalProperties = processSchema(def.valueType, ctx, {
+    json12.additionalProperties = processSchema(def.valueType, ctx, {
       ...params,
       path: [...params.path, "additionalProperties"]
     });
@@ -23122,19 +23122,19 @@ var recordProcessor = (schema, ctx, _json, params) => {
   if (keyValues && !def.partial && !omittableOnInput) {
     const validKeyValues = [...keyValues].filter((v) => typeof v === "string" || typeof v === "number");
     if (validKeyValues.length > 0) {
-      json13.required = validKeyValues.map(String);
+      json12.required = validKeyValues.map(String);
     }
   }
 };
-var nullableProcessor = (schema, ctx, json13, params) => {
+var nullableProcessor = (schema, ctx, json12, params) => {
   const def = schema._zod.def;
   const inner = processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   if (ctx.target === "openapi-3.0") {
     seen.ref = def.innerType;
-    json13.nullable = true;
+    json12.nullable = true;
   } else {
-    json13.anyOf = [inner, { type: "null" }];
+    json12.anyOf = [inner, { type: "null" }];
   }
 };
 var nonoptionalProcessor = (schema, ctx, _json, params) => {
@@ -23144,7 +23144,7 @@ var nonoptionalProcessor = (schema, ctx, _json, params) => {
   seen.ref = def.innerType;
 };
 var UNREPRESENTABLE_DEFAULT = /* @__PURE__ */ Symbol();
-function serializeDefaultValue(value, schema, ctx, json13, params) {
+function serializeDefaultValue(value, schema, ctx, json12, params) {
   let unrepresentable = false;
   const serialized = JSON.stringify(value, (_, val) => {
     if (typeof val !== "bigint")
@@ -23154,30 +23154,30 @@ function serializeDefaultValue(value, schema, ctx, json13, params) {
   });
   if (!unrepresentable)
     return JSON.parse(serialized);
-  handleUnrepresentable(schema, ctx, json13, params, "BigInt defaults cannot be represented in JSON Schema");
+  handleUnrepresentable(schema, ctx, json12, params, "BigInt defaults cannot be represented in JSON Schema");
   return UNREPRESENTABLE_DEFAULT;
 }
-var defaultProcessor = (schema, ctx, json13, params) => {
+var defaultProcessor = (schema, ctx, json12, params) => {
   const def = schema._zod.def;
   processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
-  const value = serializeDefaultValue(def.defaultValue, schema, ctx, json13, params);
+  const value = serializeDefaultValue(def.defaultValue, schema, ctx, json12, params);
   if (value !== UNREPRESENTABLE_DEFAULT)
-    json13.default = value;
+    json12.default = value;
 };
-var prefaultProcessor = (schema, ctx, json13, params) => {
+var prefaultProcessor = (schema, ctx, json12, params) => {
   const def = schema._zod.def;
   processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
   if (ctx.io !== "input")
     return;
-  const value = serializeDefaultValue(def.defaultValue, schema, ctx, json13, params);
+  const value = serializeDefaultValue(def.defaultValue, schema, ctx, json12, params);
   if (value !== UNREPRESENTABLE_DEFAULT)
-    json13._prefault = value;
+    json12._prefault = value;
 };
-var catchProcessor = (schema, ctx, json13, params) => {
+var catchProcessor = (schema, ctx, json12, params) => {
   const def = schema._zod.def;
   processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
@@ -23186,10 +23186,10 @@ var catchProcessor = (schema, ctx, json13, params) => {
   try {
     catchValue = def.catchValue(void 0);
   } catch {
-    handleUnrepresentable(schema, ctx, json13, params, "Dynamic catch values are not supported in JSON Schema");
+    handleUnrepresentable(schema, ctx, json12, params, "Dynamic catch values are not supported in JSON Schema");
     return;
   }
-  json13.default = catchValue;
+  json12.default = catchValue;
 };
 var pipeProcessor = (schema, ctx, _json, params) => {
   const def = schema._zod.def;
@@ -23199,12 +23199,12 @@ var pipeProcessor = (schema, ctx, _json, params) => {
   const seen = ctx.seen.get(schema);
   seen.ref = innerType;
 };
-var readonlyProcessor = (schema, ctx, json13, params) => {
+var readonlyProcessor = (schema, ctx, json12, params) => {
   const def = schema._zod.def;
   processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
-  json13.readOnly = true;
+  json12.readOnly = true;
 };
 var promiseProcessor = (schema, ctx, _json, params) => {
   const def = schema._zod.def;
@@ -23846,7 +23846,7 @@ var _ZodString = /* @__PURE__ */ $constructor(
   (inst, def) => {
     $ZodString.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json13, params) => stringProcessor(inst, ctx, json13, params);
+    inst._zod.processJSONSchema = (ctx, json12, params) => stringProcessor(inst, ctx, json12, params);
   },
   /* @__PURE__ */ util_exports.derived({
     format: (inst) => aggregateChecks(inst).format ?? null,
@@ -24205,7 +24205,7 @@ var ZodNumber = /* @__PURE__ */ $constructor(
   (inst, def) => {
     $ZodNumber.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json13, params) => numberProcessor(inst, ctx, json13, params);
+    inst._zod.processJSONSchema = (ctx, json12, params) => numberProcessor(inst, ctx, json12, params);
     inst.isFinite = true;
   },
   /* @__PURE__ */ util_exports.derived({
@@ -24295,7 +24295,7 @@ function uint32(params) {
 var ZodBoolean = /* @__PURE__ */ $constructor("ZodBoolean", (inst, def) => {
   $ZodBoolean.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => booleanProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => booleanProcessor(inst, ctx, json12, params);
 });
 function boolean2(params) {
   return _boolean(ZodBoolean, params);
@@ -24305,7 +24305,7 @@ var ZodBigInt = /* @__PURE__ */ $constructor(
   (inst, def) => {
     $ZodBigInt.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json13, params) => bigintProcessor(inst, ctx, json13, params);
+    inst._zod.processJSONSchema = (ctx, json12, params) => bigintProcessor(inst, ctx, json12, params);
   },
   /* @__PURE__ */ util_exports.derived({
     minValue: (inst) => aggregateChecks(inst).minimum ?? null,
@@ -24363,7 +24363,7 @@ function uint64(params) {
 var ZodSymbol = /* @__PURE__ */ $constructor("ZodSymbol", (inst, def) => {
   $ZodSymbol.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => symbolProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => symbolProcessor(inst, ctx, json12, params);
 });
 function symbol(params) {
   return _symbol(ZodSymbol, params);
@@ -24371,7 +24371,7 @@ function symbol(params) {
 var ZodUndefined = /* @__PURE__ */ $constructor("ZodUndefined", (inst, def) => {
   $ZodUndefined.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => undefinedProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => undefinedProcessor(inst, ctx, json12, params);
 });
 function _undefined3(params) {
   return _undefined2(ZodUndefined, params);
@@ -24379,7 +24379,7 @@ function _undefined3(params) {
 var ZodNull = /* @__PURE__ */ $constructor("ZodNull", (inst, def) => {
   $ZodNull.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => nullProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => nullProcessor(inst, ctx, json12, params);
 });
 function _null3(params) {
   return _null2(ZodNull, params);
@@ -24387,7 +24387,7 @@ function _null3(params) {
 var ZodAny = /* @__PURE__ */ $constructor("ZodAny", (inst, def) => {
   $ZodAny.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => anyProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => anyProcessor(inst, ctx, json12, params);
 });
 function any() {
   return _any(ZodAny);
@@ -24395,7 +24395,7 @@ function any() {
 var ZodUnknown = /* @__PURE__ */ $constructor("ZodUnknown", (inst, def) => {
   $ZodUnknown.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => unknownProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => unknownProcessor(inst, ctx, json12, params);
 });
 function unknown() {
   return _unknown(ZodUnknown);
@@ -24403,7 +24403,7 @@ function unknown() {
 var ZodNever = /* @__PURE__ */ $constructor("ZodNever", (inst, def) => {
   $ZodNever.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => neverProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => neverProcessor(inst, ctx, json12, params);
 });
 function never(params) {
   return _never(ZodNever, params);
@@ -24411,7 +24411,7 @@ function never(params) {
 var ZodVoid = /* @__PURE__ */ $constructor("ZodVoid", (inst, def) => {
   $ZodVoid.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => voidProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => voidProcessor(inst, ctx, json12, params);
 });
 function _void2(params) {
   return _void(ZodVoid, params);
@@ -24421,7 +24421,7 @@ var ZodDate = /* @__PURE__ */ $constructor(
   (inst, def) => {
     $ZodDate.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json13, params) => dateProcessor(inst, ctx, json13, params);
+    inst._zod.processJSONSchema = (ctx, json12, params) => dateProcessor(inst, ctx, json12, params);
     inst.min = (value, params) => inst.check(_gte(value, params));
     inst.max = (value, params) => inst.check(_lte(value, params));
   },
@@ -24443,7 +24443,7 @@ var ZodArray = /* @__PURE__ */ $constructor("ZodArray", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodArray.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => arrayProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => arrayProcessor(inst, ctx, json12, params);
   inst.element = def.element;
 }, {
   min(n, params) {
@@ -24473,7 +24473,7 @@ var ZodObject = /* @__PURE__ */ $constructor("ZodObject", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodObjectJIT.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => objectProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => objectProcessor(inst, ctx, json12, params);
   util_exports.installLazyProp(inst, "shape", (self2) => self2._zod.def.shape, false);
 }, {
   keyof() {
@@ -24546,7 +24546,7 @@ function looseObject(shape, params) {
 var ZodUnion = /* @__PURE__ */ $constructor("ZodUnion", (inst, def) => {
   $ZodUnion.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => unionProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => unionProcessor(inst, ctx, json12, params);
   inst.options = def.options;
 });
 function union(options, params) {
@@ -24559,7 +24559,7 @@ function union(options, params) {
 var ZodXor = /* @__PURE__ */ $constructor("ZodXor", (inst, def) => {
   ZodUnion.init(inst, def);
   $ZodXor.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => unionProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => unionProcessor(inst, ctx, json12, params);
   inst.options = def.options;
 });
 function xor(options, params) {
@@ -24585,7 +24585,7 @@ function discriminatedUnion(discriminator, options, params) {
 var ZodIntersection = /* @__PURE__ */ $constructor("ZodIntersection", (inst, def) => {
   $ZodIntersection.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => intersectionProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => intersectionProcessor(inst, ctx, json12, params);
 });
 function intersection(left, right) {
   return new ZodIntersection({
@@ -24598,7 +24598,7 @@ var ZodTuple = /* @__PURE__ */ $constructor("ZodTuple", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodTuple.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => tupleProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => tupleProcessor(inst, ctx, json12, params);
 }, {
   rest(rest) {
     return this.clone({
@@ -24631,7 +24631,7 @@ var ZodRecord = /* @__PURE__ */ $constructor("ZodRecord", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodRecord.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => recordProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => recordProcessor(inst, ctx, json12, params);
   inst.keyType = def.keyType;
   inst.valueType = def.valueType;
 });
@@ -24673,7 +24673,7 @@ var ZodMap = /* @__PURE__ */ $constructor("ZodMap", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodMap.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => mapProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => mapProcessor(inst, ctx, json12, params);
   inst.keyType = def.keyType;
   inst.valueType = def.valueType;
   inst.min = (...args) => inst.check(_minSize(...args));
@@ -24693,7 +24693,7 @@ var ZodSet = /* @__PURE__ */ $constructor("ZodSet", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodSet.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => setProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => setProcessor(inst, ctx, json12, params);
   inst.min = (...args) => inst.check(_minSize(...args));
   inst.nonempty = (params) => inst.check(_minSize(1, params));
   inst.max = (...args) => inst.check(_maxSize(...args));
@@ -24709,7 +24709,7 @@ function set(valueType, params) {
 var ZodEnum = /* @__PURE__ */ $constructor("ZodEnum", (inst, def) => {
   $ZodEnum.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => enumProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => enumProcessor(inst, ctx, json12, params);
   inst.enum = def.entries;
   inst.options = [...inst._zod.values];
   const keys = new Set(Object.keys(def.entries));
@@ -24762,7 +24762,7 @@ function nativeEnum(entries, params) {
 var ZodLiteral = /* @__PURE__ */ $constructor("ZodLiteral", (inst, def) => {
   $ZodLiteral.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => literalProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => literalProcessor(inst, ctx, json12, params);
   inst.values = new Set(def.values);
   Object.defineProperty(inst, "value", {
     get() {
@@ -24783,7 +24783,7 @@ function literal(value, params) {
 var ZodFile = /* @__PURE__ */ $constructor("ZodFile", (inst, def) => {
   $ZodFile.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => fileProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => fileProcessor(inst, ctx, json12, params);
   inst.min = (size, params) => inst.check(_minSize(size, params));
   inst.max = (size, params) => inst.check(_maxSize(size, params));
   inst.mime = (types, params) => inst.check(_mime(Array.isArray(types) ? types : [types], params));
@@ -24795,7 +24795,7 @@ var ZodTransform = /* @__PURE__ */ $constructor("ZodTransform", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodTransform.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => transformProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => transformProcessor(inst, ctx, json12, params);
   inst._zod.parse = (payload, _ctx) => {
     if (_ctx.direction === "backward") {
       throw new $ZodEncodeError(inst.constructor.name);
@@ -24834,7 +24834,7 @@ function transform(fn) {
 var ZodOptional = /* @__PURE__ */ $constructor("ZodOptional", (inst, def) => {
   $ZodOptional.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => optionalProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => optionalProcessor(inst, ctx, json12, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function optional(innerType) {
@@ -24846,7 +24846,7 @@ function optional(innerType) {
 var ZodExactOptional = /* @__PURE__ */ $constructor("ZodExactOptional", (inst, def) => {
   $ZodExactOptional.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => optionalProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => optionalProcessor(inst, ctx, json12, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function exactOptional(innerType) {
@@ -24858,7 +24858,7 @@ function exactOptional(innerType) {
 var ZodNullable = /* @__PURE__ */ $constructor("ZodNullable", (inst, def) => {
   $ZodNullable.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => nullableProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => nullableProcessor(inst, ctx, json12, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function nullable(innerType) {
@@ -24873,7 +24873,7 @@ function nullish2(innerType) {
 var ZodDefault = /* @__PURE__ */ $constructor("ZodDefault", (inst, def) => {
   $ZodDefault.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => defaultProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => defaultProcessor(inst, ctx, json12, params);
   inst.unwrap = () => inst._zod.def.innerType;
   inst.removeDefault = inst.unwrap;
 });
@@ -24889,7 +24889,7 @@ function _default2(innerType, defaultValue) {
 var ZodPrefault = /* @__PURE__ */ $constructor("ZodPrefault", (inst, def) => {
   $ZodPrefault.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => prefaultProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => prefaultProcessor(inst, ctx, json12, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function prefault(innerType, defaultValue) {
@@ -24904,7 +24904,7 @@ function prefault(innerType, defaultValue) {
 var ZodNonOptional = /* @__PURE__ */ $constructor("ZodNonOptional", (inst, def) => {
   $ZodNonOptional.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => nonoptionalProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => nonoptionalProcessor(inst, ctx, json12, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function nonoptional(innerType, params) {
@@ -24917,7 +24917,7 @@ function nonoptional(innerType, params) {
 var ZodSuccess = /* @__PURE__ */ $constructor("ZodSuccess", (inst, def) => {
   $ZodSuccess.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => successProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => successProcessor(inst, ctx, json12, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function success(innerType) {
@@ -24929,7 +24929,7 @@ function success(innerType) {
 var ZodCatch = /* @__PURE__ */ $constructor("ZodCatch", (inst, def) => {
   $ZodCatch.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => catchProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => catchProcessor(inst, ctx, json12, params);
   inst.unwrap = () => inst._zod.def.innerType;
   inst.removeCatch = inst.unwrap;
 });
@@ -24943,7 +24943,7 @@ function _catch2(innerType, catchValue) {
 var ZodNaN = /* @__PURE__ */ $constructor("ZodNaN", (inst, def) => {
   $ZodNaN.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => nanProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => nanProcessor(inst, ctx, json12, params);
 });
 function nan(params) {
   return _nan(ZodNaN, params);
@@ -24951,7 +24951,7 @@ function nan(params) {
 var ZodPipe = /* @__PURE__ */ $constructor("ZodPipe", (inst, def) => {
   $ZodPipe.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => pipeProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => pipeProcessor(inst, ctx, json12, params);
   inst.in = def.in;
   inst.out = def.out;
 });
@@ -24993,7 +24993,7 @@ var ZodPreprocess = /* @__PURE__ */ $constructor("ZodPreprocess", (inst, def) =>
 var ZodReadonly = /* @__PURE__ */ $constructor("ZodReadonly", (inst, def) => {
   $ZodReadonly.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => readonlyProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => readonlyProcessor(inst, ctx, json12, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function readonly(innerType) {
@@ -25005,7 +25005,7 @@ function readonly(innerType) {
 var ZodTemplateLiteral = /* @__PURE__ */ $constructor("ZodTemplateLiteral", (inst, def) => {
   $ZodTemplateLiteral.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => templateLiteralProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => templateLiteralProcessor(inst, ctx, json12, params);
 });
 function templateLiteral(parts, params) {
   return new ZodTemplateLiteral({
@@ -25017,7 +25017,7 @@ function templateLiteral(parts, params) {
 var ZodLazy = /* @__PURE__ */ $constructor("ZodLazy", (inst, def) => {
   $ZodLazy.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => lazyProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => lazyProcessor(inst, ctx, json12, params);
   inst.unwrap = () => inst._zod.def.getter();
 });
 function lazy(getter) {
@@ -25029,7 +25029,7 @@ function lazy(getter) {
 var ZodPromise = /* @__PURE__ */ $constructor("ZodPromise", (inst, def) => {
   $ZodPromise.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => promiseProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => promiseProcessor(inst, ctx, json12, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function promise(innerType) {
@@ -25041,7 +25041,7 @@ function promise(innerType) {
 var ZodFunction = /* @__PURE__ */ $constructor("ZodFunction", (inst, def) => {
   $ZodFunction.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => functionProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => functionProcessor(inst, ctx, json12, params);
 });
 function _function(params) {
   return new ZodFunction({
@@ -25053,7 +25053,7 @@ function _function(params) {
 var ZodCustom = /* @__PURE__ */ $constructor("ZodCustom", (inst, def) => {
   $ZodCustom.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json13, params) => customProcessor(inst, ctx, json13, params);
+  inst._zod.processJSONSchema = (ctx, json12, params) => customProcessor(inst, ctx, json12, params);
 });
 function check(fn) {
   const ch = new $ZodCheck({
@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.186" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.187" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -34065,18 +34065,487 @@ function sessionIdOf(args) {
   return void 0;
 }
 
-// src/pill/routes.ts
+// src/core/clock.ts
+var DEFAULT_SYSTEM_CLOCK = {
+  now: () => Date.now(),
+  setTimeout: (fn, ms) => setTimeout(fn, ms),
+  clearTimeout: (handle) => clearTimeout(handle)
+};
+function unrefTimer(handle) {
+  const maybe = handle;
+  if (maybe && typeof maybe.unref === "function") maybe.unref();
+}
+function createOneShotTimers(clock) {
+  const handles = [];
+  return {
+    schedule(fn, delayMs) {
+      const handle = clock.setTimeout(fn, delayMs);
+      unrefTimer(handle);
+      handles.push(handle);
+    },
+    cancelAll() {
+      for (const handle of handles.splice(0)) clock.clearTimeout(handle);
+    }
+  };
+}
+
+// src/shell/status.ts
+import { mkdirSync as mkdirSync2 } from "node:fs";
+import path7 from "node:path";
+var STATUS_REFRESH_MS = 3e3;
+var StatusFile = class {
+  constructor(file2, clock, refreshMs = STATUS_REFRESH_MS) {
+    this.file = file2;
+    this.clock = clock;
+    this.refreshMs = refreshMs;
+  }
+  file;
+  clock;
+  refreshMs;
+  timer;
+  write(snapshot) {
+    if (!this.file) return;
+    try {
+      mkdirSync2(path7.dirname(this.file), { recursive: true });
+      writeSecure(
+        this.file,
+        JSON.stringify({ ...snapshot, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), pid: process.pid }, null, 2) + "\n"
+      );
+    } catch {
+    }
+  }
+  /**
+   * 打开定时器刷新（调用方提供的是**纯构造器**：只负责返回当下最新的状态）。
+   *
+   * 写盘这件事归本类，不归调用方：第一版这里只 `refresh()` 把返回值丢掉了，
+   * 于是 status.json 永远停在启动那一版——而 live-e2e 与外部脚本取配对码读的就是
+   * 这个文件（取证 docs/legacy-spec/host-plugin-cordis.md §5.3 的"年龄 < 25s"判据）。
+   * 更糟的是 `carrier`/`relay` 再也不更新，GUI 宿主里唯一的排错入口变成了死数据。
+   */
+  start(refresh) {
+    if (!this.file || this.timer !== void 0) return;
+    const tick = () => {
+      this.timer = this.clock.setTimeout(tick, this.refreshMs);
+      try {
+        this.write(refresh());
+      } catch {
+      }
+    };
+    this.timer = this.clock.setTimeout(tick, this.refreshMs);
+  }
+  stop() {
+    if (this.timer !== void 0) {
+      this.clock.clearTimeout(this.timer);
+      this.timer = void 0;
+    }
+  }
+};
+
+// src/shell/host-id.ts
+import { randomBytes as randomBytes4 } from "node:crypto";
+import { mkdirSync as mkdirSync3, readFileSync } from "node:fs";
+import path8 from "node:path";
+var HOST_ID = /^drc-[0-9a-f]{12}$/;
+function newHostId() {
+  return `drc-${randomBytes4(6).toString("hex")}`;
+}
+function resolveHostId(dir, configured) {
+  if (configured) return configured;
+  if (!dir) return newHostId();
+  const file2 = path8.join(dir, "host-id");
+  let existing;
+  try {
+    existing = readFileSync(file2, "utf8").trim();
+  } catch {
+    existing = void 0;
+  }
+  if (existing !== void 0 && HOST_ID.test(existing)) return existing;
+  const fresh = newHostId();
+  try {
+    mkdirSync3(dir, { recursive: true });
+    writeSecure(file2, `${fresh}
+`, { flag: existing === void 0 ? "wx" : "w" });
+    return fresh;
+  } catch {
+    try {
+      const raced = readFileSync(file2, "utf8").trim();
+      if (HOST_ID.test(raced)) return raced;
+    } catch {
+    }
+    return fresh;
+  }
+}
+
+// src/shell/pair-store.ts
+import { readFileSync as readFileSync2 } from "node:fs";
 import { createHash as createHash3 } from "node:crypto";
+import path9 from "node:path";
+var storedConversationSchema = external_exports.object({
+  id: external_exports.string().min(1),
+  /** 配对 PSK（base64）。两把方向密钥在恢复时由它现派生，不落盘。 */
+  psk: external_exports.string().min(1),
+  /** host→client 方向的本地序号。中继会重新编号，客户端从不读它（F13），
+   *  但保留它能让恢复后的编号不跳号，便于对拍排查。 */
+  seqHost: external_exports.number().int().nonnegative(),
+  createdAt: external_exports.number().finite().nonnegative(),
+  lastActivityAt: external_exports.number().finite().nonnegative()
+});
+var storeSchema = external_exports.object({
+  version: external_exports.literal(1),
+  /** 这个文件属于哪台主机：换了主机身份就不该认（凭据不该跨身份复用）。 */
+  hostId: external_exports.string().min(1),
+  savedAt: external_exports.number().finite().nonnegative(),
+  conversations: external_exports.array(storedConversationSchema)
+});
+function safeSegment2(hostId) {
+  const cleaned = hostId.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 48);
+  const tag = createHash3("sha256").update(hostId).digest("hex").slice(0, 8);
+  return `${cleaned || "host"}-${tag}`;
+}
+function defaultPairStoreFile(statusFile2, hostId) {
+  if (!statusFile2) return "";
+  return path9.join(path9.dirname(statusFile2), `conversations-${safeSegment2(hostId)}.json`);
+}
+var PairStore = class {
+  constructor(options) {
+    this.options = options;
+  }
+  options;
+  /** 上一次成功写盘的时刻，供 status.json 回答"这份落盘是什么时候的"。 */
+  savedAt = 0;
+  /** 上次 save 之后发生过任何变化（含只改了 lastActivityAt）。 */
+  dirty = false;
+  get file() {
+    return this.options.file;
+  }
+  get lastSavedAt() {
+    return this.savedAt;
+  }
+  /** 有没有待落盘的变更。status 的 3 秒 tick 用它决定是否真写盘。 */
+  get hasPendingChanges() {
+    return this.dirty;
+  }
+  /** 只标脏，不写盘。高频变动（每次广播都动 `seqHost`）走这条。 */
+  markDirty() {
+    this.dirty = true;
+  }
+  /**
+   * 读回本机的会话记录。
+   *
+   * 三种"读不出来"都归到**空簿 + 一条日志**，绝不抛（红线：插件起不来比丢配对更糟）：
+   * 文件不存在（第一次跑）、JSON 坏了（半写/被手改）、形状不认识（版本升级）。
+   * `hostId` 不匹配也算读不出来：那份文件属于另一台主机。
+   */
+  load() {
+    const { file: file2, hostId, log } = this.options;
+    if (!file2) return [];
+    let raw;
+    try {
+      raw = readFileSync2(file2, "utf8");
+    } catch {
+      return [];
+    }
+    const parsed = storeSchema.safeParse(safeJsonParse(raw));
+    if (!parsed.success) {
+      log?.("pair-store unreadable, starting with an empty book", {
+        reason: parsed.error.issues[0]?.message?.slice(0, 80) ?? "shape mismatch"
+      });
+      return [];
+    }
+    if (parsed.data.hostId !== hostId) {
+      log?.("pair-store belongs to another host, starting with an empty book", {
+        fileHostId: parsed.data.hostId.slice(0, 24)
+      });
+      return [];
+    }
+    this.savedAt = parsed.data.savedAt;
+    return parsed.data.conversations;
+  }
+  /**
+   * 写盘。**结构性的变化（新建/作废会话）必须立刻调这个**；
+   * 只改了 `lastActivityAt`/`seqHost` 的场合走 {@link markDirty}，由 3 秒 tick 批量落。
+   *
+   * 失败只记日志：写不进盘（目录只读、磁盘满）时，本次运行仍能正常收发，
+   * 只是下次重启要重新扫码 —— 那是可接受的退化，让插件崩掉不是。
+   */
+  save(conversations, now) {
+    const { file: file2, hostId, log } = this.options;
+    if (!file2) return false;
+    const body = JSON.stringify({ version: 1, hostId, savedAt: now, conversations }) + "\n";
+    try {
+      ensureSecureDir(path9.dirname(file2));
+      writeSecure(file2, body);
+      this.savedAt = now;
+      this.dirty = false;
+      return true;
+    } catch (error62) {
+      this.dirty = true;
+      log?.("pair-store save failed (pairing will need a rescan after the next restart)", {
+        message: String(error62?.message ?? error62).slice(0, 120)
+      });
+      return false;
+    }
+  }
+};
+function safeJsonParse(raw) {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return void 0;
+  }
+}
+
+// src/shell/self-hosting.ts
+var LOOPBACK = /* @__PURE__ */ new Set(["127.0.0.1", "localhost", "::1", "[::1]", "0.0.0.0"]);
+function describeSelfHosting(serverUrl) {
+  let parsed;
+  try {
+    parsed = new URL(serverUrl);
+  } catch {
+    return { scheme: "unknown", tls: false, loopback: false, defaultPort: false, host: "" };
+  }
+  const scheme = parsed.protocol === "wss:" ? "wss" : parsed.protocol === "ws:" ? "ws" : "unknown";
+  return {
+    scheme,
+    tls: scheme === "wss",
+    loopback: LOOPBACK.has(parsed.hostname.toLowerCase()),
+    defaultPort: parsed.port === "",
+    host: parsed.hostname
+  };
+}
+
+// src/shell/config.ts
+import { homedir } from "node:os";
+import path10 from "node:path";
+var DEFAULT_CONFIG = {
+  enabled: true,
+  /**
+   * **官方中继**（2026-10-11 改；此前是 `ws://127.0.0.1:8787`）。
+   *
+   * 目标形态是「插件装完就能用」：用户 `npm i` 之后什么都不用配。
+   * 旧默认值指向**本机回环**，而只有恰好在本机跑着中继的人才能连上——
+   * 对下载插件的绝大多数人来说，那个默认值的真实含义是"配完也不通"
+   * （用户原话：下载下来发现不能用，直接就卸载了）。
+   *
+   * ⚠️ **默认值是唯一事实源，随包分发的 `cordis.patch.yml` 里不许再写一遍**
+   * ——两处各写一份就会漂移，而漂移的表现是"改了代码里的默认值、装机后不生效"
+   * （那份 patch 是注入层，优先级高于默认值）。判据见伞仓 `e2e/host-config-docs.test.mjs`。
+   *
+   * 自部署用户改这一项：`DRC_SERVER_URL` 环境变量、patch 里的 `serverUrl`，
+   * 或设置页「远程控制 › 进阶」那一栏（写进 `user-config.json`，见 `shell/user-config.ts`）。
+   */
+  serverUrl: "wss://drc.provid.cc/v05",
+  hostToken: "",
+  hostTokenEnv: "DRC_HOST_TOKEN",
+  hostId: "",
+  hostLabel: "dsh-host",
+  keepAwake: { enabled: true, idleReleaseSec: 300, keepDisplay: false },
+  mockBridge: false,
+  statusFile: path10.join(homedir(), ".dsh", "dsh-remote-control", "status.json"),
+  unarchiveOnPrompt: true,
+  pairOnStartSec: 0,
+  pairTtlMs: 12e4,
+  listingRefreshSec: 15,
+  conversationIdleTtlSec: 86400,
+  // 恢复出来的会话按 7 天剪，与中继的 DRC_CONV_IDLE_TTL_MS 对齐（理由见该字段注释）。
+  restoredIdleTtlSec: 604800,
+  // 密钥簿落盘：默认跟着 statusFile 走（见 `resolvePairStoreFile`）。
+  pairStoreFile: "",
+  // 图片附件落盘：默认 status.json 同目录的 uploads/（见 `resolveUploadDir`）。
+  uploadDir: "",
+  maxFileBytes: MAX_ATTACHMENT_BYTES,
+  newSessionCwd: "",
+  // 配对的唯一入口。关掉它 = 这台主机**没有**配对入口（`/drc pair` 与文本二维码都在
+  // 2026-10-03 删掉了），所以 index.ts 会把它记成一条 warn 而不是安静地什么都不做。
+  pill: { enabled: true }
+};
+var PAIR_STORE_OFF = "off";
+function resolvePairStoreFile(config2, hostId) {
+  if (config2.pairStoreFile === PAIR_STORE_OFF) return "";
+  const configured = config2.pairStoreFile.trim();
+  if (!configured) return defaultPairStoreFile(config2.statusFile, hostId);
+  return resolveAgainstBase(configured, config2.statusFile);
+}
+function resolveUploadDir(config2) {
+  const configured = config2.uploadDir.trim();
+  if (!configured) {
+    const base = config2.statusFile ? path10.dirname(config2.statusFile) : dataDir();
+    return path10.join(base, "uploads");
+  }
+  return resolveAgainstBase(configured, config2.statusFile);
+}
+var loopback = /^wss?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/;
+var wsUrl = /^wss?:\/\/.+/;
+function envSeconds(value) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+}
+function envFlag(value, fallback) {
+  if (value === "1" || value === "true") return true;
+  if (value === "0" || value === "false") return false;
+  return fallback;
+}
+function readConfig(injected, env = process.env, overrides = {}) {
+  const merged = {
+    ...DEFAULT_CONFIG,
+    // 设置页写下的自定义项：**压在默认值之上、patch 之下**（理由见 `shell/user-config.ts`
+    // 的文件头：手写 patch 的人仍然说了算，一个网页表单不许悄悄盖掉他那一行）。
+    //
+    // ⚠️ `undefined` 的那一项要**滤掉**：`{ serverUrl: undefined }` 在对象展开里是
+    // "把这一项设成 undefined"，会把默认值抹掉（而不是"回到默认值"）。
+    // 那个形态是**保存路径**上的中间态（"用户清空了这一项"），不是有效取值。
+    ...definedOnly(overrides),
+    ...injected ?? {},
+    keepAwake: { ...DEFAULT_CONFIG.keepAwake, ...injected?.keepAwake ?? {} },
+    // 逐键合并：patch 里只写 `pill.enabled` 时不能把整个对象覆盖掉（虽然它现在只有一个键，
+    // 但"注入对象整体替换默认对象"这个形状在 keepAwake 上已经坑过一次）。
+    pill: { ...DEFAULT_CONFIG.pill, ...injected?.pill ?? {} }
+  };
+  const fromEnv = (name2) => env[name2];
+  if (fromEnv("DRC_SERVER_URL")) merged.serverUrl = env.DRC_SERVER_URL;
+  if (fromEnv("DRC_HOST_LABEL")) merged.hostLabel = env.DRC_HOST_LABEL;
+  if (fromEnv("DRC_HOST_ID")) merged.hostId = env.DRC_HOST_ID;
+  if (fromEnv("DRC_PAIR_ON_START_SEC")) merged.pairOnStartSec = envSeconds(env.DRC_PAIR_ON_START_SEC);
+  if (fromEnv("DRC_PILL")) merged.pill.enabled = envFlag(env.DRC_PILL, merged.pill.enabled);
+  if (fromEnv("DRC_MOCK_BRIDGE") === "1") merged.mockBridge = true;
+  if (fromEnv("DRC_NEW_SESSION_CWD")) merged.newSessionCwd = env.DRC_NEW_SESSION_CWD;
+  if (merged.hostTokenEnv) merged.hostToken = env[merged.hostTokenEnv] ?? merged.hostToken;
+  return merged;
+}
+function definedOnly(source) {
+  const out = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (value !== void 0) out[key] = value;
+  }
+  return out;
+}
+var secondsSchema = external_exports.number().finite();
+function validateConfig(config2) {
+  const problems = [];
+  if (!wsUrl.test(config2.serverUrl)) {
+    problems.push({
+      level: "error",
+      field: "serverUrl",
+      message: `serverUrl \u5FC5\u987B\u662F ws:// \u6216 wss:// \u5F00\u5934\u7684\u5730\u5740\uFF0C\u6536\u5230 ${JSON.stringify(config2.serverUrl)}`
+    });
+  } else if (config2.serverUrl.startsWith("ws://") && !loopback.test(config2.serverUrl)) {
+    problems.push({
+      level: "warn",
+      field: "serverUrl",
+      message: "\u5411\u975E\u56DE\u73AF\u5730\u5740\u8D70\u660E\u6587 ws://\uFF0C\u914D\u5BF9\u7801\u4E0E\u5BC6\u6587\u5728\u94FE\u8DEF\u4E0A\u662F\u53EF\u89C1\u7684\uFF08\u751F\u4EA7\u8BF7\u7528 wss://\uFF09"
+    });
+  }
+  if (!config2.hostToken) {
+    problems.push({
+      level: "error",
+      field: "hostToken",
+      message: `\u7F3A\u5C11 host token\uFF1A\u8BF7\u628A\u4E2D\u7EE7\u7684 DRC_HOST_TOKEN \u5199\u8FDB\u73AF\u5883\u53D8\u91CF ${config2.hostTokenEnv || "(hostTokenEnv \u4E3A\u7A7A)"}\uFF0C\u6216\u5728 patch \u91CC\u76F4\u63A5\u7ED9 hostToken`
+    });
+  } else if (config2.hostToken.length < 24) {
+    problems.push({
+      level: "warn",
+      field: "hostToken",
+      message: "host token \u77ED\u4E8E 24 \u5B57\u7B26\uFF0C\u5EFA\u8BAE `openssl rand -hex 24`"
+    });
+  }
+  if (!secondsSchema.safeParse(config2.keepAwake.idleReleaseSec).success || config2.keepAwake.idleReleaseSec < 0) {
+    problems.push({
+      level: "warn",
+      field: "keepAwake.idleReleaseSec",
+      message: "\u4E0D\u662F\u6709\u6548\u7684\u975E\u8D1F\u79D2\u6570\uFF0C\u5DF2\u5939\u56DE 300\uFF08KeepAwake \u7EDD\u4E0D\u80FD\u62FF\u5230 NaN\uFF09"
+    });
+    config2.keepAwake.idleReleaseSec = 300;
+  }
+  if (!secondsSchema.safeParse(config2.pairTtlMs).success || config2.pairTtlMs <= 0) {
+    problems.push({ level: "warn", field: "pairTtlMs", message: "\u5FC5\u987B\u662F\u6B63\u7684\u6709\u9650\u6BEB\u79D2\u6570\uFF0C\u5DF2\u5939\u56DE 120000" });
+    config2.pairTtlMs = 12e4;
+  }
+  if (!secondsSchema.safeParse(config2.pairOnStartSec).success || config2.pairOnStartSec < 0) {
+    problems.push({ level: "warn", field: "pairOnStartSec", message: "\u5FC5\u987B\u662F\u975E\u8D1F\u7684\u6709\u9650\u79D2\u6570\uFF0C\u5DF2\u6298\u56DE 0\uFF08\u5173\u95ED\u81EA\u52A8\u53D1\u7801\uFF09" });
+    config2.pairOnStartSec = 0;
+  }
+  if (!secondsSchema.safeParse(config2.conversationIdleTtlSec).success || config2.conversationIdleTtlSec <= 0) {
+    problems.push({
+      level: "warn",
+      field: "conversationIdleTtlSec",
+      message: '\u5FC5\u987B\u662F\u6B63\u6570\u79D2\uFF1B\u8FD9\u91CC\u4E0D\u63A5\u53D7"\u6C38\u4E0D\u526A\u679D"\uFF08\u65E0\u754C\u7684 PSK \u7C3F\u662F\u590D\u6838 \u{1F7E1}8 \u7684\u539F\u59CB\u7F3A\u9677\uFF09\uFF0C\u5DF2\u5939\u56DE 86400'
+    });
+    config2.conversationIdleTtlSec = 86400;
+  }
+  if (!secondsSchema.safeParse(config2.restoredIdleTtlSec).success || config2.restoredIdleTtlSec <= 0) {
+    problems.push({
+      level: "warn",
+      field: "restoredIdleTtlSec",
+      message: '\u5FC5\u987B\u662F\u6B63\u6570\u79D2\uFF1B\u8FD9\u91CC\u4E0D\u63A5\u53D7"\u6C38\u4E0D\u526A\u679D"\uFF08\u65E0\u754C\u7684 PSK \u7C3F\u662F\u590D\u6838 \u{1F7E1}8 \u7684\u539F\u59CB\u7F3A\u9677\uFF09\uFF0C\u5DF2\u5939\u56DE 604800'
+    });
+    config2.restoredIdleTtlSec = 604800;
+  }
+  if (config2.pairOnStartSec > 0) {
+    problems.push({
+      level: "warn",
+      field: "pairOnStartSec",
+      message: '\u5F00\u542F\u540E\u4F1A\u628A"\u4ECD\u7136\u6709\u6548\u7684\u914D\u5BF9\u7801\uFF08\u542B PSK\uFF09"\u53D1\u5E03\u8FDB 0600 \u7684 status.json\uFF1B\u8FD9\u662F\u9A8C\u8BC1\u8F85\u52A9\uFF0C\u7528\u5B8C\u8BF7\u5173\u6389'
+    });
+  }
+  if (!config2.statusFile) {
+    problems.push({ level: "warn", field: "statusFile", message: "\u4E3A\u7A7A\u5C06\u5173\u95ED\u72B6\u6001\u5FEB\u7167\uFF1BGUI \u5BBF\u4E3B\u91CC\u8FD9\u662F\u552F\u4E00\u7684\u6392\u9519\u5165\u53E3" });
+  } else if (isForeignAbsolutePath(config2.statusFile)) {
+    problems.push({
+      level: "warn",
+      field: "statusFile",
+      message: "\u770B\u8D77\u6765\u662F\u53E6\u4E00\u4E2A\u5E73\u53F0\u7684\u7EDD\u5BF9\u8DEF\u5F84\uFF08\u672C\u673A\u4E0D\u8BA4\u8FD9\u4E2A\u5F62\u6001\uFF09\uFF1A\u8DEF\u5F84\u5206\u9694\u7B26\u4E0E\u76D8\u7B26\u6309**\u8FD0\u884C\u63D2\u4EF6\u7684\u8FD9\u53F0\u673A\u5668**\u5224\u5B9A\uFF0C\u4E0D\u6309\u914D\u7F6E\u91CC\u5199\u7684\u5E73\u53F0"
+    });
+  } else if (!isAbsolutePath(config2.statusFile)) {
+    problems.push({
+      level: "warn",
+      field: "statusFile",
+      message: `\u5FC5\u987B\u662F\u7EDD\u5BF9\u8DEF\u5F84\uFF1A\u76F8\u5BF9\u8DEF\u5F84\u6309\u5BBF\u4E3B\u8FDB\u7A0B\u7684\u5F53\u524D\u76EE\u5F55\u89E3\u6790\uFF0C\u800C GUI \u5BBF\u4E3B\u7684 CWD \u662F /\uFF08\u5199\u4E0D\u8FDB\u53BB\uFF0C\u72B6\u6001\u5FEB\u7167\u4F1A\u9759\u9ED8\u6D88\u5931\uFF09\u3002\u6536\u5230 ${JSON.stringify(config2.statusFile)}\uFF0C\u5EFA\u8BAE\u5199\u6210 ~/.dsh/dsh-remote-control/status.json \u8FD9\u6837\u7684\u7EDD\u5BF9\u8DEF\u5F84`
+    });
+  }
+  clampSeconds(config2, problems, "listingRefreshSec", 1, 15);
+  if (!secondsSchema.safeParse(config2.maxFileBytes).success || config2.maxFileBytes < 1) {
+    problems.push({
+      level: "warn",
+      field: "maxFileBytes",
+      message: `\u5FC5\u987B\u662F\u6B63\u7684\u6709\u9650\u5B57\u8282\u6570\uFF0C\u5DF2\u5939\u56DE ${MAX_ATTACHMENT_BYTES}\uFF08512KB\uFF09`
+    });
+    config2.maxFileBytes = MAX_ATTACHMENT_BYTES;
+  } else if (config2.maxFileBytes > MAX_ATTACH_TOTAL_BYTES) {
+    problems.push({
+      level: "warn",
+      field: "maxFileBytes",
+      message: `\u6574\u6279\u9644\u4EF6\u7684\u9884\u7B97\u662F ${MAX_ATTACH_TOTAL_BYTES} \u5B57\u8282\uFF08\u4E2D\u7EE7 1MB \u5E27\u4E0A\u9650\u7684\u540C\u6E90\u53E3\u5F84\uFF09\uFF0C\u5355\u4E2A\u6587\u4EF6\u7684\u4E0A\u9650\u8C03\u8FC7\u5B83\u4E0D\u4F1A\u751F\u6548\uFF1B\u5DF2\u5939\u56DE ${MAX_ATTACH_TOTAL_BYTES}`
+    });
+    config2.maxFileBytes = MAX_ATTACH_TOTAL_BYTES;
+  }
+  return problems;
+}
+function clampSeconds(config2, problems, field, min, fallback) {
+  if (secondsSchema.safeParse(config2[field]).success && config2[field] >= min) return;
+  problems.push({
+    level: "warn",
+    field,
+    message: `\u5FC5\u987B\u662F\u4E0D\u5C0F\u4E8E ${min} \u7684\u6709\u9650\u79D2\u6570\uFF0C\u5DF2\u5939\u56DE ${fallback}`
+  });
+  config2[field] = fallback;
+}
+function redact(value) {
+  if (value.length <= 8) return "****";
+  return `${value.slice(0, 4)}\u2026${value.slice(-2)}(${value.length})`;
+}
+
+// src/pill/routes.ts
+import { createHash as createHash4 } from "node:crypto";
 
 // src/shell/user-config.ts
-import { mkdirSync as mkdirSync2, readFileSync } from "node:fs";
-import path7 from "node:path";
+import { mkdirSync as mkdirSync4, readFileSync as readFileSync3 } from "node:fs";
+import path11 from "node:path";
 var USER_CONFIG_FILE = "user-config.json";
 var MAX_TOKEN_INPUT = 256;
 var MAX_SECRET_INPUT = 512;
 function resolveUserConfigFile(statusFile2) {
-  const base = statusFile2 ? path7.dirname(statusFile2) : dataDir();
-  return path7.join(base, USER_CONFIG_FILE);
+  const base = statusFile2 ? path11.dirname(statusFile2) : dataDir();
+  return path11.join(base, USER_CONFIG_FILE);
 }
 function normalizeUserOverrides(input2) {
   const value = {};
@@ -34138,7 +34607,7 @@ function readUserConfig(file2, log) {
   if (!file2) return {};
   let raw;
   try {
-    raw = readFileSync(file2, "utf8");
+    raw = readFileSync3(file2, "utf8");
   } catch {
     return {};
   }
@@ -34146,11 +34615,11 @@ function readUserConfig(file2, log) {
   try {
     parsed = JSON.parse(raw);
   } catch {
-    log?.("user-config is not JSON, ignoring it", { file: path7.basename(file2) });
+    log?.("user-config is not JSON, ignoring it", { file: path11.basename(file2) });
     return {};
   }
   if (!parsed || typeof parsed !== "object") {
-    log?.("user-config has an unknown shape, ignoring it", { file: path7.basename(file2) });
+    log?.("user-config has an unknown shape, ignoring it", { file: path11.basename(file2) });
     return {};
   }
   const record2 = parsed;
@@ -34209,7 +34678,7 @@ function writeUserConfig(file2, overrides, now, log) {
   if (!file2) return false;
   const body = { version: 1, ...overrides, savedAt: now };
   try {
-    mkdirSync2(path7.dirname(file2), { recursive: true });
+    mkdirSync4(path11.dirname(file2), { recursive: true });
     writeSecure(file2, JSON.stringify(body, null, 2) + "\n");
     return true;
   } catch (error62) {
@@ -34436,7 +34905,7 @@ var PAIR_MARKER_HEADER = "x-drc-pair";
 var CLIENT_REPORT_ROUTE = "/plugins/dsh-remote-control/client-report";
 var PAIR_MARKER_VALUE = "1";
 function pairingEpoch(token) {
-  return createHash3("sha256").update(`dsh-rc/mp-code:${token}`).digest("hex").slice(0, 16);
+  return createHash4("sha256").update(`dsh-rc/mp-code:${token}`).digest("hex").slice(0, 16);
 }
 var LOOPBACK_HOSTS = /* @__PURE__ */ new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 var HOST_ORIGIN_SCHEMES = /* @__PURE__ */ new Set(["dsh-app:"]);
@@ -34742,680 +35211,6 @@ function registerPillRoutes(webServer, deps) {
       }
     }
   };
-}
-
-// src/imagepaste/routes.ts
-var IMAGE_PASTE_ROUTE = "/api/dsh-remote-dafeiyu/image/paste";
-function json5(response, status, body) {
-  const payload = JSON.stringify(body);
-  response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
-  response.end(payload);
-}
-function rejected(request) {
-  if (!hostIsLoopback(request.headers.host)) return "host-not-loopback";
-  if (!originIsLoopbackOrAbsent(request.headers.origin)) return "origin-not-trusted";
-  return void 0;
-}
-function readBody(request, limit) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    let size = 0;
-    request.on("data", (chunk) => {
-      size += chunk.byteLength;
-      if (size > limit) {
-        reject(new Error("\u56FE\u7247\u592A\u5927\uFF08\u8D85\u8FC7 20MB \u4E0A\u9650\uFF09"));
-        request.destroy();
-        return;
-      }
-      chunks.push(chunk);
-    });
-    request.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
-    request.on("error", reject);
-  });
-}
-function cleanBase64(raw) {
-  if (typeof raw !== "string") return void 0;
-  const flat = raw.replace(/^data:[^;]+;base64,/i, "").replace(/\s+/g, "");
-  if (flat === "" || !/^[A-Za-z0-9+/]+={0,2}$/.test(flat)) return void 0;
-  return flat;
-}
-function withTimeout2(promise2, ms) {
-  let timer;
-  return Promise.race([
-    promise2,
-    new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error("\u8D85\u65F6 " + ms + "ms")), ms);
-    })
-  ]).finally(() => {
-    if (timer) clearTimeout(timer);
-  });
-}
-function imagePasteHandler(deps) {
-  const maxBodyBytes = deps.maxBodyBytes ?? 30 * 1024 * 1024;
-  return async (request, response) => {
-    applyCors(request, response);
-    if (preflight(request, response)) return;
-    const denied = rejected(request);
-    if (denied) {
-      json5(response, 403, { ok: false, error: denied });
-      return;
-    }
-    if (request.method !== "POST") {
-      json5(response, 405, { ok: false, error: "\u53EA\u652F\u6301 POST" });
-      return;
-    }
-    let payload;
-    try {
-      payload = JSON.parse(await readBody(request, maxBodyBytes));
-    } catch (error62) {
-      json5(response, 400, { ok: false, error: String(error62?.message ?? error62).slice(0, 160) });
-      return;
-    }
-    const sessionId = typeof payload.sessionId === "string" ? payload.sessionId.trim() : "";
-    if (sessionId === "") {
-      json5(response, 400, { ok: false, error: "\u7F3A\u5C11 sessionId" });
-      return;
-    }
-    const base643 = cleanBase64(payload.imageBase64);
-    if (!base643) {
-      json5(response, 400, { ok: false, error: "\u56FE\u7247\u6570\u636E\u4E0D\u662F\u5408\u6CD5\u7684 base64" });
-      return;
-    }
-    const mime = typeof payload.mime === "string" && payload.mime !== "" ? payload.mime : "image/png";
-    const typed = typeof payload.text === "string" ? payload.text.trim() : "";
-    let vision;
-    try {
-      vision = deps.getVision();
-    } catch {
-      vision = void 0;
-    }
-    if (!vision) {
-      json5(response, 503, { ok: false, error: "\u8BC6\u56FE\u63D2\u4EF6\u6CA1\u6302\u4E0A\uFF08dafeiyuVision \u670D\u52A1\u4E0D\u5728\uFF09" });
-      return;
-    }
-    const recognize = vision.recognize;
-    if (typeof recognize !== "function") {
-      json5(response, 503, { ok: false, error: "\u8BC6\u56FE\u670D\u52A1\u6CA1\u6709 recognize()" });
-      return;
-    }
-    if (vision.enabled === false) {
-      json5(response, 409, { ok: false, error: "\u8BC6\u56FE\u662F\u5173\u7740\u7684\uFF08\u8BBE\u7F6E \u2192 \u80A5\u9C7C\u8BC6\u56FE\uFF09" });
-      return;
-    }
-    let described = "";
-    try {
-      described = String(
-        await withTimeout2(
-          Promise.resolve(recognize.call(vision, { base64: base643, mime })),
-          12e4
-        )
-      );
-    } catch (error62) {
-      json5(response, 502, { ok: false, error: "\u8BC6\u56FE\u5931\u8D25\uFF1A" + String(error62?.message ?? error62).slice(0, 160) });
-      return;
-    }
-    if (described.trim() === "") {
-      json5(response, 502, { ok: false, error: "\u8BC6\u56FE\u8FD4\u56DE\u4E86\u7A7A\u6587\u672C" });
-      return;
-    }
-    const body = ["\u3010\u56FE\u7247\u8BC6\u522B\u3011", described.trim()].join("\n") + (typed === "" ? "" : "\n\n" + typed);
-    const sent = await deps.sendText(sessionId, body);
-    if (!sent.ok) {
-      json5(response, 502, { ok: false, error: sent.message ?? "\u53D1\u9001\u5230\u4F1A\u8BDD\u5931\u8D25" });
-      return;
-    }
-    deps.log("\u684C\u9762\u8D34\u56FE\u5DF2\u8F6C\u6587\u672C\u5E76\u53D1\u8FDB\u4F1A\u8BDD", { sessionId, chars: body.length });
-    json5(response, 200, { ok: true, chars: body.length, message: "\u5DF2\u8BC6\u522B\u5E76\u53D1\u5230\u5F53\u524D\u4F1A\u8BDD" });
-  };
-}
-
-// src/imagepaste/start.ts
-function startImagePaste(ctx, input2) {
-  const probe = {};
-  let web;
-  let unregister;
-  let started = false;
-  let stopped = false;
-  const tryStart = () => {
-    if (started || stopped || !web) return;
-    started = true;
-    try {
-      unregister = web.register({ kind: "exact", path: IMAGE_PASTE_ROUTE, handler: imagePasteHandler(input2) });
-      probe.routes = "registered";
-      input2.log("\u684C\u9762\u8D34\u56FE\u8DEF\u7531\u5DF2\u6302\u4E0A", { route: IMAGE_PASTE_ROUTE });
-    } catch (error62) {
-      probe.routes = "register threw: " + String(error62?.message ?? error62).slice(0, 80);
-      started = false;
-      input2.log("\u684C\u9762\u8D34\u56FE\u8DEF\u7531\u6CE8\u518C\u5931\u8D25\uFF08\u5176\u5B83\u529F\u80FD\u4E0D\u53D7\u5F71\u54CD\uFF09", {
-        message: String(error62?.message ?? error62).slice(0, 200)
-      });
-    }
-  };
-  const acceptWeb = (value, via) => {
-    if (!value || typeof value !== "object") return false;
-    if (typeof value.register !== "function") {
-      probe.webServer = "object without register()";
-      return false;
-    }
-    web = value;
-    probe.webServer = via;
-    tryStart();
-    return true;
-  };
-  const pickFrom = (source) => {
-    if (!source || typeof source !== "object") return void 0;
-    const asContext = source;
-    if (typeof asContext.get === "function") {
-      try {
-        const got = asContext.get("webServer", true);
-        if (got) return got;
-      } catch {
-      }
-    }
-    try {
-      return source["webServer"];
-    } catch {
-      return void 0;
-    }
-  };
-  try {
-    const found = ctx.get?.("webServer", true);
-    if (found) acceptWeb(found, "get");
-    else probe.webServer = "none";
-  } catch (error62) {
-    probe.webServer = "get threw: " + String(error62?.message ?? error62).slice(0, 80);
-  }
-  try {
-    ctx.inject?.(["webServer"], ((...args) => {
-      for (const candidate of [args[0], ...args, ctx]) {
-        if (acceptWeb(pickFrom(candidate), "via inject")) return;
-      }
-      probe.webServer = (probe.webServer ?? "none") + " (inject fired, empty)";
-    }));
-  } catch (error62) {
-    probe["injectThrew:webServer"] = String(error62?.message ?? error62).slice(0, 160);
-  }
-  return {
-    stop() {
-      if (stopped) return;
-      stopped = true;
-      try {
-        unregister?.();
-      } catch {
-      }
-      unregister = void 0;
-    },
-    probe
-  };
-}
-
-// src/core/clock.ts
-var DEFAULT_SYSTEM_CLOCK = {
-  now: () => Date.now(),
-  setTimeout: (fn, ms) => setTimeout(fn, ms),
-  clearTimeout: (handle) => clearTimeout(handle)
-};
-function unrefTimer(handle) {
-  const maybe = handle;
-  if (maybe && typeof maybe.unref === "function") maybe.unref();
-}
-function createOneShotTimers(clock) {
-  const handles = [];
-  return {
-    schedule(fn, delayMs) {
-      const handle = clock.setTimeout(fn, delayMs);
-      unrefTimer(handle);
-      handles.push(handle);
-    },
-    cancelAll() {
-      for (const handle of handles.splice(0)) clock.clearTimeout(handle);
-    }
-  };
-}
-
-// src/shell/status.ts
-import { mkdirSync as mkdirSync3 } from "node:fs";
-import path8 from "node:path";
-var STATUS_REFRESH_MS = 3e3;
-var StatusFile = class {
-  constructor(file2, clock, refreshMs = STATUS_REFRESH_MS) {
-    this.file = file2;
-    this.clock = clock;
-    this.refreshMs = refreshMs;
-  }
-  file;
-  clock;
-  refreshMs;
-  timer;
-  write(snapshot) {
-    if (!this.file) return;
-    try {
-      mkdirSync3(path8.dirname(this.file), { recursive: true });
-      writeSecure(
-        this.file,
-        JSON.stringify({ ...snapshot, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), pid: process.pid }, null, 2) + "\n"
-      );
-    } catch {
-    }
-  }
-  /**
-   * 打开定时器刷新（调用方提供的是**纯构造器**：只负责返回当下最新的状态）。
-   *
-   * 写盘这件事归本类，不归调用方：第一版这里只 `refresh()` 把返回值丢掉了，
-   * 于是 status.json 永远停在启动那一版——而 live-e2e 与外部脚本取配对码读的就是
-   * 这个文件（取证 docs/legacy-spec/host-plugin-cordis.md §5.3 的"年龄 < 25s"判据）。
-   * 更糟的是 `carrier`/`relay` 再也不更新，GUI 宿主里唯一的排错入口变成了死数据。
-   */
-  start(refresh) {
-    if (!this.file || this.timer !== void 0) return;
-    const tick = () => {
-      this.timer = this.clock.setTimeout(tick, this.refreshMs);
-      try {
-        this.write(refresh());
-      } catch {
-      }
-    };
-    this.timer = this.clock.setTimeout(tick, this.refreshMs);
-  }
-  stop() {
-    if (this.timer !== void 0) {
-      this.clock.clearTimeout(this.timer);
-      this.timer = void 0;
-    }
-  }
-};
-
-// src/shell/host-id.ts
-import { randomBytes as randomBytes4 } from "node:crypto";
-import { mkdirSync as mkdirSync4, readFileSync as readFileSync2 } from "node:fs";
-import path9 from "node:path";
-var HOST_ID = /^drc-[0-9a-f]{12}$/;
-function newHostId() {
-  return `drc-${randomBytes4(6).toString("hex")}`;
-}
-function resolveHostId(dir, configured) {
-  if (configured) return configured;
-  if (!dir) return newHostId();
-  const file2 = path9.join(dir, "host-id");
-  let existing;
-  try {
-    existing = readFileSync2(file2, "utf8").trim();
-  } catch {
-    existing = void 0;
-  }
-  if (existing !== void 0 && HOST_ID.test(existing)) return existing;
-  const fresh = newHostId();
-  try {
-    mkdirSync4(dir, { recursive: true });
-    writeSecure(file2, `${fresh}
-`, { flag: existing === void 0 ? "wx" : "w" });
-    return fresh;
-  } catch {
-    try {
-      const raced = readFileSync2(file2, "utf8").trim();
-      if (HOST_ID.test(raced)) return raced;
-    } catch {
-    }
-    return fresh;
-  }
-}
-
-// src/shell/pair-store.ts
-import { readFileSync as readFileSync3 } from "node:fs";
-import { createHash as createHash4 } from "node:crypto";
-import path10 from "node:path";
-var storedConversationSchema = external_exports.object({
-  id: external_exports.string().min(1),
-  /** 配对 PSK（base64）。两把方向密钥在恢复时由它现派生，不落盘。 */
-  psk: external_exports.string().min(1),
-  /** host→client 方向的本地序号。中继会重新编号，客户端从不读它（F13），
-   *  但保留它能让恢复后的编号不跳号，便于对拍排查。 */
-  seqHost: external_exports.number().int().nonnegative(),
-  createdAt: external_exports.number().finite().nonnegative(),
-  lastActivityAt: external_exports.number().finite().nonnegative()
-});
-var storeSchema = external_exports.object({
-  version: external_exports.literal(1),
-  /** 这个文件属于哪台主机：换了主机身份就不该认（凭据不该跨身份复用）。 */
-  hostId: external_exports.string().min(1),
-  savedAt: external_exports.number().finite().nonnegative(),
-  conversations: external_exports.array(storedConversationSchema)
-});
-function safeSegment2(hostId) {
-  const cleaned = hostId.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 48);
-  const tag = createHash4("sha256").update(hostId).digest("hex").slice(0, 8);
-  return `${cleaned || "host"}-${tag}`;
-}
-function defaultPairStoreFile(statusFile2, hostId) {
-  if (!statusFile2) return "";
-  return path10.join(path10.dirname(statusFile2), `conversations-${safeSegment2(hostId)}.json`);
-}
-var PairStore = class {
-  constructor(options) {
-    this.options = options;
-  }
-  options;
-  /** 上一次成功写盘的时刻，供 status.json 回答"这份落盘是什么时候的"。 */
-  savedAt = 0;
-  /** 上次 save 之后发生过任何变化（含只改了 lastActivityAt）。 */
-  dirty = false;
-  get file() {
-    return this.options.file;
-  }
-  get lastSavedAt() {
-    return this.savedAt;
-  }
-  /** 有没有待落盘的变更。status 的 3 秒 tick 用它决定是否真写盘。 */
-  get hasPendingChanges() {
-    return this.dirty;
-  }
-  /** 只标脏，不写盘。高频变动（每次广播都动 `seqHost`）走这条。 */
-  markDirty() {
-    this.dirty = true;
-  }
-  /**
-   * 读回本机的会话记录。
-   *
-   * 三种"读不出来"都归到**空簿 + 一条日志**，绝不抛（红线：插件起不来比丢配对更糟）：
-   * 文件不存在（第一次跑）、JSON 坏了（半写/被手改）、形状不认识（版本升级）。
-   * `hostId` 不匹配也算读不出来：那份文件属于另一台主机。
-   */
-  load() {
-    const { file: file2, hostId, log } = this.options;
-    if (!file2) return [];
-    let raw;
-    try {
-      raw = readFileSync3(file2, "utf8");
-    } catch {
-      return [];
-    }
-    const parsed = storeSchema.safeParse(safeJsonParse(raw));
-    if (!parsed.success) {
-      log?.("pair-store unreadable, starting with an empty book", {
-        reason: parsed.error.issues[0]?.message?.slice(0, 80) ?? "shape mismatch"
-      });
-      return [];
-    }
-    if (parsed.data.hostId !== hostId) {
-      log?.("pair-store belongs to another host, starting with an empty book", {
-        fileHostId: parsed.data.hostId.slice(0, 24)
-      });
-      return [];
-    }
-    this.savedAt = parsed.data.savedAt;
-    return parsed.data.conversations;
-  }
-  /**
-   * 写盘。**结构性的变化（新建/作废会话）必须立刻调这个**；
-   * 只改了 `lastActivityAt`/`seqHost` 的场合走 {@link markDirty}，由 3 秒 tick 批量落。
-   *
-   * 失败只记日志：写不进盘（目录只读、磁盘满）时，本次运行仍能正常收发，
-   * 只是下次重启要重新扫码 —— 那是可接受的退化，让插件崩掉不是。
-   */
-  save(conversations, now) {
-    const { file: file2, hostId, log } = this.options;
-    if (!file2) return false;
-    const body = JSON.stringify({ version: 1, hostId, savedAt: now, conversations }) + "\n";
-    try {
-      ensureSecureDir(path10.dirname(file2));
-      writeSecure(file2, body);
-      this.savedAt = now;
-      this.dirty = false;
-      return true;
-    } catch (error62) {
-      this.dirty = true;
-      log?.("pair-store save failed (pairing will need a rescan after the next restart)", {
-        message: String(error62?.message ?? error62).slice(0, 120)
-      });
-      return false;
-    }
-  }
-};
-function safeJsonParse(raw) {
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return void 0;
-  }
-}
-
-// src/shell/self-hosting.ts
-var LOOPBACK = /* @__PURE__ */ new Set(["127.0.0.1", "localhost", "::1", "[::1]", "0.0.0.0"]);
-function describeSelfHosting(serverUrl) {
-  let parsed;
-  try {
-    parsed = new URL(serverUrl);
-  } catch {
-    return { scheme: "unknown", tls: false, loopback: false, defaultPort: false, host: "" };
-  }
-  const scheme = parsed.protocol === "wss:" ? "wss" : parsed.protocol === "ws:" ? "ws" : "unknown";
-  return {
-    scheme,
-    tls: scheme === "wss",
-    loopback: LOOPBACK.has(parsed.hostname.toLowerCase()),
-    defaultPort: parsed.port === "",
-    host: parsed.hostname
-  };
-}
-
-// src/shell/config.ts
-import { homedir } from "node:os";
-import path11 from "node:path";
-var DEFAULT_CONFIG = {
-  enabled: true,
-  /**
-   * **官方中继**（2026-10-11 改；此前是 `ws://127.0.0.1:8787`）。
-   *
-   * 目标形态是「插件装完就能用」：用户 `npm i` 之后什么都不用配。
-   * 旧默认值指向**本机回环**，而只有恰好在本机跑着中继的人才能连上——
-   * 对下载插件的绝大多数人来说，那个默认值的真实含义是"配完也不通"
-   * （用户原话：下载下来发现不能用，直接就卸载了）。
-   *
-   * ⚠️ **默认值是唯一事实源，随包分发的 `cordis.patch.yml` 里不许再写一遍**
-   * ——两处各写一份就会漂移，而漂移的表现是"改了代码里的默认值、装机后不生效"
-   * （那份 patch 是注入层，优先级高于默认值）。判据见伞仓 `e2e/host-config-docs.test.mjs`。
-   *
-   * 自部署用户改这一项：`DRC_SERVER_URL` 环境变量、patch 里的 `serverUrl`，
-   * 或设置页「远程控制 › 进阶」那一栏（写进 `user-config.json`，见 `shell/user-config.ts`）。
-   */
-  serverUrl: "wss://drc.provid.cc/v05",
-  hostToken: "",
-  hostTokenEnv: "DRC_HOST_TOKEN",
-  hostId: "",
-  hostLabel: "dsh-host",
-  keepAwake: { enabled: true, idleReleaseSec: 300, keepDisplay: false },
-  mockBridge: false,
-  statusFile: path11.join(homedir(), ".dsh", "dsh-remote-control", "status.json"),
-  unarchiveOnPrompt: true,
-  pairOnStartSec: 0,
-  pairTtlMs: 12e4,
-  listingRefreshSec: 15,
-  conversationIdleTtlSec: 86400,
-  // 恢复出来的会话按 7 天剪，与中继的 DRC_CONV_IDLE_TTL_MS 对齐（理由见该字段注释）。
-  restoredIdleTtlSec: 604800,
-  // 密钥簿落盘：默认跟着 statusFile 走（见 `resolvePairStoreFile`）。
-  pairStoreFile: "",
-  // 图片附件落盘：默认 status.json 同目录的 uploads/（见 `resolveUploadDir`）。
-  uploadDir: "",
-  maxFileBytes: MAX_ATTACHMENT_BYTES,
-  newSessionCwd: "",
-  // 配对的唯一入口。关掉它 = 这台主机**没有**配对入口（`/drc pair` 与文本二维码都在
-  // 2026-10-03 删掉了），所以 index.ts 会把它记成一条 warn 而不是安静地什么都不做。
-  pill: { enabled: true }
-};
-var PAIR_STORE_OFF = "off";
-function resolvePairStoreFile(config2, hostId) {
-  if (config2.pairStoreFile === PAIR_STORE_OFF) return "";
-  const configured = config2.pairStoreFile.trim();
-  if (!configured) return defaultPairStoreFile(config2.statusFile, hostId);
-  return resolveAgainstBase(configured, config2.statusFile);
-}
-function resolveUploadDir(config2) {
-  const configured = config2.uploadDir.trim();
-  if (!configured) {
-    const base = config2.statusFile ? path11.dirname(config2.statusFile) : dataDir();
-    return path11.join(base, "uploads");
-  }
-  return resolveAgainstBase(configured, config2.statusFile);
-}
-var loopback = /^wss?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/;
-var wsUrl = /^wss?:\/\/.+/;
-function envSeconds(value) {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
-}
-function envFlag(value, fallback) {
-  if (value === "1" || value === "true") return true;
-  if (value === "0" || value === "false") return false;
-  return fallback;
-}
-function readConfig(injected, env = process.env, overrides = {}) {
-  const merged = {
-    ...DEFAULT_CONFIG,
-    // 设置页写下的自定义项：**压在默认值之上、patch 之下**（理由见 `shell/user-config.ts`
-    // 的文件头：手写 patch 的人仍然说了算，一个网页表单不许悄悄盖掉他那一行）。
-    //
-    // ⚠️ `undefined` 的那一项要**滤掉**：`{ serverUrl: undefined }` 在对象展开里是
-    // "把这一项设成 undefined"，会把默认值抹掉（而不是"回到默认值"）。
-    // 那个形态是**保存路径**上的中间态（"用户清空了这一项"），不是有效取值。
-    ...definedOnly(overrides),
-    ...injected ?? {},
-    keepAwake: { ...DEFAULT_CONFIG.keepAwake, ...injected?.keepAwake ?? {} },
-    // 逐键合并：patch 里只写 `pill.enabled` 时不能把整个对象覆盖掉（虽然它现在只有一个键，
-    // 但"注入对象整体替换默认对象"这个形状在 keepAwake 上已经坑过一次）。
-    pill: { ...DEFAULT_CONFIG.pill, ...injected?.pill ?? {} }
-  };
-  const fromEnv = (name2) => env[name2];
-  if (fromEnv("DRC_SERVER_URL")) merged.serverUrl = env.DRC_SERVER_URL;
-  if (fromEnv("DRC_HOST_LABEL")) merged.hostLabel = env.DRC_HOST_LABEL;
-  if (fromEnv("DRC_HOST_ID")) merged.hostId = env.DRC_HOST_ID;
-  if (fromEnv("DRC_PAIR_ON_START_SEC")) merged.pairOnStartSec = envSeconds(env.DRC_PAIR_ON_START_SEC);
-  if (fromEnv("DRC_PILL")) merged.pill.enabled = envFlag(env.DRC_PILL, merged.pill.enabled);
-  if (fromEnv("DRC_MOCK_BRIDGE") === "1") merged.mockBridge = true;
-  if (fromEnv("DRC_NEW_SESSION_CWD")) merged.newSessionCwd = env.DRC_NEW_SESSION_CWD;
-  if (merged.hostTokenEnv) merged.hostToken = env[merged.hostTokenEnv] ?? merged.hostToken;
-  return merged;
-}
-function definedOnly(source) {
-  const out = {};
-  for (const [key, value] of Object.entries(source)) {
-    if (value !== void 0) out[key] = value;
-  }
-  return out;
-}
-var secondsSchema = external_exports.number().finite();
-function validateConfig(config2) {
-  const problems = [];
-  if (!wsUrl.test(config2.serverUrl)) {
-    problems.push({
-      level: "error",
-      field: "serverUrl",
-      message: `serverUrl \u5FC5\u987B\u662F ws:// \u6216 wss:// \u5F00\u5934\u7684\u5730\u5740\uFF0C\u6536\u5230 ${JSON.stringify(config2.serverUrl)}`
-    });
-  } else if (config2.serverUrl.startsWith("ws://") && !loopback.test(config2.serverUrl)) {
-    problems.push({
-      level: "warn",
-      field: "serverUrl",
-      message: "\u5411\u975E\u56DE\u73AF\u5730\u5740\u8D70\u660E\u6587 ws://\uFF0C\u914D\u5BF9\u7801\u4E0E\u5BC6\u6587\u5728\u94FE\u8DEF\u4E0A\u662F\u53EF\u89C1\u7684\uFF08\u751F\u4EA7\u8BF7\u7528 wss://\uFF09"
-    });
-  }
-  if (!config2.hostToken) {
-    problems.push({
-      level: "error",
-      field: "hostToken",
-      message: `\u7F3A\u5C11 host token\uFF1A\u8BF7\u628A\u4E2D\u7EE7\u7684 DRC_HOST_TOKEN \u5199\u8FDB\u73AF\u5883\u53D8\u91CF ${config2.hostTokenEnv || "(hostTokenEnv \u4E3A\u7A7A)"}\uFF0C\u6216\u5728 patch \u91CC\u76F4\u63A5\u7ED9 hostToken`
-    });
-  } else if (config2.hostToken.length < 24) {
-    problems.push({
-      level: "warn",
-      field: "hostToken",
-      message: "host token \u77ED\u4E8E 24 \u5B57\u7B26\uFF0C\u5EFA\u8BAE `openssl rand -hex 24`"
-    });
-  }
-  if (!secondsSchema.safeParse(config2.keepAwake.idleReleaseSec).success || config2.keepAwake.idleReleaseSec < 0) {
-    problems.push({
-      level: "warn",
-      field: "keepAwake.idleReleaseSec",
-      message: "\u4E0D\u662F\u6709\u6548\u7684\u975E\u8D1F\u79D2\u6570\uFF0C\u5DF2\u5939\u56DE 300\uFF08KeepAwake \u7EDD\u4E0D\u80FD\u62FF\u5230 NaN\uFF09"
-    });
-    config2.keepAwake.idleReleaseSec = 300;
-  }
-  if (!secondsSchema.safeParse(config2.pairTtlMs).success || config2.pairTtlMs <= 0) {
-    problems.push({ level: "warn", field: "pairTtlMs", message: "\u5FC5\u987B\u662F\u6B63\u7684\u6709\u9650\u6BEB\u79D2\u6570\uFF0C\u5DF2\u5939\u56DE 120000" });
-    config2.pairTtlMs = 12e4;
-  }
-  if (!secondsSchema.safeParse(config2.pairOnStartSec).success || config2.pairOnStartSec < 0) {
-    problems.push({ level: "warn", field: "pairOnStartSec", message: "\u5FC5\u987B\u662F\u975E\u8D1F\u7684\u6709\u9650\u79D2\u6570\uFF0C\u5DF2\u6298\u56DE 0\uFF08\u5173\u95ED\u81EA\u52A8\u53D1\u7801\uFF09" });
-    config2.pairOnStartSec = 0;
-  }
-  if (!secondsSchema.safeParse(config2.conversationIdleTtlSec).success || config2.conversationIdleTtlSec <= 0) {
-    problems.push({
-      level: "warn",
-      field: "conversationIdleTtlSec",
-      message: '\u5FC5\u987B\u662F\u6B63\u6570\u79D2\uFF1B\u8FD9\u91CC\u4E0D\u63A5\u53D7"\u6C38\u4E0D\u526A\u679D"\uFF08\u65E0\u754C\u7684 PSK \u7C3F\u662F\u590D\u6838 \u{1F7E1}8 \u7684\u539F\u59CB\u7F3A\u9677\uFF09\uFF0C\u5DF2\u5939\u56DE 86400'
-    });
-    config2.conversationIdleTtlSec = 86400;
-  }
-  if (!secondsSchema.safeParse(config2.restoredIdleTtlSec).success || config2.restoredIdleTtlSec <= 0) {
-    problems.push({
-      level: "warn",
-      field: "restoredIdleTtlSec",
-      message: '\u5FC5\u987B\u662F\u6B63\u6570\u79D2\uFF1B\u8FD9\u91CC\u4E0D\u63A5\u53D7"\u6C38\u4E0D\u526A\u679D"\uFF08\u65E0\u754C\u7684 PSK \u7C3F\u662F\u590D\u6838 \u{1F7E1}8 \u7684\u539F\u59CB\u7F3A\u9677\uFF09\uFF0C\u5DF2\u5939\u56DE 604800'
-    });
-    config2.restoredIdleTtlSec = 604800;
-  }
-  if (config2.pairOnStartSec > 0) {
-    problems.push({
-      level: "warn",
-      field: "pairOnStartSec",
-      message: '\u5F00\u542F\u540E\u4F1A\u628A"\u4ECD\u7136\u6709\u6548\u7684\u914D\u5BF9\u7801\uFF08\u542B PSK\uFF09"\u53D1\u5E03\u8FDB 0600 \u7684 status.json\uFF1B\u8FD9\u662F\u9A8C\u8BC1\u8F85\u52A9\uFF0C\u7528\u5B8C\u8BF7\u5173\u6389'
-    });
-  }
-  if (!config2.statusFile) {
-    problems.push({ level: "warn", field: "statusFile", message: "\u4E3A\u7A7A\u5C06\u5173\u95ED\u72B6\u6001\u5FEB\u7167\uFF1BGUI \u5BBF\u4E3B\u91CC\u8FD9\u662F\u552F\u4E00\u7684\u6392\u9519\u5165\u53E3" });
-  } else if (isForeignAbsolutePath(config2.statusFile)) {
-    problems.push({
-      level: "warn",
-      field: "statusFile",
-      message: "\u770B\u8D77\u6765\u662F\u53E6\u4E00\u4E2A\u5E73\u53F0\u7684\u7EDD\u5BF9\u8DEF\u5F84\uFF08\u672C\u673A\u4E0D\u8BA4\u8FD9\u4E2A\u5F62\u6001\uFF09\uFF1A\u8DEF\u5F84\u5206\u9694\u7B26\u4E0E\u76D8\u7B26\u6309**\u8FD0\u884C\u63D2\u4EF6\u7684\u8FD9\u53F0\u673A\u5668**\u5224\u5B9A\uFF0C\u4E0D\u6309\u914D\u7F6E\u91CC\u5199\u7684\u5E73\u53F0"
-    });
-  } else if (!isAbsolutePath(config2.statusFile)) {
-    problems.push({
-      level: "warn",
-      field: "statusFile",
-      message: `\u5FC5\u987B\u662F\u7EDD\u5BF9\u8DEF\u5F84\uFF1A\u76F8\u5BF9\u8DEF\u5F84\u6309\u5BBF\u4E3B\u8FDB\u7A0B\u7684\u5F53\u524D\u76EE\u5F55\u89E3\u6790\uFF0C\u800C GUI \u5BBF\u4E3B\u7684 CWD \u662F /\uFF08\u5199\u4E0D\u8FDB\u53BB\uFF0C\u72B6\u6001\u5FEB\u7167\u4F1A\u9759\u9ED8\u6D88\u5931\uFF09\u3002\u6536\u5230 ${JSON.stringify(config2.statusFile)}\uFF0C\u5EFA\u8BAE\u5199\u6210 ~/.dsh/dsh-remote-control/status.json \u8FD9\u6837\u7684\u7EDD\u5BF9\u8DEF\u5F84`
-    });
-  }
-  clampSeconds(config2, problems, "listingRefreshSec", 1, 15);
-  if (!secondsSchema.safeParse(config2.maxFileBytes).success || config2.maxFileBytes < 1) {
-    problems.push({
-      level: "warn",
-      field: "maxFileBytes",
-      message: `\u5FC5\u987B\u662F\u6B63\u7684\u6709\u9650\u5B57\u8282\u6570\uFF0C\u5DF2\u5939\u56DE ${MAX_ATTACHMENT_BYTES}\uFF08512KB\uFF09`
-    });
-    config2.maxFileBytes = MAX_ATTACHMENT_BYTES;
-  } else if (config2.maxFileBytes > MAX_ATTACH_TOTAL_BYTES) {
-    problems.push({
-      level: "warn",
-      field: "maxFileBytes",
-      message: `\u6574\u6279\u9644\u4EF6\u7684\u9884\u7B97\u662F ${MAX_ATTACH_TOTAL_BYTES} \u5B57\u8282\uFF08\u4E2D\u7EE7 1MB \u5E27\u4E0A\u9650\u7684\u540C\u6E90\u53E3\u5F84\uFF09\uFF0C\u5355\u4E2A\u6587\u4EF6\u7684\u4E0A\u9650\u8C03\u8FC7\u5B83\u4E0D\u4F1A\u751F\u6548\uFF1B\u5DF2\u5939\u56DE ${MAX_ATTACH_TOTAL_BYTES}`
-    });
-    config2.maxFileBytes = MAX_ATTACH_TOTAL_BYTES;
-  }
-  return problems;
-}
-function clampSeconds(config2, problems, field, min, fallback) {
-  if (secondsSchema.safeParse(config2[field]).success && config2[field] >= min) return;
-  problems.push({
-    level: "warn",
-    field,
-    message: `\u5FC5\u987B\u662F\u4E0D\u5C0F\u4E8E ${min} \u7684\u6709\u9650\u79D2\u6570\uFF0C\u5DF2\u5939\u56DE ${fallback}`
-  });
-  config2[field] = fallback;
-}
-function redact(value) {
-  if (value.length <= 8) return "****";
-  return `${value.slice(0, 4)}\u2026${value.slice(-2)}(${value.length})`;
 }
 
 // src/pill/start.ts
@@ -36726,12 +36521,12 @@ var SUBAGENTS_ARCHIVE_ROUTE = "/api/dsh-remote-dafeiyu/subagents/archive";
 var SUBAGENTS_CONFIG_ROUTE = "/api/dsh-remote-dafeiyu/subagents/config";
 var GUIDANCE_PUSH_ROUTE = "/api/dsh-remote-dafeiyu/guidance/push";
 var SUBAGENTS_STREAM_ROUTE = "/api/dsh-remote-dafeiyu/subagents/stream";
-function json6(response, status, body) {
+function json5(response, status, body) {
   const payload = JSON.stringify(body);
   response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
   response.end(payload);
 }
-function rejected2(request) {
+function rejected(request) {
   if (!hostIsLoopback(request.headers.host)) return "host-not-loopback";
   if (!originIsLoopbackOrAbsent(request.headers.origin)) return "origin-not-trusted";
   return void 0;
@@ -36740,19 +36535,19 @@ function subagentsHandler(deps) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied = rejected2(request);
+    const denied = rejected(request);
     if (denied) {
-      json6(response, 403, { ok: false, error: denied });
+      json5(response, 403, { ok: false, error: denied });
       return;
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
-      json6(response, 405, { ok: false, error: "\u53EA\u652F\u6301 GET" });
+      json5(response, 405, { ok: false, error: "\u53EA\u652F\u6301 GET" });
       return;
     }
     const url2 = new URL(request.url ?? "/", "http://localhost");
     const sessionId = (url2.searchParams.get("sessionId") ?? "").trim();
     if (sessionId === "") {
-      json6(response, 400, { ok: false, error: "\u7F3A\u5C11 sessionId" });
+      json5(response, 400, { ok: false, error: "\u7F3A\u5C11 sessionId" });
       return;
     }
     const descendants = url2.searchParams.get("descendants") === "1";
@@ -36760,15 +36555,15 @@ function subagentsHandler(deps) {
     try {
       const items = await deps.list(sessionId, { descendants, includeArchived });
       const debug = deps.debug?.();
-      json6(response, 200, { ok: true, items, config: deps.config.read(), ...debug === void 0 ? {} : { debug } });
+      json5(response, 200, { ok: true, items, config: deps.config.read(), ...debug === void 0 ? {} : { debug } });
     } catch (error62) {
       const message = String(error62?.message ?? error62).slice(0, 200);
       deps.log("\u5B50\u4EE3\u7406\u5217\u8868\u8BFB\u53D6\u5931\u8D25", { message });
-      json6(response, 500, { ok: false, error: message });
+      json5(response, 500, { ok: false, error: message });
     }
   };
 }
-function readBody2(request) {
+function readBody(request) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
@@ -36789,37 +36584,37 @@ function subagentsArchiveHandler(deps) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied = rejected2(request);
+    const denied = rejected(request);
     if (denied) {
-      json6(response, 403, { ok: false, error: denied });
+      json5(response, 403, { ok: false, error: denied });
       return;
     }
     if (request.method !== "POST") {
-      json6(response, 405, { ok: false, error: "\u53EA\u652F\u6301 POST" });
+      json5(response, 405, { ok: false, error: "\u53EA\u652F\u6301 POST" });
       return;
     }
     if (String(request.headers["x-drc-pair"] ?? "") === "") {
-      json6(response, 403, { ok: false, error: "missing x-drc-pair" });
+      json5(response, 403, { ok: false, error: "missing x-drc-pair" });
       return;
     }
     if (!deps.archive) {
-      json6(response, 501, { ok: false, error: "\u4E3B\u673A\u8FD9\u4E00\u4EE3\u4E0D\u652F\u6301\u5F52\u6863" });
+      json5(response, 501, { ok: false, error: "\u4E3B\u673A\u8FD9\u4E00\u4EE3\u4E0D\u652F\u6301\u5F52\u6863" });
       return;
     }
     let body;
     try {
-      body = JSON.parse(await readBody2(request));
+      body = JSON.parse(await readBody(request));
     } catch {
-      json6(response, 400, { ok: false, error: "\u8BF7\u6C42\u4F53\u4E0D\u662F\u5408\u6CD5 JSON" });
+      json5(response, 400, { ok: false, error: "\u8BF7\u6C42\u4F53\u4E0D\u662F\u5408\u6CD5 JSON" });
       return;
     }
     const ids = Array.isArray(body.ids) ? body.ids.filter((id) => typeof id === "string" && id.trim() !== "").map((id) => id.trim()) : typeof body.sessionId === "string" && body.sessionId.trim() !== "" ? [body.sessionId.trim()] : [];
     if (ids.length === 0) {
-      json6(response, 400, { ok: false, error: "\u7F3A\u5C11 sessionId \u6216 ids" });
+      json5(response, 400, { ok: false, error: "\u7F3A\u5C11 sessionId \u6216 ids" });
       return;
     }
     if (ids.length > 50) {
-      json6(response, 400, { ok: false, error: "\u4E00\u6B21\u6700\u591A\u5F52\u6863 50 \u4E2A" });
+      json5(response, 400, { ok: false, error: "\u4E00\u6B21\u6700\u591A\u5F52\u6863 50 \u4E2A" });
       return;
     }
     const archived = body.archived !== false;
@@ -36851,7 +36646,7 @@ function subagentsArchiveHandler(deps) {
           });
         }
       }
-      json6(response, failed === 0 ? 200 : 207, {
+      json5(response, failed === 0 ? 200 : 207, {
         ok: failed === 0,
         ...failed === 0 ? {} : {
           message: `${failed}/${results.length} \u4E2A${archived ? "\u5F52\u6863" : "\u53D6\u6D88\u5F52\u6863"}\u5931\u8D25\uFF1A${failedRows[0]?.message ?? "\u5185\u6838\u6CA1\u7ED9\u539F\u56E0"}`
@@ -36859,7 +36654,7 @@ function subagentsArchiveHandler(deps) {
         results
       });
     } catch (error62) {
-      json6(response, 500, { ok: false, error: String(error62?.message ?? error62).slice(0, 200) });
+      json5(response, 500, { ok: false, error: String(error62?.message ?? error62).slice(0, 200) });
     }
   };
 }
@@ -36867,28 +36662,28 @@ function subagentsConfigHandler(deps) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied = rejected2(request);
+    const denied = rejected(request);
     if (denied) {
-      json6(response, 403, { ok: false, error: denied });
+      json5(response, 403, { ok: false, error: denied });
       return;
     }
     if (request.method === "GET" || request.method === "HEAD") {
-      json6(response, 200, { ok: true, config: deps.config.read(), guidanceText: deps.guidanceText ? deps.guidanceText() : SUBAGENT_GUIDANCE });
+      json5(response, 200, { ok: true, config: deps.config.read(), guidanceText: deps.guidanceText ? deps.guidanceText() : SUBAGENT_GUIDANCE });
       return;
     }
     if (request.method !== "POST") {
-      json6(response, 405, { ok: false, error: "\u53EA\u652F\u6301 GET / POST" });
+      json5(response, 405, { ok: false, error: "\u53EA\u652F\u6301 GET / POST" });
       return;
     }
     if (String(request.headers["x-drc-pair"] ?? "") === "") {
-      json6(response, 403, { ok: false, error: "missing x-drc-pair" });
+      json5(response, 403, { ok: false, error: "missing x-drc-pair" });
       return;
     }
     try {
-      const body = JSON.parse(await readBody2(request));
-      json6(response, 200, { ok: true, config: deps.config.write(body) });
+      const body = JSON.parse(await readBody(request));
+      json5(response, 200, { ok: true, config: deps.config.write(body) });
     } catch (error62) {
-      json6(response, 400, { ok: false, error: String(error62?.message ?? error62).slice(0, 200) });
+      json5(response, 400, { ok: false, error: String(error62?.message ?? error62).slice(0, 200) });
     }
   };
 }
@@ -36896,31 +36691,31 @@ function guidancePushHandler(deps) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied = rejected2(request);
+    const denied = rejected(request);
     if (denied) {
-      json6(response, 403, { ok: false, error: denied });
+      json5(response, 403, { ok: false, error: denied });
       return;
     }
     if (request.method !== "POST") {
-      json6(response, 405, { ok: false, error: "\u53EA\u652F\u6301 POST" });
+      json5(response, 405, { ok: false, error: "\u53EA\u652F\u6301 POST" });
       return;
     }
     if (String(request.headers["x-drc-pair"] ?? "") === "") {
-      json6(response, 403, { ok: false, error: "missing x-drc-pair" });
+      json5(response, 403, { ok: false, error: "missing x-drc-pair" });
       return;
     }
     if (deps.pushGuidance === void 0) {
-      json6(response, 503, { ok: false, error: "\u5F53\u524D\u5BBF\u4E3B\u6CA1\u6709 agents \u670D\u52A1\uFF0C\u63A8\u9001\u4E0D\u53EF\u7528" });
+      json5(response, 503, { ok: false, error: "\u5F53\u524D\u5BBF\u4E3B\u6CA1\u6709 agents \u670D\u52A1\uFF0C\u63A8\u9001\u4E0D\u53EF\u7528" });
       return;
     }
     try {
-      const body = JSON.parse(await readBody2(request));
+      const body = JSON.parse(await readBody(request));
       const which = body.which === "xyq" ? "xyq" : body.which === "both" ? "both" : "subagent";
       const sessionId = typeof body.sessionId === "string" && body.sessionId.trim() !== "" ? body.sessionId.trim() : void 0;
       const mode = body.mode === "hands-on" || body.mode === "foreman" ? body.mode : void 0;
-      json6(response, 200, { ok: true, which, mode: mode ?? null, result: await deps.pushGuidance(which, sessionId, mode) });
+      json5(response, 200, { ok: true, which, mode: mode ?? null, result: await deps.pushGuidance(which, sessionId, mode) });
     } catch (error62) {
-      json6(response, 500, { ok: false, error: String(error62?.message ?? error62).slice(0, 200) });
+      json5(response, 500, { ok: false, error: String(error62?.message ?? error62).slice(0, 200) });
     }
   };
 }
@@ -36928,13 +36723,13 @@ function subagentsStreamHandler() {
   return (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied = rejected2(request);
+    const denied = rejected(request);
     if (denied) {
-      json6(response, 403, { ok: false, error: denied });
+      json5(response, 403, { ok: false, error: denied });
       return;
     }
     if (request.method !== "GET") {
-      json6(response, 405, { ok: false, error: "\u53EA\u652F\u6301 GET" });
+      json5(response, 405, { ok: false, error: "\u53EA\u652F\u6301 GET" });
       return;
     }
     response.writeHead(200, {
@@ -37592,17 +37387,17 @@ function startSubagents(ctx, input2) {
 var HANDOFF_SELF_ROUTE = "/api/dsh-remote-dafeiyu/handoff/self";
 var HANDOFF_START_ROUTE = "/api/dsh-remote-dafeiyu/handoff/start";
 var HANDOFF_STATUS_ROUTE = "/api/dsh-remote-dafeiyu/handoff/status";
-function json7(response, status, body) {
+function json6(response, status, body) {
   const payload = JSON.stringify(body);
   response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
   response.end(payload);
 }
-function rejected3(request) {
+function rejected2(request) {
   if (!hostIsLoopback(request.headers.host)) return "host-not-loopback";
   if (!originIsLoopbackOrAbsent(request.headers.origin)) return "origin-not-trusted";
   return void 0;
 }
-function readBody3(request) {
+function readBody2(request) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
@@ -37623,26 +37418,26 @@ function handoffSelfHandler(deps) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied = rejected3(request);
+    const denied = rejected2(request);
     if (denied) {
-      json7(response, 403, { ok: false, error: denied });
+      json6(response, 403, { ok: false, error: denied });
       return;
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
-      json7(response, 405, { ok: false, error: "\u53EA\u652F\u6301 GET" });
+      json6(response, 405, { ok: false, error: "\u53EA\u652F\u6301 GET" });
       return;
     }
     const url2 = new URL(request.url ?? "/", "http://localhost");
     const sessionId = (url2.searchParams.get("sessionId") ?? "").trim();
     if (sessionId === "") {
-      json7(response, 400, { ok: false, error: "\u7F3A\u5C11 sessionId" });
+      json6(response, 400, { ok: false, error: "\u7F3A\u5C11 sessionId" });
       return;
     }
     try {
       const cwd = await deps.sessionCwd(sessionId);
-      json7(response, 200, deps.selfCheck(sessionId, cwd));
+      json6(response, 200, deps.selfCheck(sessionId, cwd));
     } catch (error62) {
-      json7(response, 500, { ok: false, error: String(error62?.message ?? error62).slice(0, 200) });
+      json6(response, 500, { ok: false, error: String(error62?.message ?? error62).slice(0, 200) });
     }
   };
 }
@@ -37650,30 +37445,30 @@ function handoffStartHandler(deps) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied = rejected3(request);
+    const denied = rejected2(request);
     if (denied) {
-      json7(response, 403, { ok: false, error: denied });
+      json6(response, 403, { ok: false, error: denied });
       return;
     }
     if (request.method !== "POST") {
-      json7(response, 405, { ok: false, error: "\u53EA\u652F\u6301 POST" });
+      json6(response, 405, { ok: false, error: "\u53EA\u652F\u6301 POST" });
       return;
     }
     if (String(request.headers["x-drc-pair"] ?? "") === "") {
-      json7(response, 403, { ok: false, error: "missing x-drc-pair" });
+      json6(response, 403, { ok: false, error: "missing x-drc-pair" });
       return;
     }
     let body;
     try {
-      body = JSON.parse(await readBody3(request));
+      body = JSON.parse(await readBody2(request));
     } catch {
-      json7(response, 400, { ok: false, error: "\u8BF7\u6C42\u4F53\u4E0D\u662F\u5408\u6CD5 JSON" });
+      json6(response, 400, { ok: false, error: "\u8BF7\u6C42\u4F53\u4E0D\u662F\u5408\u6CD5 JSON" });
       return;
     }
     const kind = body.kind === "branch" ? "branch" : "rebirth";
     const sessionId = typeof body.sessionId === "string" ? body.sessionId.trim() : "";
     if (sessionId === "") {
-      json7(response, 400, { ok: false, error: "\u7F3A\u5C11 sessionId" });
+      json6(response, 400, { ok: false, error: "\u7F3A\u5C11 sessionId" });
       return;
     }
     try {
@@ -37683,10 +37478,10 @@ function handoffStartHandler(deps) {
         typeof body.note === "string" ? body.note : void 0,
         typeof body.boundary === "string" ? body.boundary : void 0
       );
-      json7(response, answer.ok ? 200 : 400, answer);
+      json6(response, answer.ok ? 200 : 400, answer);
     } catch (error62) {
       deps.log("\u8F6C\u751F/\u5206\u8EAB\u542F\u52A8\u5931\u8D25", { message: String(error62?.message ?? error62).slice(0, 200) });
-      json7(response, 500, { ok: false, error: String(error62?.message ?? error62).slice(0, 200) });
+      json6(response, 500, { ok: false, error: String(error62?.message ?? error62).slice(0, 200) });
     }
   };
 }
@@ -37694,27 +37489,27 @@ function handoffStatusHandler(deps) {
   return (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied = rejected3(request);
+    const denied = rejected2(request);
     if (denied) {
-      json7(response, 403, { ok: false, error: denied });
+      json6(response, 403, { ok: false, error: denied });
       return;
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
-      json7(response, 405, { ok: false, error: "\u53EA\u652F\u6301 GET" });
+      json6(response, 405, { ok: false, error: "\u53EA\u652F\u6301 GET" });
       return;
     }
     const url2 = new URL(request.url ?? "/", "http://localhost");
     const jobId = (url2.searchParams.get("jobId") ?? "").trim();
     if (jobId === "") {
-      json7(response, 200, { ok: true, jobs: deps.list() });
+      json6(response, 200, { ok: true, jobs: deps.list() });
       return;
     }
     const job = deps.status(jobId);
     if (!job) {
-      json7(response, 404, { ok: false, error: "\u6CA1\u6709\u8FD9\u4E2A\u4F5C\u4E1A\uFF08\u53EF\u80FD\u91CD\u542F\u8FC7\uFF09" });
+      json6(response, 404, { ok: false, error: "\u6CA1\u6709\u8FD9\u4E2A\u4F5C\u4E1A\uFF08\u53EF\u80FD\u91CD\u542F\u8FC7\uFF09" });
       return;
     }
-    json7(response, 200, { ok: true, job });
+    json6(response, 200, { ok: true, job });
   };
 }
 
@@ -40223,18 +40018,18 @@ var GROUPS_DISSOLVE_ROUTE = "/api/dsh-remote-dafeiyu/groups/dissolve";
 var GROUPS_SESSIONS_ROUTE = "/api/dsh-remote-dafeiyu/groups/sessions";
 var GROUPS_AGENT_POST_ROUTE = "/plugins/dafeiyu-groups/agent-post";
 var GROUPS_AGENT_READ_ROUTE = "/plugins/dafeiyu-groups/agent-read";
-function json8(response, status, body) {
+function json7(response, status, body) {
   const payload = JSON.stringify(body);
   response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
   response.end(payload);
 }
-function rejected4(request) {
+function rejected3(request) {
   if (!hostIsLoopback(request.headers.host)) return "host-not-loopback";
   if (!originIsLoopbackOrAbsent(request.headers.origin)) return "origin-not-trusted";
   return void 0;
 }
 var MAX_BODY_BYTES2 = 32 * 1024 * 1024;
-function readBody4(request) {
+function readBody3(request) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
@@ -40255,19 +40050,19 @@ function readRoute(handler) {
   return (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied = rejected4(request);
+    const denied = rejected3(request);
     if (denied !== void 0) {
-      json8(response, 403, { ok: false, error: denied });
+      json7(response, 403, { ok: false, error: denied });
       return;
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
-      json8(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET" });
+      json7(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET" });
       return;
     }
     try {
-      json8(response, 200, { ok: true, ...handler(new URL(request.url ?? "/", "http://localhost")) });
+      json7(response, 200, { ok: true, ...handler(new URL(request.url ?? "/", "http://localhost")) });
     } catch (error62) {
-      json8(response, 500, { ok: false, message: String(error62?.message ?? error62).slice(0, 200) });
+      json7(response, 500, { ok: false, message: String(error62?.message ?? error62).slice(0, 200) });
     }
   };
 }
@@ -40275,33 +40070,33 @@ function writeRoute(handler) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied = rejected4(request);
+    const denied = rejected3(request);
     if (denied !== void 0) {
-      json8(response, 403, { ok: false, error: denied });
+      json7(response, 403, { ok: false, error: denied });
       return;
     }
     if (request.method !== "POST") {
-      json8(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST" });
+      json7(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST" });
       return;
     }
     if (String(request.headers["x-drc-pair"] ?? "") === "") {
-      json8(response, 403, { ok: false, error: "missing x-drc-pair" });
+      json7(response, 403, { ok: false, error: "missing x-drc-pair" });
       return;
     }
     let body;
     try {
-      const text = await readBody4(request);
+      const text = await readBody3(request);
       const parsed = JSON.parse(text === "" ? "{}" : text);
       body = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
     } catch (error62) {
-      json8(response, 400, { ok: false, message: "\u8BF7\u6C42\u4F53\u4E0D\u662F\u5408\u6CD5 JSON\uFF1A" + String(error62?.message ?? error62).slice(0, 120) });
+      json7(response, 400, { ok: false, message: "\u8BF7\u6C42\u4F53\u4E0D\u662F\u5408\u6CD5 JSON\uFF1A" + String(error62?.message ?? error62).slice(0, 120) });
       return;
     }
     try {
-      json8(response, 200, { ok: true, ...await handler(body) });
+      json7(response, 200, { ok: true, ...await handler(body) });
     } catch (error62) {
       depsLogFallback("\u7FA4\u8DEF\u7531\u5904\u7406\u5931\u8D25", error62);
-      json8(response, 500, { ok: false, message: String(error62?.message ?? error62).slice(0, 200) });
+      json7(response, 500, { ok: false, message: String(error62?.message ?? error62).slice(0, 200) });
     }
   };
 }
@@ -40320,15 +40115,15 @@ function groupsHandlers(deps) {
       handler: async (request, response) => {
         applyCors(request, response);
         if (preflight(request, response)) return;
-        const denied = rejected4(request);
+        const denied = rejected3(request);
         if (denied !== void 0) {
-          json8(response, 403, { ok: false, error: denied });
+          json7(response, 403, { ok: false, error: denied });
           return;
         }
         const rows = await (deps.listSessions?.() ?? Promise.resolve([])).catch(() => []);
         const titles = new Map(rows.map((row) => [row.id, row.title]));
         const short = (id) => String(id).replace(/^session-/, "").slice(0, 8);
-        json8(response, 200, {
+        json7(response, 200, {
           ok: true,
           groups: deps.groups.list().map((group) => ({
             id: group.id,
@@ -40365,13 +40160,13 @@ function groupsHandlers(deps) {
       handler: async (request, response) => {
         applyCors(request, response);
         if (preflight(request, response)) return;
-        const denied = rejected4(request);
+        const denied = rejected3(request);
         if (denied !== void 0) {
-          json8(response, 403, { ok: false, error: denied });
+          json7(response, 403, { ok: false, error: denied });
           return;
         }
         const sessions = await (deps.listSessions?.() ?? Promise.resolve([])).catch(() => []);
-        json8(response, 200, { ok: true, sessions });
+        json7(response, 200, { ok: true, sessions });
       }
     },
     {
@@ -40818,8 +40613,8 @@ function parseGrepSnippet(snippet) {
   if (chosen === void 0) return { line: null, code: "" };
   return { line: chosen.line, code: truncateCode(chosen.code) };
 }
-function parseGrepAppHits(json13, limit) {
-  const root = asRecord(json13);
+function parseGrepAppHits(json12, limit) {
+  const root = asRecord(json12);
   const hitsBlock = asRecord(root === void 0 ? void 0 : root.hits);
   const rawHits = hitsBlock !== void 0 && Array.isArray(hitsBlock.hits) ? hitsBlock.hits : [];
   const total = asNumber(hitsBlock === void 0 ? void 0 : hitsBlock.total) ?? rawHits.length;
@@ -40973,8 +40768,8 @@ function parseKesenPapers(html, baseUrl = KESEN_INDEX_URL) {
   }
   return papers;
 }
-function parseHnHits(json13, limit) {
-  const root = asRecord(json13);
+function parseHnHits(json12, limit) {
+  const root = asRecord(json12);
   const rawHits = root !== void 0 && Array.isArray(root.hits) ? root.hits : [];
   const hits = [];
   for (const item of rawHits) {
@@ -43191,12 +42986,12 @@ function buildConfigView(config2, env) {
     openAlexKeySource: openalex.source
   };
 }
-function json9(response, status, body) {
+function json8(response, status, body) {
   const payload = JSON.stringify(body);
   response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
   response.end(payload);
 }
-function rejected5(request) {
+function rejected4(request) {
   if (!hostIsLoopback(request.headers.host)) return "host-not-loopback";
   if (!originIsLoopbackOrAbsent(request.headers.origin)) return "origin-not-trusted";
   return void 0;
@@ -43232,23 +43027,23 @@ function readJsonBody3(request) {
 }
 function writeGuard(request, response) {
   if (String(request.headers["x-drc-pair"] ?? "") !== "") return false;
-  json9(response, 403, { ok: false, error: "missing x-drc-pair" });
+  json8(response, 403, { ok: false, error: "missing x-drc-pair" });
   return true;
 }
 function websearchConfigHandler(deps) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied = rejected5(request);
+    const denied = rejected4(request);
     if (denied !== void 0) {
-      json9(response, 403, { ok: false, error: denied });
+      json8(response, 403, { ok: false, error: denied });
       return;
     }
     if (request.method === "POST") {
       if (writeGuard(request, response)) return;
       const body = await readJsonBody3(request);
       if (body === void 0 || typeof body !== "object" || body === null || Array.isArray(body)) {
-        json9(response, 400, { ok: false, message: "\u8BF7\u6C42\u4F53\u5FC5\u987B\u662F JSON \u5BF9\u8C61\uFF08{ githubToken?, openAlexKey? }\uFF09" });
+        json8(response, 400, { ok: false, message: "\u8BF7\u6C42\u4F53\u5FC5\u987B\u662F JSON \u5BF9\u8C61\uFF08{ githubToken?, openAlexKey? }\uFF09" });
         return;
       }
       const record2 = body;
@@ -43257,39 +43052,39 @@ function websearchConfigHandler(deps) {
         if (!(field in record2)) continue;
         const value = record2[field];
         if (typeof value !== "string") {
-          json9(response, 400, { ok: false, field: "websearch." + field, message: "\u5FC5\u987B\u662F\u5B57\u7B26\u4E32" });
+          json8(response, 400, { ok: false, field: "websearch." + field, message: "\u5FC5\u987B\u662F\u5B57\u7B26\u4E32" });
           return;
         }
         patch[field] = value;
       }
       if (!("githubToken" in patch) && !("openAlexKey" in patch)) {
-        json9(response, 400, { ok: false, message: "\u4E24\u4E2A\u90FD\u6CA1\u63D0\u4EA4\uFF1A\u8981\u4FDD\u5B58\u5C31\u586B\u4E00\u683C\uFF0C\u8981\u6E05\u9664\u5C31\u663E\u5F0F\u4F20\u7A7A\u4E32" });
+        json8(response, 400, { ok: false, message: "\u4E24\u4E2A\u90FD\u6CA1\u63D0\u4EA4\uFF1A\u8981\u4FDD\u5B58\u5C31\u586B\u4E00\u683C\uFF0C\u8981\u6E05\u9664\u5C31\u663E\u5F0F\u4F20\u7A7A\u4E32" });
         return;
       }
       try {
         const saved = deps.save(patch);
         if (!saved.ok) {
-          json9(response, 400, { ok: false, message: saved.message });
+          json8(response, 400, { ok: false, message: saved.message });
           return;
         }
-        json9(response, 200, { ok: true, ...deps.view() });
+        json8(response, 200, { ok: true, ...deps.view() });
       } catch (error62) {
         const message = String(error62?.message ?? error62).slice(0, 200);
         deps.log("\u8054\u7F51\u641C\u7D22\u914D\u7F6E\u5199\u5165\u5931\u8D25", { message });
-        json9(response, 500, { ok: false, message: "\u4FDD\u5B58\u5931\u8D25\uFF1A" + message });
+        json8(response, 500, { ok: false, message: "\u4FDD\u5B58\u5931\u8D25\uFF1A" + message });
       }
       return;
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
-      json9(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET \u548C POST" });
+      json8(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET \u548C POST" });
       return;
     }
     try {
-      json9(response, 200, { ok: true, ...deps.view() });
+      json8(response, 200, { ok: true, ...deps.view() });
     } catch (error62) {
       const message = String(error62?.message ?? error62).slice(0, 200);
       deps.log("\u8054\u7F51\u641C\u7D22\u914D\u7F6E\u8BFB\u53D6\u5931\u8D25", { message });
-      json9(response, 500, { ok: false, message: "\u8BFB\u53D6\u914D\u7F6E\u5931\u8D25\uFF1A" + message });
+      json8(response, 500, { ok: false, message: "\u8BFB\u53D6\u914D\u7F6E\u5931\u8D25\uFF1A" + message });
     }
   };
 }
@@ -43297,33 +43092,33 @@ function websearchTestHandler(deps) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied = rejected5(request);
+    const denied = rejected4(request);
     if (denied !== void 0) {
-      json9(response, 403, { ok: false, error: denied });
+      json8(response, 403, { ok: false, error: denied });
       return;
     }
     if (request.method !== "POST") {
-      json9(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST" });
+      json8(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST" });
       return;
     }
     if (writeGuard(request, response)) return;
     const body = await readJsonBody3(request);
     if (body === void 0 || typeof body !== "object" || body === null || Array.isArray(body)) {
-      json9(response, 400, { ok: false, message: "\u8BF7\u6C42\u4F53\u5FC5\u987B\u662F JSON \u5BF9\u8C61\uFF08{ kind }\uFF09" });
+      json8(response, 400, { ok: false, message: "\u8BF7\u6C42\u4F53\u5FC5\u987B\u662F JSON \u5BF9\u8C61\uFF08{ kind }\uFF09" });
       return;
     }
     const kind = String(body.kind ?? "");
     if (kind !== "github" && kind !== "arxiv" && kind !== "web") {
-      json9(response, 400, { ok: false, message: "kind \u53EA\u80FD\u662F github / arxiv / web" });
+      json8(response, 400, { ok: false, message: "kind \u53EA\u80FD\u662F github / arxiv / web" });
       return;
     }
     try {
       const result2 = await deps.probe(kind);
-      json9(response, 200, { ...result2, ok: result2.ok === true, summary: String(result2.summary ?? "") });
+      json8(response, 200, { ...result2, ok: result2.ok === true, summary: String(result2.summary ?? "") });
     } catch (error62) {
       const message = String(error62?.message ?? error62).slice(0, 200);
       deps.log("\u8054\u7F51\u641C\u7D22\u6D4B\u8BD5\u629B\u9519", { message });
-      json9(response, 500, { ok: false, message: "\u6D4B\u8BD5\u65F6\u51FA\u9519\uFF1A" + message });
+      json8(response, 500, { ok: false, message: "\u6D4B\u8BD5\u65F6\u51FA\u9519\uFF1A" + message });
     }
   };
 }
@@ -43584,7 +43379,7 @@ var RELAYHOST_STATUS_ROUTE = "/api/dsh-remote-dafeiyu/relayhost/status";
 var RELAYHOST_DEPLOY_ROUTE = "/api/dsh-remote-dafeiyu/relayhost/deploy";
 var RELAYHOST_STOP_ROUTE = "/api/dsh-remote-dafeiyu/relayhost/stop";
 var MAX_RELAYHOST_BODY_BYTES = 4 * 1024;
-function json10(response, status, body) {
+function json9(response, status, body) {
   const payload = JSON.stringify(body);
   response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
   response.end(payload);
@@ -43640,20 +43435,20 @@ function relayhostStatusHandler(deps) {
     applyCors(request, response);
     if (preflight(request, response)) return;
     if (request.method !== "GET" && request.method !== "HEAD") {
-      json10(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET\uFF08\u90E8\u7F72\u8981 POST\uFF09" });
+      json9(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET\uFF08\u90E8\u7F72\u8981 POST\uFF09" });
       return;
     }
     const denied = readDenied(request);
     if (denied !== void 0) {
-      json10(response, 403, { ok: false, error: denied });
+      json9(response, 403, { ok: false, error: denied });
       return;
     }
     try {
-      json10(response, 200, answerWith(await deps.service.status()));
+      json9(response, 200, answerWith(await deps.service.status()));
     } catch (error62) {
       const message = chineseReason2(error62, "\u8BFB\u53D6\u672C\u673A\u4E2D\u7EE7\u72B6\u6001\u5931\u8D25");
       deps.log("\u8BFB\u53D6\u672C\u673A\u4E2D\u7EE7\u72B6\u6001\u5931\u8D25", { message });
-      json10(response, 500, { ok: false, message });
+      json9(response, 500, { ok: false, message });
     }
   };
 }
@@ -43662,25 +43457,25 @@ function relayhostDeployHandler(deps) {
     applyCors(request, response);
     if (preflight(request, response)) return;
     if (request.method !== "POST") {
-      json10(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST\uFF08\u770B\u72B6\u6001\u7528 GET /relayhost/status\uFF09" });
+      json9(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST\uFF08\u770B\u72B6\u6001\u7528 GET /relayhost/status\uFF09" });
       return;
     }
     const denied = writeDenied(request);
     if (denied !== void 0) {
       deps.log("\u4E00\u952E\u90E8\u7F72\u88AB\u5B88\u536B\u62D2", { guard: denied });
-      json10(response, 403, { ok: false, error: denied });
+      json9(response, 403, { ok: false, error: denied });
       return;
     }
     const body = await readJsonBody4(request);
     if (body === void 0 || body === null || typeof body !== "object" || Array.isArray(body)) {
-      json10(response, 400, { ok: false, message: "\u8BF7\u6C42\u4F53\u8981\u662F\u4E00\u4E2A JSON \u5BF9\u8C61\uFF08{ port?, token? }\uFF09" });
+      json9(response, 400, { ok: false, message: "\u8BF7\u6C42\u4F53\u8981\u662F\u4E00\u4E2A JSON \u5BF9\u8C61\uFF08{ port?, token? }\uFF09" });
       return;
     }
     const record2 = body;
     let port;
     if (record2.port !== void 0 && record2.port !== null) {
       if (typeof record2.port !== "number" || !Number.isInteger(record2.port) || record2.port < 1 || record2.port > 65535) {
-        json10(response, 400, { ok: false, message: "port \u8981\u662F 1~65535 \u7684\u6574\u6570" });
+        json9(response, 400, { ok: false, message: "port \u8981\u662F 1~65535 \u7684\u6574\u6570" });
         return;
       }
       port = record2.port;
@@ -43688,11 +43483,11 @@ function relayhostDeployHandler(deps) {
     let token;
     if (record2.token !== void 0 && record2.token !== null) {
       if (typeof record2.token !== "string") {
-        json10(response, 400, { ok: false, message: "token \u8981\u662F\u5B57\u7B26\u4E32" });
+        json9(response, 400, { ok: false, message: "token \u8981\u662F\u5B57\u7B26\u4E32" });
         return;
       }
       if (record2.token.trim().length > 256) {
-        json10(response, 400, { ok: false, message: "token \u592A\u957F\uFF1A\u6700\u591A 256 \u4E2A\u5B57\u7B26" });
+        json9(response, 400, { ok: false, message: "token \u592A\u957F\uFF1A\u6700\u591A 256 \u4E2A\u5B57\u7B26" });
         return;
       }
       token = record2.token.trim() === "" ? void 0 : record2.token.trim();
@@ -43709,11 +43504,11 @@ function relayhostDeployHandler(deps) {
       } catch {
         current = void 0;
       }
-      json10(response, 500, { ok: false, message, state: current?.state, status: current });
+      json9(response, 500, { ok: false, message, state: current?.state, status: current });
       return;
     }
     deps.log("\u672C\u673A\u4E2D\u7EE7\u4E00\u952E\u90E8\u7F72\u5B8C\u6210", { state: status.state, port: status.port });
-    json10(response, 200, answerWith(status));
+    json9(response, 200, answerWith(status));
   };
 }
 function relayhostStopHandler(deps) {
@@ -43721,23 +43516,23 @@ function relayhostStopHandler(deps) {
     applyCors(request, response);
     if (preflight(request, response)) return;
     if (request.method !== "POST") {
-      json10(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST" });
+      json9(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST" });
       return;
     }
     const denied = writeDenied(request);
     if (denied !== void 0) {
       deps.log("\u505C\u6B62\u672C\u673A\u4E2D\u7EE7\u88AB\u5B88\u536B\u62D2", { guard: denied });
-      json10(response, 403, { ok: false, error: denied });
+      json9(response, 403, { ok: false, error: denied });
       return;
     }
     try {
       const status = await deps.service.stop();
       deps.log("\u672C\u673A\u4E2D\u7EE7\u5DF2\u505C\u6B62", { state: status.state });
-      json10(response, 200, answerWith(status));
+      json9(response, 200, answerWith(status));
     } catch (error62) {
       const message = chineseReason2(error62, "\u505C\u6B62\u672C\u673A\u4E2D\u7EE7\u5931\u8D25");
       deps.log("\u505C\u6B62\u672C\u673A\u4E2D\u7EE7\u5931\u8D25", { message });
-      json10(response, 500, { ok: false, message });
+      json9(response, 500, { ok: false, message });
     }
   };
 }
@@ -44247,7 +44042,7 @@ function startRelayHost(ctx, input2) {
   }
   const routeDeps = { service, log: input2.log };
   const autostartHandler = async (request, response) => {
-    const json13 = (status, body2) => {
+    const json12 = (status, body2) => {
       const payload = JSON.stringify(body2);
       response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
       response.end(payload);
@@ -44255,20 +44050,20 @@ function startRelayHost(ctx, input2) {
     applyCors(request, response);
     if (preflight(request, response)) return;
     if (!hostIsLoopback(request.headers.host) || !originIsLoopbackOrAbsent(request.headers.origin)) {
-      json13(403, { ok: false, error: "host-not-loopback" });
+      json12(403, { ok: false, error: "host-not-loopback" });
       return;
     }
     if (request.method === "GET") {
-      json13(200, { ok: true, enabled: readAutostart().enabled });
+      json12(200, { ok: true, enabled: readAutostart().enabled });
       return;
     }
     if (request.method !== "POST") {
-      json13(405, { ok: false, error: "\u53EA\u652F\u6301 GET/POST" });
+      json12(405, { ok: false, error: "\u53EA\u652F\u6301 GET/POST" });
       return;
     }
     const denied = rejectedBy(request);
     if (denied) {
-      json13(403, { ok: false, error: denied });
+      json12(403, { ok: false, error: denied });
       return;
     }
     const chunks = [];
@@ -44277,13 +44072,13 @@ function startRelayHost(ctx, input2) {
     try {
       body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
     } catch {
-      json13(400, { ok: false, error: "\u8BF7\u6C42\u4F53\u4E0D\u662F\u5408\u6CD5 JSON" });
+      json12(400, { ok: false, error: "\u8BF7\u6C42\u4F53\u4E0D\u662F\u5408\u6CD5 JSON" });
       return;
     }
     const enabled = body.enabled !== false;
     const saved = writeAutostart({ ...readAutostart(), enabled });
     input2.log("\u4E2D\u7EE7\u81EA\u542F\u5F00\u5173", { enabled: saved.enabled });
-    json13(200, { ok: true, enabled: saved.enabled });
+    json12(200, { ok: true, enabled: saved.enabled });
   };
   const disposers = [];
   const tryRoutes = (web2) => {
@@ -45042,12 +44837,12 @@ function resolveProfileDir2(env = process.env, dshHome) {
 var EXTENSIONS_ROUTE = "/api/dsh-remote-control/extensions";
 var EXTENSIONS_ACTION_ROUTE = "/api/dsh-remote-control/extensions/action";
 var COMPAT_ROUTE = "/api/dsh-remote-dafeiyu/compat";
-function json11(response, status, body) {
+function json10(response, status, body) {
   const payload = JSON.stringify(body);
   response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
   response.end(payload);
 }
-function rejected6(request) {
+function rejected5(request) {
   if (!hostIsLoopback(request.headers.host)) return "host-not-loopback";
   if (!originIsLoopbackOrAbsent(request.headers.origin)) return "origin-not-trusted";
   return void 0;
@@ -45056,7 +44851,7 @@ var GUARD_MESSAGE = {
   "host-not-loopback": "\u53EA\u63A5\u53D7\u672C\u673A\u56DE\u73AF\u8BF7\u6C42",
   "origin-not-trusted": "\u8BF7\u6C42\u6765\u6E90\u4E0D\u53EF\u4FE1\uFF08\u53EA\u8BA4\u5BBF\u4E3B\u81EA\u5DF1\uFF09"
 };
-function readBody5(request) {
+function readBody4(request) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
@@ -45077,22 +44872,22 @@ function extensionsListHandler(deps) {
   return (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied = rejected6(request);
+    const denied = rejected5(request);
     if (denied !== void 0) {
       deps.log("\u6269\u5C55\u5217\u8868\u8BF7\u6C42\u88AB\u5B88\u536B\u62D2", { guard: denied });
-      json11(response, 403, { ok: false, error: denied, message: GUARD_MESSAGE[denied] ?? "\u8BF7\u6C42\u4E0D\u53EF\u4FE1" });
+      json10(response, 403, { ok: false, error: denied, message: GUARD_MESSAGE[denied] ?? "\u8BF7\u6C42\u4E0D\u53EF\u4FE1" });
       return;
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
-      json11(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET" });
+      json10(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET" });
       return;
     }
     try {
-      json11(response, 200, { ok: true, extensions: deps.list() });
+      json10(response, 200, { ok: true, extensions: deps.list() });
     } catch (error62) {
       const message = String(error62?.message ?? error62).slice(0, 200);
       deps.log("\u6269\u5C55\u5217\u8868\u8BFB\u4E0D\u51FA\u6765", { message });
-      json11(response, 500, { ok: false, message: `\u8BFB\u4E0D\u51FA\u6765\uFF1A${message}`, extensions: [] });
+      json10(response, 500, { ok: false, message: `\u8BFB\u4E0D\u51FA\u6765\uFF1A${message}`, extensions: [] });
     }
   };
 }
@@ -45100,21 +44895,21 @@ function compatHandler(deps) {
   return (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied = rejected6(request);
+    const denied = rejected5(request);
     if (denied !== void 0) {
-      json11(response, 403, { ok: false, error: denied, message: GUARD_MESSAGE[denied] ?? "\u8BF7\u6C42\u4E0D\u53EF\u4FE1" });
+      json10(response, 403, { ok: false, error: denied, message: GUARD_MESSAGE[denied] ?? "\u8BF7\u6C42\u4E0D\u53EF\u4FE1" });
       return;
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
-      json11(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET" });
+      json10(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET" });
       return;
     }
     try {
-      json11(response, 200, { ok: true, ...deps.report() });
+      json10(response, 200, { ok: true, ...deps.report() });
     } catch (error62) {
       const message = String(error62?.message ?? error62).slice(0, 200);
       deps.log("\u517C\u5BB9\u62A5\u544A\u7B97\u4E0D\u51FA\u6765", { message });
-      json11(response, 200, { ok: true, packages: [], blockedRooms: [], warnRooms: [], message });
+      json10(response, 200, { ok: true, packages: [], blockedRooms: [], warnRooms: [], message });
     }
   };
 }
@@ -45122,30 +44917,30 @@ function extensionsActionHandler(deps) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied = rejected6(request);
+    const denied = rejected5(request);
     if (denied !== void 0) {
       deps.log("\u6269\u5C55\u52A8\u4F5C\u8BF7\u6C42\u88AB\u5B88\u536B\u62D2", { guard: denied });
-      json11(response, 403, { ok: false, error: denied, message: GUARD_MESSAGE[denied] ?? "\u8BF7\u6C42\u4E0D\u53EF\u4FE1" });
+      json10(response, 403, { ok: false, error: denied, message: GUARD_MESSAGE[denied] ?? "\u8BF7\u6C42\u4E0D\u53EF\u4FE1" });
       return;
     }
     if (request.method !== "POST") {
-      json11(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST" });
+      json10(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST" });
       return;
     }
     if (String(request.headers["x-drc-pair"] ?? "") === "") {
-      json11(response, 403, { ok: false, error: "missing x-drc-pair", message: "\u7F3A\u5C11 x-drc-pair \u5934\uFF08\u53EA\u6709\u672C\u673A\u9875\u9762\u80FD\u6539\u6269\u5C55\uFF09" });
+      json10(response, 403, { ok: false, error: "missing x-drc-pair", message: "\u7F3A\u5C11 x-drc-pair \u5934\uFF08\u53EA\u6709\u672C\u673A\u9875\u9762\u80FD\u6539\u6269\u5C55\uFF09" });
       return;
     }
     let body;
     try {
-      const text = await readBody5(request);
+      const text = await readBody4(request);
       const parsed = JSON.parse(text === "" ? "{}" : text);
       if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("\u8BF7\u6C42\u4F53\u4E0D\u662F JSON \u5BF9\u8C61");
       body = parsed;
     } catch (error62) {
       const message = String(error62?.message ?? error62).slice(0, 160);
       deps.log("\u6269\u5C55\u52A8\u4F5C\u7684\u8BF7\u6C42\u4F53\u8BFB\u4E0D\u51FA\u6765", { message });
-      json11(response, 400, { ok: false, message: `\u8BF7\u6C42\u4F53\u4E0D\u5BF9\uFF1A${message}` });
+      json10(response, 400, { ok: false, message: `\u8BF7\u6C42\u4F53\u4E0D\u5BF9\uFF1A${message}` });
       return;
     }
     const id = typeof body.id === "string" ? body.id : "";
@@ -45163,7 +44958,7 @@ function extensionsActionHandler(deps) {
     } catch (error62) {
       deps.log("\u6269\u5C55\u52A8\u4F5C\u540E\u5217\u8868\u5237\u65B0\u5931\u8D25", { message: String(error62?.message ?? error62).slice(0, 160) });
     }
-    json11(response, 200, {
+    json10(response, 200, {
       ok: result2.ok === true,
       changed: result2.changed === true,
       needsRestart: result2.needsRestart === true,
@@ -45299,17 +45094,17 @@ function startExtensions(ctx, deps) {
 
 // src/memory/routes.ts
 var MEMORY_ROUTE = "/api/dsh-remote-dafeiyu/memory";
-function json12(response, status, body) {
+function json11(response, status, body) {
   const payload = JSON.stringify(body);
   response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
   response.end(payload);
 }
-function rejected7(request) {
+function rejected6(request) {
   if (!hostIsLoopback(request.headers.host)) return "host-not-loopback";
   if (!originIsLoopbackOrAbsent(request.headers.origin)) return "origin-not-trusted";
   return void 0;
 }
-function readBody6(request) {
+function readBody5(request) {
   return new Promise((resolve) => {
     const chunks = [];
     let size = 0;
@@ -45343,39 +45138,39 @@ function personaOf(request) {
 }
 function memoryHandler(deps) {
   return async (request, response) => {
-    const denied = rejected7(request);
+    const denied = rejected6(request);
     if (denied) {
-      json12(response, 403, { ok: false, error: denied });
+      json11(response, 403, { ok: false, error: denied });
       return;
     }
     if (request.method === "GET" || request.method === "HEAD") {
       const persona2 = personaOf(request);
       if (persona2 === "") {
-        json12(response, 400, { ok: false, error: "\u7F3A\u5C11 persona \u53C2\u6570" });
+        json11(response, 400, { ok: false, error: "\u7F3A\u5C11 persona \u53C2\u6570" });
         return;
       }
-      json12(response, 200, { ok: true, persona: persona2, entries: deps.service.list(persona2) });
+      json11(response, 200, { ok: true, persona: persona2, entries: deps.service.list(persona2) });
       return;
     }
     if (request.method !== "POST") {
-      json12(response, 405, { ok: false, error: "\u53EA\u652F\u6301 GET / POST" });
+      json11(response, 405, { ok: false, error: "\u53EA\u652F\u6301 GET / POST" });
       return;
     }
-    const body = await readBody6(request);
+    const body = await readBody5(request);
     if (!body.ok) {
-      json12(response, body.status, { ok: false, error: body.error });
+      json11(response, body.status, { ok: false, error: body.error });
       return;
     }
     let parsed;
     try {
       parsed = body.text === "" ? {} : JSON.parse(body.text);
     } catch {
-      json12(response, 400, { ok: false, error: "\u8BF7\u6C42\u4F53\u4E0D\u662F\u5408\u6CD5 JSON" });
+      json11(response, 400, { ok: false, error: "\u8BF7\u6C42\u4F53\u4E0D\u662F\u5408\u6CD5 JSON" });
       return;
     }
     const persona = typeof parsed.persona === "string" ? parsed.persona.trim() : "";
     if (persona === "") {
-      json12(response, 400, { ok: false, error: "\u7F3A\u5C11 persona" });
+      json11(response, 400, { ok: false, error: "\u7F3A\u5C11 persona" });
       return;
     }
     const action = typeof parsed.action === "string" ? parsed.action : "add";
@@ -45383,39 +45178,39 @@ function memoryHandler(deps) {
       const text = typeof parsed.text === "string" ? parsed.text : "";
       const result2 = deps.service.add(persona, text, { importance: parsed.importance, source: "manual" });
       if (!result2.ok) {
-        json12(response, 400, { ok: false, error: result2.error });
+        json11(response, 400, { ok: false, error: result2.error });
         return;
       }
-      json12(response, 200, { ok: true, entries: deps.service.list(persona) });
+      json11(response, 200, { ok: true, entries: deps.service.list(persona) });
       return;
     }
     if (action === "remove") {
       const id = typeof parsed.id === "string" ? parsed.id : "";
       if (id === "" || !deps.service.remove(persona, id)) {
-        json12(response, 400, { ok: false, error: "\u6CA1\u6709\u8FD9\u6761\u8BB0\u5FC6" });
+        json11(response, 400, { ok: false, error: "\u6CA1\u6709\u8FD9\u6761\u8BB0\u5FC6" });
         return;
       }
-      json12(response, 200, { ok: true, entries: deps.service.list(persona) });
+      json11(response, 200, { ok: true, entries: deps.service.list(persona) });
       return;
     }
     if (action === "update") {
       const id = typeof parsed.id === "string" ? parsed.id : "";
       if (id === "" || !deps.service.update(persona, id, { text: parsed.text, importance: parsed.importance })) {
-        json12(response, 400, { ok: false, error: "\u6CA1\u6709\u8FD9\u6761\u8BB0\u5FC6" });
+        json11(response, 400, { ok: false, error: "\u6CA1\u6709\u8FD9\u6761\u8BB0\u5FC6" });
         return;
       }
-      json12(response, 200, { ok: true, entries: deps.service.list(persona) });
+      json11(response, 200, { ok: true, entries: deps.service.list(persona) });
       return;
     }
     if (action === "clear") {
       if (!deps.service.clear(persona)) {
-        json12(response, 500, { ok: false, error: "\u6E05\u7A7A\u5931\u8D25" });
+        json11(response, 500, { ok: false, error: "\u6E05\u7A7A\u5931\u8D25" });
         return;
       }
-      json12(response, 200, { ok: true, entries: [] });
+      json11(response, 200, { ok: true, entries: [] });
       return;
     }
-    json12(response, 400, { ok: false, error: `\u672A\u77E5\u52A8\u4F5C\uFF1A${action}` });
+    json11(response, 400, { ok: false, error: `\u672A\u77E5\u52A8\u4F5C\uFF1A${action}` });
   };
 }
 function registerMemoryRoutes(webServer, deps) {
@@ -47130,7 +46925,6 @@ function applyInner(ctx, injected, clock) {
   let startedCarrier = "";
   let pillRoutes;
   const stopHooks = [];
-  let imagePasteHandle;
   let lastRelayState = "connecting";
   let lastRelayProblem;
   let lastRelayGeneration = 0;
@@ -47646,33 +47440,6 @@ function applyInner(ctx, injected, clock) {
     startRuntime: () => runtime?.start()
   });
   const softProbe = {};
-  const getVisionService = () => {
-    try {
-      return ctx.get?.("dafeiyuVision", true);
-    } catch {
-      return void 0;
-    }
-  };
-  try {
-    imagePasteHandle = startImagePaste(ctx, {
-      getVision: getVisionService,
-      sendText: async (sessionId, text) => {
-        if (!kernel) return { ok: false, message: "\u5BBF\u4E3B\u5185\u6838\u8FD8\u6CA1\u8D77\u6765\uFF08carrier \u672A\u5C31\u7EEA\uFF09" };
-        try {
-          const ready = await kernel.ensureRunnable?.(sessionId);
-          if (ready && ready.ok === false) return { ok: false, message: ready.message ?? "\u8FD9\u6761\u4F1A\u8BDD\u6CA1\u6CD5\u7EED\u8DD1" };
-        } catch {
-        }
-        return kernel.sendPrompt(sessionId, text);
-      },
-      log
-    });
-    if (imagePasteHandle) stopHooks.push(() => imagePasteHandle?.stop());
-  } catch (error62) {
-    log("\u684C\u9762\u8D34\u56FE\u8DEF\u7531\u6CA1\u6302\u4E0A\uFF08\u5176\u5B83\u529F\u80FD\u4E0D\u53D7\u5F71\u54CD\uFF09", {
-      message: String(error62?.message ?? error62).slice(0, 160)
-    });
-  }
   const carrier = createCarrierProbe({
     clock,
     log,
@@ -47685,8 +47452,15 @@ function applyInner(ctx, injected, clock) {
     oneShot,
     writeStatus: (extra) => status.write({ ...state(), carrier: startedCarrier || "none", probe, ...extra }),
     isClaimPending: () => claimState === "pending",
-    // 手机/远控的识图兜底：带图提示被内核能力闸拒掉时，换成「【图片识别】」文本。
-    getVision: getVisionService
+    // 识图兜底：带图提示被内核能力闸拒掉时（模型 input 不含 image），换成「【图片识别】」文本。
+    // 惰性取：vision 包可能晚加载；缺它只影响"发不出去的图能不能转文本"，不影响别的。
+    getVision: () => {
+      try {
+        return ctx.get?.("dafeiyuVision", true);
+      } catch {
+        return void 0;
+      }
+    }
   });
   const { accept, bindScopedEvents, tryStart, reportNoCarrier, startMockIfConfigured, probe } = carrier;
   tryStart();
