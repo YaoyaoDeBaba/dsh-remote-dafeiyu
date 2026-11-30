@@ -41,7 +41,7 @@ const MAX_FIX_ROUNDS = 2
  * system prompt 比全量小约 3 万字符（实测 76,018 → 46,495）。
  * 手动开的新会话不受影响——只有这条链路会显式带它。
  */
-const HANDOFF_PRESET = 'EE'
+export const HANDOFF_PRESET = 'EE'
 
 export type HandoffStatus = 'waiting' | 'creating' | 'done' | 'failed'
 
@@ -624,6 +624,8 @@ export function createHandoffService(deps: HandoffDeps): HandoffService {
         const fallback = await deps.newSession(cwd ? { workspace: cwd } : {})
         if (fallback.ok && fallback.sessionId) {
           created = fallback
+          // 退路要让用户看得见：面板/status 里带一句，否则「以为用了 EE、其实没有」
+          touch(job, { message: 'EE 预设不可用，已改用默认预设建会话（' + why.slice(0, 80) + '）' })
           deps.log('EE 预设建会话失败，已退回默认预设', { jobId: job.id, message: why.slice(0, 120) })
         }
       } catch {

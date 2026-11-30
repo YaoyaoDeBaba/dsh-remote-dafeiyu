@@ -195,3 +195,16 @@ test('EE 预设随插件走：cordis.patch.yml 里有一行 preset-EE（energy-e
   }
   assert.match(patch, /id: EE/, 'config.id 要是 EE')
 })
+
+test('EE 预设 id 与 handoff 里的常量一致（改名只改一处就会红）', async () => {
+  const { HANDOFF_PRESET } = await import('../src/handoff/service.js')
+  const patch = readFileSync(path.join(ROOT, 'cordis.patch.yml'), 'utf8')
+  const block = patch.slice(patch.indexOf('id: preset-'))
+  const declared = /^\s+id:\s*([A-Za-z0-9_-]+)\s*$/m.exec(block.split('plugins:')[0] ?? '')
+  assert.ok(declared, 'EE 声明块里没有 config.id')
+  assert.equal(
+    declared[1],
+    HANDOFF_PRESET,
+    '转生/分身用的常量（' + HANDOFF_PRESET + '）必须等于 cordis.patch.yml 里声明的 id（' + declared[1] + '）',
+  )
+})
