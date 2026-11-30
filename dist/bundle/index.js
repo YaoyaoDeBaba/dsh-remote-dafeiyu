@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.180" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.181" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -32464,6 +32464,8 @@ function createServicesKernel(services, options) {
         }
       }
       const request = cwd === "" ? {} : { cwd };
+      const wantedPreset = String(args?.agentPreset ?? "").trim();
+      if (wantedPreset !== "") request.agentPreset = wantedPreset;
       if (cwd === "") log("new session without explicit cwd; host default applies", {});
       else log("new session cwd resolved", { from: cwdFrom, cwd: tailOfPath2(cwd) });
       const made = await withTimeout(
@@ -38835,6 +38837,7 @@ function avatarProblem(avatar) {
 
 // src/handoff/service.ts
 var MAX_FIX_ROUNDS = 2;
+var HANDOFF_PRESET = "EE";
 var OVERLOAD_BYTES = 15 * 1024 * 1024;
 var MAX_JOBS = 20;
 function idOf(prefix) {
@@ -39136,10 +39139,21 @@ function createHandoffService(deps) {
     }
     let created;
     try {
-      created = await deps.newSession(cwd ? { workspace: cwd } : {});
+      created = await deps.newSession({ ...cwd ? { workspace: cwd } : {}, agentPreset: HANDOFF_PRESET });
     } catch (error62) {
       finish(job.id, "failed", `\u65B0\u5EFA\u4F1A\u8BDD\u629B\u9519\uFF1A${String(error62?.message ?? error62).slice(0, 120)}`);
       return;
+    }
+    if (!created.ok || !created.sessionId) {
+      const why = created.message ?? "\u672A\u77E5\u539F\u56E0";
+      try {
+        const fallback = await deps.newSession(cwd ? { workspace: cwd } : {});
+        if (fallback.ok && fallback.sessionId) {
+          created = fallback;
+          deps.log("EE \u9884\u8BBE\u5EFA\u4F1A\u8BDD\u5931\u8D25\uFF0C\u5DF2\u9000\u56DE\u9ED8\u8BA4\u9884\u8BBE", { jobId: job.id, message: why.slice(0, 120) });
+        }
+      } catch {
+      }
     }
     if (!created.ok || !created.sessionId) {
       finish(job.id, "failed", created.message ?? "\u65B0\u5EFA\u4F1A\u8BDD\u5931\u8D25");
