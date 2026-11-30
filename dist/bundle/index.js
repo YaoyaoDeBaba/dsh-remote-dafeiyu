@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.183" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.184" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -30546,7 +30546,8 @@ function createCarrierProbe(deps) {
           //（内核只答得出"在不在跑"），而小程序列表与「等你处理」区只认这两个字符串——
           // 不接上它们，真机上那个区永远是空的（判据见 carrier 的 pendingKindForSession
           // 注释）。collect 早于 start，所以这里传的是一个**惰性查询**而不是值。
-          pendingKindForSession: (sessionId) => deps.getRuntime()?.pendingKindForSession(sessionId)
+          pendingKindForSession: (sessionId) => deps.getRuntime()?.pendingKindForSession(sessionId),
+          getVision: deps.getVision
         })
       );
       return;
@@ -31721,6 +31722,7 @@ var HISTORY_TIMEOUT_DEFAULT = 15e3;
 var CREATE_TIMEOUT_DEFAULT = 8e3;
 var PROMPT_TIMEOUT_DEFAULT = 3e4;
 var ADMIT_TIMEOUT_DEFAULT = PROMPT_TIMEOUT_DEFAULT;
+var RECOGNIZE_TIMEOUT_DEFAULT = 12e4;
 var LIST_LIMIT_DEFAULT = 100;
 var NEW_SESSION_SCAN = 20;
 var MODEL_FACE_METHODS = [
@@ -32637,6 +32639,47 @@ function createServicesKernel(services, options) {
       return { kind: "rejected", message: messageOf(error62) };
     }
   }
+  async function recognizeAttachmentsToText(attachments) {
+    let vision;
+    try {
+      vision = options.getVision?.();
+    } catch {
+      vision = void 0;
+    }
+    if (!vision) return { ok: false, message: "\u8BC6\u56FE\u63D2\u4EF6\u6CA1\u6302\u4E0A\uFF08dafeiyuVision \u670D\u52A1\u4E0D\u5728\uFF09" };
+    const recognize = fn(vision, "recognize");
+    if (!recognize) return { ok: false, message: "\u8BC6\u56FE\u670D\u52A1\u6CA1\u6709 recognize()" };
+    try {
+      if (vision.enabled === false) {
+        return { ok: false, message: "\u8BC6\u56FE\u662F\u5173\u7740\u7684\uFF08\u8BBE\u7F6E \u2192 \u80A5\u9C7C\u8BC6\u56FE\uFF09" };
+      }
+    } catch {
+    }
+    const parts = [];
+    for (const [index, one] of attachments.entries()) {
+      const decoded = decodeImageBase64(one?.data);
+      if (!decoded) return { ok: false, message: `\u7B2C ${index + 1} \u5F20\u56FE\u7247\u7684\u6570\u636E\u4E0D\u662F\u5408\u6CD5\u7684 base64` };
+      const mime = sniffImageMediaType(decoded.bytes) ?? normalizeMediaType(one?.mimeType) ?? "image/png";
+      let text = "";
+      try {
+        text = String(
+          await withTimeout(
+            Promise.resolve(recognize.call(vision, { base64: decoded.data, mime })),
+            RECOGNIZE_TIMEOUT_DEFAULT
+          )
+        );
+      } catch (error62) {
+        return { ok: false, message: `\u7B2C ${index + 1} \u5F20\u8BC6\u56FE\u5931\u8D25\uFF1A${messageOf(error62)}` };
+      }
+      if (text.trim() === "") return { ok: false, message: `\u7B2C ${index + 1} \u5F20\u8BC6\u56FE\u8FD4\u56DE\u4E86\u7A7A\u6587\u672C` };
+      parts.push(
+        attachments.length > 1 ? `\u3010\u56FE\u7247\u8BC6\u522B\xB7\u7B2C${index + 1}\u5F20\u3011
+${text.trim()}` : `\u3010\u56FE\u7247\u8BC6\u522B\u3011
+${text.trim()}`
+      );
+    }
+    return { ok: true, text: parts.join("\n\n") };
+  }
   async function sendPrompt(sessionId, text, attachments = []) {
     const agent = liveAgent(sessionId);
     if (!agent) return { ok: false, message: `\u4F1A\u8BDD\u6CA1\u6709\u6D3B\u7684 agent\uFF08agents.get(${sessionId}) \u4E3A\u7A7A\uFF0C\u8BF7\u5148\u6062\u590D\u4F1A\u8BDD\uFF09` };
@@ -32663,7 +32706,24 @@ function createServicesKernel(services, options) {
     content.push(...prepared.parts);
     const submitted = await submitWithImages(sessionId, content, followup ? "queue" : "steer");
     if (submitted.kind === "delivered") return { ok: true };
-    if (submitted.kind === "rejected") return { ok: false, message: `\u56FE\u7247\u9644\u4EF6\u88AB\u5185\u6838\u62D2\u7EDD\uFF1A${submitted.message}` };
+    if (submitted.kind === "rejected") {
+      const converted = await recognizeAttachmentsToText(attachments);
+      if (!converted.ok) {
+        return {
+          ok: false,
+          message: `\u56FE\u7247\u9644\u4EF6\u88AB\u5185\u6838\u62D2\u7EDD\uFF1A${submitted.message}\uFF1B\u8BC6\u56FE\u515C\u5E95\u4E5F\u6CA1\u6210\uFF1A${converted.message}`
+        };
+      }
+      log("prompt with images converted to text by vision service", {
+        sessionId,
+        images: attachments.length,
+        reason: submitted.message.slice(0, 120)
+      });
+      const body = head === "" ? converted.text : `${converted.text}
+
+${head}`;
+      return deliverPrompt(agent, await buildUserMessage([{ type: "text", text: body }]), followup, steer);
+    }
     return deliverPrompt(agent, await buildUserMessage(submitted.content), followup, steer);
   }
   async function interrupt(sessionId) {
@@ -47391,7 +47451,16 @@ function applyInner(ctx, injected, clock) {
     ctx,
     oneShot,
     writeStatus: (extra) => status.write({ ...state(), carrier: startedCarrier || "none", probe, ...extra }),
-    isClaimPending: () => claimState === "pending"
+    isClaimPending: () => claimState === "pending",
+    // 识图兜底：带图提示被内核能力闸拒掉时（模型 input 不含 image），换成「【图片识别】」文本。
+    // 惰性取：vision 包可能晚加载；缺它只影响"发不出去的图能不能转文本"，不影响别的。
+    getVision: () => {
+      try {
+        return ctx.get?.("dafeiyuVision", true);
+      } catch {
+        return void 0;
+      }
+    }
   });
   const { accept, bindScopedEvents, tryStart, reportNoCarrier, startMockIfConfigured, probe } = carrier;
   tryStart();
