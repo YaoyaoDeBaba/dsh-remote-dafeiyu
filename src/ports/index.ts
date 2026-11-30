@@ -441,7 +441,7 @@ export interface KernelPort {
    * （配置 → 最近活动的会话 → 宿主默认）。它来自手机，是**不可信输入**，
    * 所以形状校验（绝对路径 / 长度 / 非 Windows 形状）属于实现，端口不收未校验的值。
    */
-  newSession?(args?: { workspace?: string }): Promise<{ ok: boolean; sessionId?: string; message?: string }>
+  newSession?(args?: { workspace?: string; agentPreset?: string }): Promise<{ ok: boolean; sessionId?: string; message?: string }>
 
   /**
    * 图片通路的**现场读数**（三态字符串，与 `status.json` 的 `kernel.attachmentFace` 同源）。

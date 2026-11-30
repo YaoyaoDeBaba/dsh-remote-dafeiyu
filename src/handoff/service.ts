@@ -34,6 +34,14 @@ import { peerActivityNotice } from '../groups/service.js'
  * 再往上堆只会把 180 秒的等待烧光，用户看到的反而是一次超时失败。
  */
 const MAX_FIX_ROUNDS = 2
+/**
+ * 转生 / 分身新建会话时用的预设（2026-11-30 用户定）。
+ *
+ * `EE` = energy-efficient：只挂必要插件（去掉 schedule_* / job_* / goal 那几族），
+ * system prompt 比全量小约 3 万字符（实测 76,018 → 46,495）。
+ * 手动开的新会话不受影响——只有这条链路会显式带它。
+ */
+const HANDOFF_PRESET = 'EE'
 
 export type HandoffStatus = 'waiting' | 'creating' | 'done' | 'failed'
 
@@ -60,7 +68,7 @@ export interface HandoffDeps {
   /** 往当前会话投递写作指令（空闲会话靠 sendPrompt 唤醒，跑着的会话走 inject）。 */
   inject: (sessionId: string, text: string) => Promise<{ ok: boolean; message?: string }> | { ok: boolean; message?: string }
   /** 新建会话（工作目录显式给，否则内核会落到 `/`，GUI 列表里看不见）。 */
-  newSession: (args: { workspace?: string }) => Promise<{ ok: boolean; sessionId?: string; message?: string }>
+  newSession: (args: { workspace?: string; agentPreset?: string }) => Promise<{ ok: boolean; sessionId?: string; message?: string }>
   /** 往新会话发第一句。 */
   sendPrompt: (sessionId: string, text: string) => Promise<{ ok: boolean; message?: string }>
   /** 当前会话的工作目录（转生要用它做新会话的 cwd）。 */
@@ -599,11 +607,28 @@ export function createHandoffService(deps: HandoffDeps): HandoffService {
       cwd = undefined
     }
     let created: { ok: boolean; sessionId?: string; message?: string }
+    /*
+     * 转生/分身默认用 EE 预设（energy-efficient，2026-11-30 用户定）：那套只挂必要插件，
+     * system prompt 比全量小约 3 万字符。手动开的新会话不受影响。
+     * 预设被删/改名时**退回默认预设**——不能让「省 token」把转生整条链路搞挂。
+     */
     try {
-      created = await deps.newSession(cwd ? { workspace: cwd } : {})
+      created = await deps.newSession({ ...(cwd ? { workspace: cwd } : {}), agentPreset: HANDOFF_PRESET })
     } catch (error) {
       finish(job.id, 'failed', `新建会话抛错：${String((error as Error)?.message ?? error).slice(0, 120)}`)
       return
+    }
+    if (!created.ok || !created.sessionId) {
+      const why = created.message ?? '未知原因'
+      try {
+        const fallback = await deps.newSession(cwd ? { workspace: cwd } : {})
+        if (fallback.ok && fallback.sessionId) {
+          created = fallback
+          deps.log('EE 预设建会话失败，已退回默认预设', { jobId: job.id, message: why.slice(0, 120) })
+        }
+      } catch {
+        /* 退路也失败：走下面的 failed 分支 */
+      }
     }
     if (!created.ok || !created.sessionId) {
       finish(job.id, 'failed', created.message ?? '新建会话失败')

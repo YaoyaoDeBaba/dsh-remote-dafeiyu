@@ -50,7 +50,7 @@ export function startHandoff(
     log: (message: string, fields?: Record<string, string | number | boolean | undefined>) => void
     /** 以下三个都**延后取**：路由可能在服务就绪之前就挂上了。 */
     inject: (sessionId: string, text: string) => Promise<{ ok: boolean; message?: string }> | { ok: boolean; message?: string }
-    newSession: (args: { workspace?: string }) => Promise<{ ok: boolean; sessionId?: string; message?: string }>
+    newSession: (args: { workspace?: string; agentPreset?: string }) => Promise<{ ok: boolean; sessionId?: string; message?: string }>
     sendPrompt: (sessionId: string, text: string) => Promise<{ ok: boolean; message?: string }>
     sessionCwd: (sessionId: string) => Promise<string | undefined>
     /** 读会话标题（转世要叫「<前世名>转世<N>」）。拿不到就不改名，不编名字。 */

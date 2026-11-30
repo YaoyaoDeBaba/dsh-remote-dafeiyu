@@ -1523,6 +1523,8 @@ export function createServicesKernel(services: ServicesBundle, options: Services
    */
   async function newSession(args?: {
     workspace?: string
+    /** 新建会话要用的 agent preset（转生/分身用 EE，见 handoff/service.ts 的 HANDOFF_PRESET）。 */
+    agentPreset?: string
   }): Promise<{ ok: boolean; sessionId?: string; message?: string }> {
     const controller = services.sessionController
     if (!controller) return { ok: false, message: '主机这一代没有 sessionController 服务' }
@@ -1643,6 +1645,10 @@ export function createServicesKernel(services: ServicesBundle, options: Services
         }
       }
       const request: Record<string, unknown> = cwd === '' ? {} : { cwd }
+      // SessionCreateRequest 支持 agentPreset（宿主 types/commands 里的字段）：
+      // 转生/分身据此落到 EE 预设；手动开新会话不带这个字段，行为不变。
+      const wantedPreset = String(args?.agentPreset ?? '').trim()
+      if (wantedPreset !== '') request.agentPreset = wantedPreset
       if (cwd === '') log('new session without explicit cwd; host default applies', {})
       else log('new session cwd resolved', { from: cwdFrom, cwd: tailOfPath(cwd) })
       const made = (await withTimeout(

@@ -71,7 +71,7 @@ const LOOPBACK = { host: '127.0.0.1:19387', 'x-drc-pair': '1' }
 function fakeDeps(over: Partial<HandoffDeps> = {}) {
   const calls = {
     injected: [] as Array<{ sessionId: string; text: string }>,
-    created: [] as Array<{ workspace?: string }>,
+    created: [] as Array<{ workspace?: string; agentPreset?: string }>,
     prompts: [] as Array<{ sessionId: string; text: string }>,
   }
   const deps: HandoffDeps = {
@@ -999,6 +999,44 @@ test('分身时序闸：还在和本体对缺口时**先不拉群**，等它安�
     await wait(260)
     assert.equal(calls.filter((call) => call.kind === 'invite').length, 1, '问答安静下来之后必须进群，否则分身永远在门外')
     service.stop()
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('转生/分身默认用 EE 预设；预设不可用时退回默认，不把链路搞挂', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'drc-handoff-preset-'))
+  try {
+    const { deps, calls } = fakeDeps({ handoffDir: dir })
+    const service = createHandoffService(deps)
+    const started = await service.start('rebirth', 'session-abc')
+    assert.equal(started.ok, true)
+    const job0 = service.status(started.jobId!)!
+    writeFileSync(job0.filePath, GOOD_DOC, 'utf8')
+    await wait(160)
+    assert.equal(calls.created.length, 1)
+    assert.equal(calls.created[0]!.agentPreset, 'EE', '转生默认落到 EE 预设（省 token）')
+    service.stop()
+
+    // 预设不可用（宿主拒绝）时：退回不带预设的老路径，照样把会话建出来
+    const fallbackCalls: Array<{ workspace?: string; agentPreset?: string }> = []
+    const dir2 = mkdtempSync(path.join(tmpdir(), 'drc-handoff-preset2-'))
+    const deps2 = fakeDeps({ handoffDir: dir2 }).deps
+    deps2.newSession = async (args) => {
+      fallbackCalls.push(args)
+      if (args.agentPreset !== undefined) return { ok: false, message: '没有这个预设' }
+      return { ok: true, sessionId: 'session-new-1' }
+    }
+    const service2 = createHandoffService(deps2)
+    const started2 = await service2.start('rebirth', 'session-abc')
+    const job2 = service2.status(started2.jobId!)!
+    writeFileSync(job2.filePath, GOOD_DOC, 'utf8')
+    await wait(160)
+    assert.ok(fallbackCalls.some((row) => row.agentPreset === 'EE'), '先带 EE 试一次')
+    assert.ok(fallbackCalls.some((row) => row.agentPreset === undefined), '失败后退回默认预设')
+    assert.equal(service2.status(started2.jobId!)!.status, 'done', '退回后仍然要建成')
+    service2.stop()
+    rmSync(dir2, { recursive: true, force: true })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
