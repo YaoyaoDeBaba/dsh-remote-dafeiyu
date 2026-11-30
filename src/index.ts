@@ -34,6 +34,7 @@ import { SERVICE_NAMES, type HostContext as LooseContext } from './core/host-con
 import { RelayClient } from './transport/relay.js'
 import { SystemSleepBackend } from './platform/sleep-posix.js'
 import { createServicesKernel } from './platform/carrier-services.js'
+import { installPromptImageFallback } from './platform/prompt-image-fallback.js'
 import { createOneShotTimers, DEFAULT_SYSTEM_CLOCK } from './core/clock.js'
 import { StatusFile, STATUS_REFRESH_MS } from './shell/status.js'
 import { resolveHostId } from './shell/host-id.js'
@@ -1404,6 +1405,20 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
     relayhost?: Record<string, string>
   } = {}
 
+  /**
+   * 识图服务的惰性取值口（vision 包 `provide('dafeiyuVision', …)`）。
+   *
+   * 两个地方用：手机/远控那条路的 carrier 兜底，以及桌面 GUI 贴图的 `commands.prompt` 包装。
+   * 都必须在**调用时**取：vision 包可能晚加载，启动时取一次会永远拿到 undefined。
+   */
+  const getVisionService = (): Record<string, unknown> | undefined => {
+    try {
+      return ctx.get?.('dafeiyuVision', true) as Record<string, unknown> | undefined
+    } catch {
+      return undefined
+    }
+  }
+
   const carrier = createCarrierProbe({
 
     clock,
@@ -1418,13 +1433,16 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
     writeStatus: (extra) => status.write({ ...state(), carrier: startedCarrier || 'none', probe, ...extra }),
     isClaimPending: () => claimState === 'pending',
     // 识图兜底：带图提示被内核能力闸拒掉时（模型 input 不含 image），换成「【图片识别】」文本。
-    // 惰性取：vision 包可能晚加载；缺它只影响"发不出去的图能不能转文本"，不影响别的。
-    getVision: () => {
-      try {
-        return ctx.get?.('dafeiyuVision', true) as Record<string, unknown> | undefined
-      } catch {
-        return undefined
-      }
+    getVision: getVisionService,
+    /**
+     * 桌面 GUI 的贴图不经过插件（宿主前端直接调 `sessionController.commands.prompt`）。
+     * 服务一到手就包一层：带图 + 能力闸报错 ⇒ 识图转文本重投（见 prompt-image-fallback 头注）。
+     * 晚到/热补丁时对象可能换，所以每次 accept 都试一次（装过的会被标记挡住，不会叠多层）。
+     */
+    onService: (name, value) => {
+      if (name !== 'sessionController') return
+      const done = installPromptImageFallback(value, { getVision: getVisionService, log })
+      log(done ? '桌面贴图兜底已装上（commands.prompt 包装）' : '桌面贴图兜底没装上（服务形状不对或已装过）')
     },
   })
   const { accept, bindScopedEvents, tryStart, reportNoCarrier, startMockIfConfigured, probe } = carrier
