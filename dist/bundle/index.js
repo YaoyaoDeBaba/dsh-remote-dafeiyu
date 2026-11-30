@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.182" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.183" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -39150,6 +39150,7 @@ function createHandoffService(deps) {
         const fallback = await deps.newSession(cwd ? { workspace: cwd } : {});
         if (fallback.ok && fallback.sessionId) {
           created = fallback;
+          touch(job, { message: "EE \u9884\u8BBE\u4E0D\u53EF\u7528\uFF0C\u5DF2\u6539\u7528\u9ED8\u8BA4\u9884\u8BBE\u5EFA\u4F1A\u8BDD\uFF08" + why.slice(0, 80) + "\uFF09" });
           deps.log("EE \u9884\u8BBE\u5EFA\u4F1A\u8BDD\u5931\u8D25\uFF0C\u5DF2\u9000\u56DE\u9ED8\u8BA4\u9884\u8BBE", { jobId: job.id, message: why.slice(0, 120) });
         }
       } catch {
