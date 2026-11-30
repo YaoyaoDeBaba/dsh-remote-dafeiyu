@@ -30609,6 +30609,10 @@ function createCarrierProbe(deps) {
     collected[name2] = value;
     bindScopedEvents(source);
     probe[name2] = `${via}(${keysOf(value)})`;
+    try {
+      deps.onService?.(name2, value);
+    } catch {
+    }
     tryStart();
     return true;
   };
@@ -34063,6 +34067,109 @@ function sessionIdOf(args) {
     if (nested && typeof nested.id === "string") return nested.id;
   }
   return void 0;
+}
+
+// src/platform/prompt-image-fallback.ts
+var MARK = "__dafeiyuImageFallback";
+var DEFAULT_TIMEOUT_MS = 12e4;
+var CAPABILITY_HINT = /image|图片|modalit|multimodal|visual|UNSUPPORTED_CONTENT/i;
+function cleanBase64(raw) {
+  if (typeof raw !== "string") return void 0;
+  const flat = raw.replace(/^data:[^;]+;base64,/i, "").replace(/\s+/g, "");
+  if (flat === "" || !/^[A-Za-z0-9+/]+={0,2}$/.test(flat)) return void 0;
+  return flat;
+}
+function withTimeout2(promise2, ms) {
+  let timer;
+  return Promise.race([
+    promise2,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`\u8D85\u65F6 ${ms}ms`)), ms);
+    })
+  ]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+async function recognizeImageParts(parts, deps) {
+  let vision;
+  try {
+    vision = deps.getVision();
+  } catch {
+    vision = void 0;
+  }
+  if (!vision) return { ok: false, message: "\u8BC6\u56FE\u63D2\u4EF6\u6CA1\u6302\u4E0A\uFF08dafeiyuVision \u670D\u52A1\u4E0D\u5728\uFF09" };
+  const recognize = vision.recognize;
+  if (typeof recognize !== "function") return { ok: false, message: "\u8BC6\u56FE\u670D\u52A1\u6CA1\u6709 recognize()" };
+  try {
+    if (vision.enabled === false) {
+      return { ok: false, message: "\u8BC6\u56FE\u662F\u5173\u7740\u7684\uFF08\u8BBE\u7F6E \u2192 \u80A5\u9C7C\u8BC6\u56FE\uFF09" };
+    }
+  } catch {
+  }
+  const chunks = [];
+  for (const [index, part] of parts.entries()) {
+    const base643 = cleanBase64(part?.data);
+    if (!base643) return { ok: false, message: `\u7B2C ${index + 1} \u5F20\u56FE\u7247\u7684\u6570\u636E\u4E0D\u662F\u5408\u6CD5\u7684 base64` };
+    const mime = String(part?.mediaType ?? part?.mimeType ?? "image/png");
+    let text = "";
+    try {
+      text = String(
+        await withTimeout2(
+          Promise.resolve(recognize.call(vision, { base64: base643, mime })),
+          deps.timeoutMs ?? DEFAULT_TIMEOUT_MS
+        )
+      );
+    } catch (error62) {
+      return { ok: false, message: `\u7B2C ${index + 1} \u5F20\u8BC6\u56FE\u5931\u8D25\uFF1A${messageOf(error62)}` };
+    }
+    if (text.trim() === "") return { ok: false, message: `\u7B2C ${index + 1} \u5F20\u8BC6\u56FE\u8FD4\u56DE\u4E86\u7A7A\u6587\u672C` };
+    chunks.push(parts.length > 1 ? `\u3010\u56FE\u7247\u8BC6\u522B\xB7\u7B2C${index + 1}\u5F20\u3011
+${text.trim()}` : `\u3010\u56FE\u7247\u8BC6\u522B\u3011
+${text.trim()}`);
+  }
+  return { ok: true, text: chunks.join("\n\n") };
+}
+function installPromptImageFallback(controller, deps) {
+  try {
+    const commands = controller?.commands;
+    const original = commands?.prompt;
+    if (!commands || typeof original !== "function") return false;
+    if (original[MARK] === true) return false;
+    const patched = async function patchedPrompt(request) {
+      try {
+        return await original.call(commands, request);
+      } catch (error62) {
+        const content = Array.isArray(request?.content) ? request.content : [];
+        const images = content.filter((part) => part && part.type === "image");
+        if (images.length === 0 || !CAPABILITY_HINT.test(messageOf(error62))) throw error62;
+        const converted = await recognizeImageParts(images, deps);
+        if (!converted.ok) {
+          const wrapped = new Error(`${messageOf(error62)}\uFF1B\u8BC6\u56FE\u515C\u5E95\u4E5F\u6CA1\u6210\uFF1A${converted.message}`);
+          wrapped.cause = error62;
+          throw wrapped;
+        }
+        const rebuilt = [{ type: "text", text: converted.text }];
+        for (const part of content) {
+          if (part && part.type === "image") continue;
+          rebuilt.push(part);
+        }
+        const retry = { ...request, content: rebuilt };
+        if (typeof request.requestId === "string" && request.requestId !== "") {
+          retry.requestId = `${request.requestId}-img2txt`;
+        }
+        deps.log?.("desktop prompt with images converted to text", {
+          images: images.length,
+          reason: messageOf(error62).slice(0, 120)
+        });
+        return await original.call(commands, retry);
+      }
+    };
+    patched[MARK] = true;
+    commands.prompt = patched;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // src/core/clock.ts
@@ -45611,7 +45718,7 @@ function redactToken(token) {
 
 // src/backup/git.ts
 import { spawn as spawn5, spawnSync } from "node:child_process";
-var DEFAULT_TIMEOUT_MS = 12e4;
+var DEFAULT_TIMEOUT_MS2 = 12e4;
 var MAX_BUFFER = 32 * 1024 * 1024;
 function baseEnv(extra) {
   return {
@@ -45629,7 +45736,7 @@ function runGit(args, options) {
     cwd: options.cwd,
     env: baseEnv(options.env),
     encoding: "utf8",
-    timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS2,
     maxBuffer: MAX_BUFFER,
     windowsHide: true
   });
@@ -45661,7 +45768,7 @@ function runGitAsync(args, options) {
     let stderr = "";
     let timedOut = false;
     let settled = false;
-    const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS2;
     const finish = (code) => {
       if (settled) return;
       settled = true;
@@ -47440,6 +47547,13 @@ function applyInner(ctx, injected, clock) {
     startRuntime: () => runtime?.start()
   });
   const softProbe = {};
+  const getVisionService = () => {
+    try {
+      return ctx.get?.("dafeiyuVision", true);
+    } catch {
+      return void 0;
+    }
+  };
   const carrier = createCarrierProbe({
     clock,
     log,
@@ -47453,13 +47567,16 @@ function applyInner(ctx, injected, clock) {
     writeStatus: (extra) => status.write({ ...state(), carrier: startedCarrier || "none", probe, ...extra }),
     isClaimPending: () => claimState === "pending",
     // 识图兜底：带图提示被内核能力闸拒掉时（模型 input 不含 image），换成「【图片识别】」文本。
-    // 惰性取：vision 包可能晚加载；缺它只影响"发不出去的图能不能转文本"，不影响别的。
-    getVision: () => {
-      try {
-        return ctx.get?.("dafeiyuVision", true);
-      } catch {
-        return void 0;
-      }
+    getVision: getVisionService,
+    /**
+     * 桌面 GUI 的贴图不经过插件（宿主前端直接调 `sessionController.commands.prompt`）。
+     * 服务一到手就包一层：带图 + 能力闸报错 ⇒ 识图转文本重投（见 prompt-image-fallback 头注）。
+     * 晚到/热补丁时对象可能换，所以每次 accept 都试一次（装过的会被标记挡住，不会叠多层）。
+     */
+    onService: (name2, value) => {
+      if (name2 !== "sessionController") return;
+      const done = installPromptImageFallback(value, { getVision: getVisionService, log });
+      log(done ? "\u684C\u9762\u8D34\u56FE\u515C\u5E95\u5DF2\u88C5\u4E0A\uFF08commands.prompt \u5305\u88C5\uFF09" : "\u684C\u9762\u8D34\u56FE\u515C\u5E95\u6CA1\u88C5\u4E0A\uFF08\u670D\u52A1\u5F62\u72B6\u4E0D\u5BF9\u6216\u5DF2\u88C5\u8FC7\uFF09");
     }
   });
   const { accept, bindScopedEvents, tryStart, reportNoCarrier, startMockIfConfigured, probe } = carrier;
