@@ -35,14 +35,6 @@ export interface CarrierProbeDeps {
    * 惰性回调而不是启动时取一次：vision 包和我们平级加载，先后顺序没有保证。
    */
   getVision?: () => Record<string, unknown> | undefined
-  /**
-   * 某个服务**刚被收下**时的钩子（目前只有 sessionController 用）。
-   *
-   * 用途：桌面 GUI 的贴图不经过插件，只能包 commands.prompt 一层（见
-   * platform/prompt-image-fallback.ts 的头注）。包的动作要等这个服务真的到了才做，
-   * 而且晚到/热补丁时还要再包一次（对象可能换了）。
-   */
-  onService?: (name: string, value: unknown) => void
 }
 
 export function createCarrierProbe(deps: CarrierProbeDeps) {
@@ -189,12 +181,6 @@ export function createCarrierProbe(deps: CarrierProbeDeps) {
     collected[name] = value
     bindScopedEvents(source)
     probe[name] = `${via}(${keysOf(value)})`
-    try {
-      // 挂载动作一律由调用方决定；这里只负责「东西到了」这个时刻（永不抛：抛了会连带拆掉探测）。
-      deps.onService?.(name, value)
-    } catch {
-      /* 钩子自己的错误不许影响载体判定 */
-    }
     tryStart()
     return true
   }

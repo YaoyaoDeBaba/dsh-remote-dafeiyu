@@ -348,7 +348,8 @@ test('webServer 晚到（注入回调在 apply 返回之后才触发）：挂上
     // 33 → 35（2026-11-20）：联网搜索那两条（配置读写 + 测一下）也是本仓挂的路由。
     // 这条是「webServer 晚到」的场景：本机中继域走的是 500ms 轮询，这一拍还没轮到它 ⇒ 仍是 35。
   // 2026-11-26：群公告路由 +1（37 → 38）。
-  assert.equal(late.registerCalls.length, 38, '三十七条一起挂（子代理 5 + 转生/分身 3 + 配对/配置/自报/放行/备份 8 + 记忆 1 + 扩展列表 3 + 联网搜索 2 + 群改名 1 + 群公告 1；形象 3 条随 dsh-avatar-dafeiyu、识图 3 条 + 小云雀 8 条随 dsh-vision-dafeiyu 拆包搬走）')
+  // 2026-11-30：桌面贴图路由 +1（38 → 39）。
+  assert.equal(late.registerCalls.length, 39, '三十八条一起挂（子代理 5 + 转生/分身 3 + 配对/配置/自报/放行/备份 8 + 记忆 1 + 扩展列表 3 + 联网搜索 2 + 群改名 1 + 群公告 1 + 桌面贴图 1；形象 3 条随 dsh-avatar-dafeiyu、识图 3 条 + 小云雀 8 条随 dsh-vision-dafeiyu 拆包搬走）')
     assert.equal(
       pillProblem(state),
       undefined,
@@ -358,7 +359,7 @@ test('webServer 晚到（注入回调在 apply 返回之后才触发）：挂上
     // 33 → 35（2026-11-20）：同上，联网搜索那两条也要注销。
     // 2026-11-25：群改名/头像路由 +2（35 → 37）。
   // 2026-11-26：群公告路由 +1（37 → 38）。
-  assert.equal(late.unregistered(), 38, '晚到挂上的路由（子代理/转生分身/记忆/扩展列表/配对/联网搜索/群改名/群公告），停机时同样要注销干净')
+  assert.equal(late.unregistered(), 39, '晚到挂上的路由（子代理/转生分身/记忆/扩展列表/配对/联网搜索/群改名/群公告/桌面贴图），停机时同样要注销干净')
   } finally {
     late.dispose()
   }
@@ -446,7 +447,7 @@ test('对照：主链路字段逐个相等、字段集合逐个相同，差别�
     // 本仓这 19 条一条都不能漏注销（漏了换宿主就撞"路由名已占用"，表现是 pill 再也不出现）。
     // 33 → 35（2026-11-20）：多了联网搜索那两条（配置读写 + 测一下）。
     // 2026-11-26：群公告路由 +1（41 → 42）。
-    assert.equal(withWeb.unregistered(), 42, '八条配对路由 + 五条子代理 + 三条转生/分身 + 一条记忆 + 两条扩展列表 + 两条联网搜索 + 四条本机中继 + 一条群改名 + 一条群公告都要注销（形象 3 条随 dsh-avatar-dafeiyu、识图 3 条 + 小云雀 8 条随 dsh-vision-dafeiyu 拆包）')
+    assert.equal(withWeb.unregistered(), 43, '八条配对路由 + 五条子代理 + 三条转生/分身 + 一条记忆 + 两条扩展列表 + 两条联网搜索 + 四条本机中继 + 一条群改名 + 一条群公告 + 一条桌面贴图都要注销（形象 3 条随 dsh-avatar-dafeiyu、识图 3 条 + 小云雀 8 条随 dsh-vision-dafeiyu 拆包）')
   } finally {
     without.dispose()
     withWeb.dispose()
@@ -491,8 +492,8 @@ test('register() 抛错（路由名被占）：只废掉界面那一半，命令
     // 2026-11-24：多了「本机中继」域 1 条（每域在第一条就抛时算一次）。
   assert.equal(
     hostile.registerCalls.length,
-    8,
-    '子代理 / 转生分身 / 扩展列表 / pill / 记忆 / 联网搜索 / 本机中继 各自的第一条都抛了就停手（形象、识图、小云雀三个域已拆包）',
+    9,
+    '子代理 / 转生分身 / 扩展列表 / pill / 记忆 / 联网搜索 / 本机中继 / 桌面贴图 各自的第一条都抛了就停手（形象、识图、小云雀三个域已拆包）',
   )
     assert.ok(pillProblem(state), '挂不上 = 没有配对入口，这条 warn 必须在')
   } finally {
@@ -511,7 +512,7 @@ test('挂到第三条就抛：只有前两条挂上了，available 仍是 false�
   assert.equal(
     partial.registerCalls.length,
     10,
-    '子代理前 2 条挂上、第 3 条就抛，转生/分身、扩展列表、pill、记忆、联网搜索、本机中继各第 1 条也抛：共 10 次（形象、识图、小云雀三个域已拆包）',
+    '桌面贴图 1 条 + 子代理前 1 条挂上、第 3 次就抛，转生/分身、扩展列表、pill、记忆、联网搜索、本机中继各第 1 条也抛：共 10 次（形象、识图、小云雀三个域已拆包）',
   )
     assert.equal((state.pill as Record<string, string>).routes, 'register threw: 这条路径宿主不给挂')
     assert.ok(pillProblem(state), '只要有一条没挂上，pill 就点不开，必须报')
