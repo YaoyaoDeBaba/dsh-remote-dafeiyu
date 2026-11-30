@@ -163,8 +163,14 @@ test('cordis.patch.yml：insert 的 name 必须等于包名，否则插件静默
   )
 
   const text = readFileSync(patchPath, 'utf8')
-  // 只认 `name:` 行；这份文件是手写 YAML，没有 yaml 依赖，正则足够且更直白。
-  const names = [...text.matchAll(/^\s+name:\s*(.+)$/gm)].map((m) => m[1]!.trim().replace(/^['"]|['"]$/g, ''))
+  /*
+   * 只校验**本插件自己的行**：EE 预设那一段（id: preset-EE 起，到文件尾）是
+   * agent-preset 声明 + 它的 plugins 列表，里面的 name 全是别人的包，不该按包名比。
+   * 预设段单独钉（见下一条用例）。
+   */
+  const presetAt = text.indexOf('- id: preset-')
+  const ownText = presetAt < 0 ? text : text.slice(0, presetAt)
+  const names = [...ownText.matchAll(/^\s+name:\s*(.+)$/gm)].map((m) => m[1]!.trim().replace(/^['"]|['"]$/g, ''))
   assert.ok(names.length > 0, 'cordis.patch.yml 里一条 name 都没有 ⇒ 插件不会被插进 loader')
   for (const name of names) {
     assert.equal(
@@ -176,4 +182,16 @@ test('cordis.patch.yml：insert 的 name 必须等于包名，否则插件静默
   }
   // 运行时 id 与包名**故意不同**：数据目录、pill 路由前缀都跟着它，改了会丢已落盘的配对。
   assert.match(text, /id: dsh-remote-control/, '运行时 id 要保持 dsh-remote-control，别跟包名一起改')
+})
+
+test('EE 预设随插件走：cordis.patch.yml 里有一行 preset-EE（energy-efficient）', () => {
+  const patch = readFileSync(path.join(ROOT, 'cordis.patch.yml'), 'utf8')
+  assert.match(patch, /id: preset-EE/, '插件装了就该带上 EE 预设（转生/分身默认用它）')
+  assert.match(patch, /name: '@deepseek-ai\/dsh-agent-preset'/, 'EE 必须是一条 agent-preset 声明行')
+  // 省 token 的关键：EE 的插件清单里不能有 schedule / jobs / goal 这几族
+  const eeBlock = patch.slice(patch.indexOf('id: preset-EE'))
+  for (const banned of ['tool-schedule', 'tool-jobs', 'tool-goal', 'command-goal']) {
+    assert.ok(!new RegExp("id: " + banned + "\\b").test(eeBlock), 'EE 里不该有 ' + banned)
+  }
+  assert.match(patch, /id: EE/, 'config.id 要是 EE')
 })
