@@ -34,7 +34,6 @@ import { SERVICE_NAMES, type HostContext as LooseContext } from './core/host-con
 import { RelayClient } from './transport/relay.js'
 import { SystemSleepBackend } from './platform/sleep-posix.js'
 import { createServicesKernel } from './platform/carrier-services.js'
-import { startImagePaste, type ImagePasteHandle } from './imagepaste/start.js'
 import { createOneShotTimers, DEFAULT_SYSTEM_CLOCK } from './core/clock.js'
 import { StatusFile, STATUS_REFRESH_MS } from './shell/status.js'
 import { resolveHostId } from './shell/host-id.js'
@@ -637,8 +636,6 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
    * 定时器 = 插件走了之后还在往一个已经不存在的会话簿上写盘。
    */
   const stopHooks: Array<() => void> = []
-  /** 桌面贴图路由的句柄（停机时从 stopHooks 里收）。 */
-  let imagePasteHandle: ImagePasteHandle | undefined
   // RelayClient 是唯一知道连接此刻怎么样的一方；状态快照读这两个值。
   let lastRelayState: 'online' | 'connecting' | 'offline' = 'connecting'
   let lastRelayProblem: string | undefined
@@ -1407,48 +1404,6 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
     relayhost?: Record<string, string>
   } = {}
 
-  /**
-   * 识图服务的惰性取值口（vision 包 `provide('dafeiyuVision', …)`）。
-   *
-   * 两个地方用：手机/远控那条路的 carrier 兜底，以及桌面 GUI 贴图路由（/image/paste）。
-   * 都必须在**调用时**取：vision 包可能晚加载，启动时取一次会永远拿到 undefined。
-   */
-  const getVisionService = (): Record<string, unknown> | undefined => {
-    try {
-      return ctx.get?.('dafeiyuVision', true) as Record<string, unknown> | undefined
-    } catch {
-      return undefined
-    }
-  }
-
-  /**
-   * 桌面 GUI 贴图（2026-11-30 第二次尝试）：客户端拦下图 → 这条回环路由识图 → 当普通文本发进会话。
-   *
-   * **不碰内核方法**。185 替换过 sessionController.commands.prompt，把 PC 端发消息搞挂了
-   * （宿主那条 typert 面对被换掉的函数不认 → prompt rejected）。这里只做「收一张图、发一段文本」。
-   */
-  try {
-    imagePasteHandle = startImagePaste(ctx as never, {
-      getVision: getVisionService,
-      sendText: async (sessionId, text) => {
-        if (!kernel) return { ok: false, message: '宿主内核还没起来（carrier 未就绪）' }
-        try {
-          const ready = await kernel.ensureRunnable?.(sessionId)
-          if (ready && ready.ok === false) return { ok: false, message: ready.message ?? '这条会话没法续跑' }
-        } catch {
-          /* 续跑没成也照发，让 sendPrompt 报真实原因 */
-        }
-        return kernel.sendPrompt(sessionId, text)
-      },
-      log,
-    })
-    if (imagePasteHandle) stopHooks.push(() => imagePasteHandle?.stop())
-  } catch (error) {
-    log('桌面贴图路由没挂上（其它功能不受影响）', {
-      message: String((error as Error)?.message ?? error).slice(0, 160),
-    })
-  }
-
   const carrier = createCarrierProbe({
 
     clock,
@@ -1462,8 +1417,15 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
     oneShot,
     writeStatus: (extra) => status.write({ ...state(), carrier: startedCarrier || 'none', probe, ...extra }),
     isClaimPending: () => claimState === 'pending',
-    // 手机/远控的识图兜底：带图提示被内核能力闸拒掉时，换成「【图片识别】」文本。
-    getVision: getVisionService,
+    // 识图兜底：带图提示被内核能力闸拒掉时（模型 input 不含 image），换成「【图片识别】」文本。
+    // 惰性取：vision 包可能晚加载；缺它只影响"发不出去的图能不能转文本"，不影响别的。
+    getVision: () => {
+      try {
+        return ctx.get?.('dafeiyuVision', true) as Record<string, unknown> | undefined
+      } catch {
+        return undefined
+      }
+    },
   })
   const { accept, bindScopedEvents, tryStart, reportNoCarrier, startMockIfConfigured, probe } = carrier
   // 构造尾句（模块注释里那条 TDZ 纪律）：装配完成、`probe` 可读之后才动手。

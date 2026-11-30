@@ -31,7 +31,6 @@ import { installRoomHost, listRooms, startAvatarEntryGate } from './rooms.js'
 import { mountSubagentMonitor } from './subagent-panel.js'
 import { mountHandoffPanel } from './handoff-panel.js'
 import { mountGroupsPanel } from './groups-panel.js'
-import { installImagePaste } from './image-paste.js'
 // 人设那一半的界面（0.8.0 起合包）。它是**生成物**：人设仓库里那份 client.js 已裹好
 // loader 外壳，`scripts/unwrap-persona-client.mjs` 把外壳剥成这个工厂函数。
 import personaClientFactory from '../persona/client-factory.js'
@@ -194,33 +193,6 @@ export function apply(ctx: ClientContext): (() => void) | void {
     swallow('转生/分身面板挂载抛错（已吞掉）', error)
   }
 
-  // 桌面贴图（2026-11-30）：在粘贴/拖入那一刻就拦下图，送去识图，再当普通文本发进会话。
-  // 不碰内核方法（185 替换 commands.prompt 把 PC 端发消息搞挂了，已回滚）。
-  let imagePasteDetach: (() => void) | undefined
-  try {
-    const detach = installImagePaste({
-      getCurrentSession: resolveCurrentSession(ctx),
-      async post(path, body) {
-        const response = await fetch(resolveHostUrl(path), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        })
-        return (await response.json()) as { ok?: boolean; message?: string; error?: string }
-      },
-      log: (message, fields) => {
-        try {
-          console.log('[dafeiyu] ' + message, fields ?? '')
-        } catch {
-          /* 控制台不可用 */
-        }
-      },
-    })
-    imagePasteDetach = detach
-  } catch (error) {
-    swallow('桌面贴图拦截挂载抛错（已吞掉）', error)
-  }
-
   /*
    * 菜单动作桥（2026-11-16，形象拆包之后）。
    *
@@ -350,11 +322,6 @@ export function apply(ctx: ClientContext): (() => void) | void {
     }
     try {
       subagentsCleanup?.()
-    } catch {
-      /* 卸载动作不许拖住卸载 */
-    }
-    try {
-      imagePasteDetach?.()
     } catch {
       /* 卸载动作不许拖住卸载 */
     }
