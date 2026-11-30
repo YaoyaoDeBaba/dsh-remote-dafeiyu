@@ -250,6 +250,18 @@ export interface ServicesOptions {
    * 只问不判断；**回调不可用时一律回 undefined**，行为与修复前完全一致。
    */
   pendingKindForSession?: (sessionId: string) => 'approval' | 'question' | undefined
+  /**
+   * 识图服务（vision 包 `ctx.provide('dafeiyuVision', …)` 的那个对象）。
+   *
+   * **为什么需要**：模型配置里 `input` 不含 `image`（deepseek-v4-flash 就是这种）时，
+   * 内核的能力闸会把带图提示整条拒掉（取证见 submitWithImages 的注释）——用户那边表现为
+   * 「图片根本发不出去」。这时把图交给识图、换成一串「【图片识别】」文本再投递，
+   * 既让图"发得出去"，又保证模型从头到尾看不到像素（不可能"自己看图"）。
+   *
+   * **必须是惰性回调**：vision 包可能比我们晚加载（它自己也在轮询 tools 服务），
+   * 启动时取一次会永远拿到 undefined。
+   */
+  getVision?: () => Record<string, unknown> | undefined
 }
 
 const MAX_TITLE_BATCH_DEFAULT = 25
@@ -265,6 +277,11 @@ const CREATE_TIMEOUT_DEFAULT = 8000
 const PROMPT_TIMEOUT_DEFAULT = 30_000
 /** 只有 attachments 这一条路时的超时（落盘是唯一可能慢的那一步）。 */
 const ADMIT_TIMEOUT_DEFAULT = PROMPT_TIMEOUT_DEFAULT
+/**
+ * 识图兜底的超时。网页版那路 10~25 秒，复合模式两路并行更久——工具层给的就是 120 秒，
+ * 这里同口径。超时的代价只是这一张图没转成文本，不会把线程/会话搞坏。
+ */
+const RECOGNIZE_TIMEOUT_DEFAULT = 120_000
 const LIST_LIMIT_DEFAULT = 100
 
 /**
@@ -2017,6 +2034,62 @@ export function createServicesKernel(services: ServicesBundle, options: Services
     }
   }
 
+  /**
+   * 带图提示被内核能力闸拒掉之后，把图**换成文本**的那条兜底。
+   *
+   * 前提：内核拒绝的是"这个模型不吃 image 块"（`inputModalities` 不含 image），不是图片本身坏了。
+   * 所以这里不做"再赌一次内核"，而是走视图像素→文本，再把文本当普通提示投递。
+   *
+   * 纪律（与上面"不许静默降级成纯文本"那条一致）：
+   *   - 一张都转不成 ⇒ 返回失败，调用方把两条原因都带给用户；
+   *   - 转成了 ⇒ 每条消息**标记**「【图片识别】」，agent 侧规则认这个开头（它不会再声称看到了原图）。
+   */
+  async function recognizeAttachmentsToText(
+    attachments: ReadonlyArray<{ data: string; mimeType: string }>,
+  ): Promise<{ ok: true; text: string } | { ok: false; message: string }> {
+    let vision: Record<string, unknown> | undefined
+    try {
+      vision = options.getVision?.()
+    } catch {
+      vision = undefined
+    }
+    if (!vision) return { ok: false, message: '识图插件没挂上（dafeiyuVision 服务不在）' }
+    const recognize = fn(vision, 'recognize')
+    if (!recognize) return { ok: false, message: '识图服务没有 recognize()' }
+    try {
+      // `enabled` 是 getter（实时读设置页开关）；读它就是读配置，不触发任何识别。
+      if ((vision as { enabled?: unknown }).enabled === false) {
+        return { ok: false, message: '识图是关着的（设置 → 肥鱼识图）' }
+      }
+    } catch {
+      /* getter 抛就当没关，交给 recognize 自己报 */
+    }
+    const parts: string[] = []
+    for (const [index, one] of attachments.entries()) {
+      const decoded = decodeImageBase64(one?.data)
+      if (!decoded) return { ok: false, message: `第 ${index + 1} 张图片的数据不是合法的 base64` }
+      const mime = sniffImageMediaType(decoded.bytes) ?? normalizeMediaType(one?.mimeType) ?? 'image/png'
+      let text = ''
+      try {
+        text = String(
+          await withTimeout(
+            Promise.resolve(recognize.call(vision, { base64: decoded.data, mime })),
+            RECOGNIZE_TIMEOUT_DEFAULT,
+          ),
+        )
+      } catch (error) {
+        return { ok: false, message: `第 ${index + 1} 张识图失败：${messageOf(error)}` }
+      }
+      if (text.trim() === '') return { ok: false, message: `第 ${index + 1} 张识图返回了空文本` }
+      parts.push(
+        attachments.length > 1
+          ? `【图片识别·第${index + 1}张】\n${text.trim()}`
+          : `【图片识别】\n${text.trim()}`,
+      )
+    }
+    return { ok: true, text: parts.join('\n\n') }
+  }
+
   async function sendPrompt(
     sessionId: string,
     text: string,
@@ -2056,7 +2129,27 @@ export function createServicesKernel(services: ServicesBundle, options: Services
     content.push(...(prepared.parts as unknown as LooseObject[]))
     const submitted = await submitWithImages(sessionId, content, followup ? 'queue' : 'steer')
     if (submitted.kind === 'delivered') return { ok: true }
-    if (submitted.kind === 'rejected') return { ok: false, message: `图片附件被内核拒绝：${submitted.message}` }
+    if (submitted.kind === 'rejected') {
+      /**
+       * 内核拒了这张图。最常见的成因是**模型不吃 image**（`input: [text]` 的 deepseek 就是），
+       * 而不是图坏了——这时不该把「发不出去」原样丢给用户，走识图转文本再投一次。
+       * 转不成才把两条原因都报出来（绝不静默丢图，见 runtime.ts 里那条纪律）。
+       */
+      const converted = await recognizeAttachmentsToText(attachments)
+      if (!converted.ok) {
+        return {
+          ok: false,
+          message: `图片附件被内核拒绝：${submitted.message}；识图兜底也没成：${converted.message}`,
+        }
+      }
+      log('prompt with images converted to text by vision service', {
+        sessionId,
+        images: attachments.length,
+        reason: submitted.message.slice(0, 120),
+      })
+      const body = head === '' ? converted.text : `${converted.text}\n\n${head}`
+      return deliverPrompt(agent, await buildUserMessage([{ type: 'text', text: body }]), followup, steer)
+    }
     return deliverPrompt(agent, await buildUserMessage(submitted.content), followup, steer)
   }
 

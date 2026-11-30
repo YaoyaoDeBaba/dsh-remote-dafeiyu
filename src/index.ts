@@ -1417,6 +1417,15 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
     oneShot,
     writeStatus: (extra) => status.write({ ...state(), carrier: startedCarrier || 'none', probe, ...extra }),
     isClaimPending: () => claimState === 'pending',
+    // 识图兜底：带图提示被内核能力闸拒掉时（模型 input 不含 image），换成「【图片识别】」文本。
+    // 惰性取：vision 包可能晚加载；缺它只影响"发不出去的图能不能转文本"，不影响别的。
+    getVision: () => {
+      try {
+        return ctx.get?.('dafeiyuVision', true) as Record<string, unknown> | undefined
+      } catch {
+        return undefined
+      }
+    },
   })
   const { accept, bindScopedEvents, tryStart, reportNoCarrier, startMockIfConfigured, probe } = carrier
   // 构造尾句（模块注释里那条 TDZ 纪律）：装配完成、`probe` 可读之后才动手。

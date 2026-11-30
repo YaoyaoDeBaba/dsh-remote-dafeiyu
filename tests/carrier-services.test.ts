@@ -91,6 +91,8 @@ function fixture(
     newSessionCwd?: string
     /** 这条会话此刻有没有人在等它（awaiting-* 会话状态的数据源，见 pendingKindForSession）。 */
     pendingKindForSession?: (sessionId: string) => 'approval' | 'question' | undefined
+    /** 识图服务（dafeiyuVision）：带图提示被能力闸拒掉时的文本兜底。 */
+    getVision?: () => Record<string, unknown> | undefined
   } = {},
 ): Fixture {
   const calls: Calls = {
@@ -202,6 +204,7 @@ function fixture(
         log: () => {},
         newSessionCwd: options.newSessionCwd,
         pendingKindForSession: options.pendingKindForSession,
+        getVision: options.getVision,
       }),
   }
 }
@@ -1978,6 +1981,109 @@ test('不带图的指令不许绕道命令入口：纯文本还是直接 followu
   assert.equal(sent.ok, true)
   assert.equal(f.calls.prompt.length, 0, '纯文本走命令入口多绕一层，还把重试语义搞复杂')
   assert.equal(f.calls.followup.length, 1)
+})
+
+/**
+ * 模型不吃图（deepseek-v4-flash 的 `input: [text]`）时，内核能力闸会把带图提示整条拒掉——
+ * 用户看到的就是「图片根本发不出去」。正确做法不是把拒绝原样丢回去，而是**用识图把图换成文本**：
+ * 图仍然"发得出去"，模型从头到尾看不到像素（因此不可能"自己看图"）。
+ *
+ * 顺带钉住一条纪律：能收图的主机**先按原生路子走一次**，别上来就转文本——
+ * 那会把 mimo 这类有视觉的模型的白白能力也砍掉。
+ */
+test('内核拒图（模型不吃 image）→ 自动识图转文本投递，图不进模型上下文', async () => {
+  const recognized: Array<{ base64: string; mime: string }> = []
+  const f = fixture({
+    getVision: () => ({
+      enabled: true,
+      recognize: (input: { base64: string; mime: string }) => {
+        recognized.push(input)
+        return Promise.resolve('画面：报错对话框，正文写着「EACCES: permission denied」')
+      },
+    }),
+  })
+  const services = f.bundle({ live: true })
+  // 复刻内核的能力闸：带 image 块的提示一律拒（inputModalities 不含 image）。
+  services.sessionController = {
+    commands: {
+      prompt: (request: Record<string, unknown>) => {
+        f.calls.prompt.push(request)
+        return Promise.reject(new Error('模型不支持图片输入：inputModalities 不含 image'))
+      },
+    },
+  }
+  const sent = await f.kernel(services).sendPrompt('ses_live', '这报错什么意思', [
+    { data: TINY_JPEG, mimeType: 'image/jpeg' },
+  ])
+  assert.equal(sent.ok, true, sent.message ?? '')
+  assert.equal(f.calls.prompt.length, 1, '先按原生路子试一次：能收图的主机不该多绕一圈')
+  assert.equal(recognized.length, 1, '被拒之后必须真的去识图')
+  assert.equal(recognized[0]?.mime, 'image/jpeg', '类型要按字节判定后再交给识图')
+  assert.equal(
+    f.calls.followup.length + f.calls.steer.length,
+    1,
+    '转成文本后只投递一次（投两次等于把同一句话发两遍）',
+  )
+  const delivered = (f.calls.followup[0] ?? f.calls.steer[0]) as { content?: Array<Record<string, unknown>> }
+  const blocks = delivered.content ?? []
+  assert.equal(blocks.length, 1, '文本兜底只该有一个 text 块')
+  assert.equal(blocks[0]?.type, 'text')
+  const body = String(blocks[0]?.text ?? '')
+  assert.match(body, /^【图片识别】/, '必须以「【图片识别】」开头：agent 侧规则认这个标记')
+  assert.ok(body.includes('EACCES'), '识图结果要原样带进正文，模型才有东西可答')
+  assert.ok(body.includes('这报错什么意思'), '用户原话不能因为兜底而丢')
+  assert.ok(
+    !JSON.stringify(blocks).includes('"type":"image"'),
+    '兜底正文里不许再有 image 块：那会原样再撞一次能力闸',
+  )
+})
+
+test('识图也失败：两条原因都带给用户，且一次投递都不发生', async () => {
+  const f = fixture({
+    getVision: () => ({
+      enabled: true,
+      recognize: () => Promise.reject(new Error('网页版没有登录')),
+    }),
+  })
+  const services = f.bundle({ live: true })
+  services.sessionController = {
+    commands: {
+      prompt: () => Promise.reject(new Error('模型不支持图片输入：inputModalities 不含 image')),
+    },
+  }
+  const sent = await f.kernel(services).sendPrompt('ses_live', '看这张图', [
+    { data: TINY_JPEG, mimeType: 'image/jpeg' },
+  ])
+  assert.equal(sent.ok, false, '两头都不成时必须明确失败')
+  assert.match(sent.message ?? '', /inputModalities/, '内核那条原因要原样保留')
+  assert.match(sent.message ?? '', /没有登录/, '识图那条原因也要有，否则用户不知道去开哪一路')
+  assert.equal(f.calls.followup.length, 0, '失败之后还投递：用户会以为发出去了')
+  assert.equal(f.calls.steer.length, 0, '同上')
+})
+
+test('识图关着时不调 recognize：直接把"去设置页打开"这句话给用户', async () => {
+  let called = 0
+  const f = fixture({
+    getVision: () => ({
+      enabled: false,
+      recognize: () => {
+        called += 1
+        return Promise.resolve('不该被调到')
+      },
+    }),
+  })
+  const services = f.bundle({ live: true })
+  services.sessionController = {
+    commands: {
+      prompt: () => Promise.reject(new Error('模型不支持图片输入：inputModalities 不含 image')),
+    },
+  }
+  const sent = await f.kernel(services).sendPrompt('ses_live', '看这张图', [
+    { data: TINY_JPEG, mimeType: 'image/jpeg' },
+  ])
+  assert.equal(sent.ok, false)
+  assert.equal(called, 0, '开关关着还去调：既慢又给一句看不懂的失败')
+  assert.match(sent.message ?? '', /识图是关着的/, '要点名开关，否则用户不知道下一步')
 })
 /**
  * 图片通路的探测必须进 status.json（2026-10-06 真机事故后）。

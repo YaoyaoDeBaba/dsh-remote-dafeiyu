@@ -28,6 +28,13 @@ export interface CarrierProbeDeps {
   writeStatus(extra: Record<string, unknown>): void
   /** 认领还在路上吗（pending 时不动手，见文件尾那条纪律）。 */
   isClaimPending(): boolean
+  /**
+   * 识图服务（vision 包 `provide('dafeiyuVision', …)`）。带图提示被模型能力闸拒掉时，
+   * carrier 用它把图转成「【图片识别】」文本再投递。
+   *
+   * 惰性回调而不是启动时取一次：vision 包和我们平级加载，先后顺序没有保证。
+   */
+  getVision?: () => Record<string, unknown> | undefined
 }
 
 export function createCarrierProbe(deps: CarrierProbeDeps) {
@@ -66,6 +73,7 @@ export function createCarrierProbe(deps: CarrierProbeDeps) {
           // 不接上它们，真机上那个区永远是空的（判据见 carrier 的 pendingKindForSession
           // 注释）。collect 早于 start，所以这里传的是一个**惰性查询**而不是值。
           pendingKindForSession: (sessionId: string) => deps.getRuntime()?.pendingKindForSession(sessionId),
+          getVision: deps.getVision,
         }),
       )
       return
