@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.179" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.180" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -38254,13 +38254,21 @@ function createGroups(deps) {
       const ownerInvolved = group.ownerSessionId !== void 0 && (from === group.ownerSessionId || target === group.ownerSessionId);
       const key = group.id + "|" + from + "|" + target;
       const last = lastDeliveryAt.get(key);
-      if (!ownerInvolved && last !== void 0 && now() - last < cooldownMs) {
-        out.push({ sessionId: target, ok: true, message: "\u51B7\u5374\u4E2D\uFF08" + Math.round(cooldownMs / 1e3) + " \u79D2\u5185\u5DF2\u6295\u8FC7\u4E00\u6B21\uFF09\uFF0C\u672C\u6B21\u8DF3\u8FC7" });
+      const remaining = ownerInvolved || last === void 0 ? 0 : Math.max(0, cooldownMs - (now() - last));
+      const brief = group.briefed?.[target] !== void 0;
+      const body = raw ? text : deliveryText(group, from, text, targets, titleOf, target, brief, sectionReady);
+      const wait4 = Math.max(remaining, batchMs);
+      if (wait4 > 0) {
+        enqueueDelivery({ key, groupId: group.id, target, body, images, wait: wait4 });
+        out.push({
+          sessionId: target,
+          ok: true,
+          queued: true,
+          message: "\u5DF2\u6392\u961F\uFF08" + Math.max(1, Math.round(wait4 / 1e3)) + " \u79D2\u5185\u5408\u5E76\u6295\u9012\uFF09"
+        });
         continue;
       }
       lastDeliveryAt.set(key, now());
-      const brief = group.briefed?.[target] !== void 0;
-      const body = raw ? text : deliveryText(group, from, text, targets, titleOf, target, brief, sectionReady);
       const result2 = await deps.deliver(target, body, images).catch((error62) => ({
         ok: false,
         message: String(error62?.message ?? error62)
@@ -38287,6 +38295,51 @@ function createGroups(deps) {
   const cooldownMs = deps.cooldownMs ?? 6e4;
   const pendingDispatch = /* @__PURE__ */ new Map();
   const lastDeliveryAt = /* @__PURE__ */ new Map();
+  const batchMs = deps.batchMs ?? 0;
+  const deliveryBuckets = /* @__PURE__ */ new Map();
+  const flushDelivery = async (key) => {
+    const bucket = deliveryBuckets.get(key);
+    if (bucket === void 0) return;
+    deliveryBuckets.delete(key);
+    if (bucket.timer !== void 0) {
+      try {
+        clearTimeout(bucket.timer);
+      } catch {
+      }
+    }
+    const text = bucket.items.map((item) => item.body).join("\n\n");
+    const images = bucket.items.flatMap((item) => item.images ?? []);
+    lastDeliveryAt.set(key, now());
+    const result2 = await deps.deliver(bucket.target, text, images.length > 0 ? images : void 0).catch(
+      (error62) => ({ ok: false, message: String(error62?.message ?? error62) })
+    );
+    if (result2.ok !== true) {
+      const reason = String(result2.message ?? "\u672A\u77E5\u539F\u56E0").slice(0, 120);
+      append(bucket.groupId, { at: now(), kind: "system", from: "system", text: "\u5408\u6279\u6295\u9012\u5931\u8D25\uFF1A" + reason });
+      deps.log("\u5408\u6279\u6295\u9012\u5931\u8D25", { target: bucket.target, message: reason });
+    }
+  };
+  const enqueueDelivery = (input2) => {
+    const existing = deliveryBuckets.get(input2.key);
+    const bucket = existing ?? { groupId: input2.groupId, target: input2.target, items: [] };
+    bucket.items.push({ body: input2.body, ...input2.images === void 0 ? {} : { images: input2.images } });
+    deliveryBuckets.set(input2.key, bucket);
+    if (bucket.timer !== void 0) {
+      try {
+        clearTimeout(bucket.timer);
+      } catch {
+      }
+    }
+    const timer = setTimeout(() => {
+      void flushDelivery(input2.key);
+    }, Math.max(0, input2.wait));
+    try {
+      ;
+      timer.unref?.();
+    } catch {
+    }
+    bucket.timer = timer;
+  };
   const cancelDispatch = (id) => {
     const timer = pendingDispatch.get(id);
     if (timer === void 0) return;
@@ -40213,6 +40266,8 @@ function startGroups(ctx, input2) {
   const skillDir = path21.join(input2.packageRoot, "assets", "skills", "dafeiyu-groups");
   const groups = createGroups({
     dir: path21.join(input2.dshHome, "storages", "dsh-remote-dafeiyu", "groups"),
+    // 合批窗口 400ms：连发几条只唤醒一次（省唤醒、省 token，也和缓存更友好）
+    batchMs: 400,
     deliver: async (sessionId, text) => input2.deliver(sessionId, text),
     ...input2.titleOf === void 0 ? {} : { titleOf: input2.titleOf },
     ...input2.sectionReady === void 0 ? {} : { sectionReady: input2.sectionReady },
