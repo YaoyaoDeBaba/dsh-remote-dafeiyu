@@ -54,6 +54,8 @@ export function startGroups(ctx: LooseContext, input: GroupsStartInput): GroupsH
   const skillDir = path.join(input.packageRoot, 'assets', 'skills', 'dafeiyu-groups')
   const groups = createGroups({
     dir: path.join(input.dshHome, 'storages', 'dsh-remote-dafeiyu', 'groups'),
+    // 合批窗口 400ms：连发几条只唤醒一次（省唤醒、省 token，也和缓存更友好）
+    batchMs: 400,
     deliver: async (sessionId, text) => input.deliver(sessionId, text),
     ...(input.titleOf === undefined ? {} : { titleOf: input.titleOf }),
     ...(input.sectionReady === undefined ? {} : { sectionReady: input.sectionReady }),

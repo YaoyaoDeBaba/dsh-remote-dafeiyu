@@ -376,3 +376,65 @@ test('工具形状：十四个工具、六键齐、output 是 {schema:{type:stri
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('冷却不再丢消息：冷却期内的 3 条排队合并投递，一条都不能少', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'drc-groups-cool-'))
+  const sent: Array<{ sessionId: string; text: string }> = []
+  const groups = createGroups({
+    dir,
+    deliver: async (sessionId, text) => {
+      sent.push({ sessionId, text })
+      return { ok: true }
+    },
+    cooldownMs: 300,
+    log: () => {},
+  })
+  try {
+    const created = groups.create({ name: '冷却排队', me: 'session-lead', members: ['session-a', 'session-b'] })
+    const id = created.group!.id
+    // A → B 连发 3 条（成员↔成员才有冷却；群主豁免）
+    const first = await groups.post({ id, from: 'session-a', text: '第一条', targets: ['session-b'], kind: 'agent' })
+    assert.equal(first.delivered?.[0]?.ok, true)
+    const second = await groups.post({ id, from: 'session-a', text: '第二条', targets: ['session-b'], kind: 'agent' })
+    const third = await groups.post({ id, from: 'session-a', text: '第三条', targets: ['session-b'], kind: 'agent' })
+    assert.equal(second.delivered?.[0]?.queued, true, '冷却期内要排队而不是跳过')
+    assert.equal(third.delivered?.[0]?.queued, true)
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    const toB = sent.filter((row) => row.sessionId === 'session-b')
+    const joined = toB.map((row) => row.text).join('\n')
+    assert.ok(joined.includes('第一条'), '第一条要送到')
+    assert.ok(joined.includes('第二条'), '第二条不能丢（旧实现这里就吞了）')
+    assert.ok(joined.includes('第三条'), '第三条不能丢')
+    const record = groups.read({ id })
+    assert.ok(record.messages!.some((row) => row.text.includes('第三条')), '记录里仍然要有原文')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('合批：窗口内连发 3 条只唤醒一次', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'drc-groups-batch-'))
+  const sent: Array<{ sessionId: string; text: string }> = []
+  const groups = createGroups({
+    dir,
+    deliver: async (sessionId, text) => {
+      sent.push({ sessionId, text })
+      return { ok: true }
+    },
+    cooldownMs: 0,
+    batchMs: 200,
+    log: () => {},
+  })
+  try {
+    const created = groups.create({ name: '合批', me: 'session-lead', members: ['session-a'] })
+    const id = created.group!.id
+    for (const n of [1, 2, 3]) await groups.post({ id, from: 'session-lead', text: '第 ' + n + ' 条', targets: ['session-a'], kind: 'agent' })
+    assert.equal(sent.length, 0, '窗口内还没投')
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    const toA = sent.filter((row) => row.sessionId === 'session-a')
+    assert.equal(toA.length, 1, '三条只唤醒一次')
+    assert.ok(toA[0]!.text.includes('第 1 条') && toA[0]!.text.includes('第 3 条'), '三条都在同一条投递里')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

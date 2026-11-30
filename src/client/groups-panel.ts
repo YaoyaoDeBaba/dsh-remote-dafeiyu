@@ -197,7 +197,9 @@ renameBtn.addEventListener('click', () => {
   }
   box.addEventListener('keydown', (event) => {
     const key = (event as { key?: string }).key
-    if (key === 'Enter') void finish(true)
+    // 中文输入法选词时的回车不是「确认」（isComposing=true 或 keyCode 229），别把改名提前提交
+    const composing = (event as { isComposing?: boolean }).isComposing === true || (event as { keyCode?: number }).keyCode === 229
+    if (key === 'Enter' && !composing) void finish(true)
     if (key === 'Escape') void finish(false)
   })
   box.addEventListener('blur', () => void finish(true))
@@ -911,8 +913,9 @@ const msgs = doc.createElement('div')
     const key = (event as { key?: string }).key
     const withModifier =
       (event as { ctrlKey?: boolean }).ctrlKey === true || (event as { metaKey?: boolean }).metaKey === true
+    const composing = (event as { isComposing?: boolean }).isComposing === true || (event as { keyCode?: number }).keyCode === 229
     // 单独回车 = 换行（不提交）；Ctrl/⌘+Enter = 保存
-    if (key === 'Enter' && withModifier) {
+    if (key === 'Enter' && withModifier && !composing) {
       ;(event as { preventDefault?: () => void }).preventDefault?.()
       submitAnnouncement()
     }

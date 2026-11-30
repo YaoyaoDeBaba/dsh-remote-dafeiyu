@@ -107,8 +107,15 @@ export interface GroupsDeps {
   sectionReady?: () => boolean
   /** 群主分工的等待上限（毫秒，默认 90 秒）：超时降级为直投被 @ 的人。 */
   dispatchTimeoutMs?: number
-  /** 同一对会话之间的投递冷却（毫秒，默认 60 秒）：防来回刷屏。 */
+  /** 同一对会话之间的投递冷却（毫秒，默认 60 秒）：防来回刷屏；冷却期内的消息**排队延后**，不再丢弃。 */
   cooldownMs?: number
+  /**
+   * 合批窗口（毫秒，默认 0 = 不合批）：窗口内到同一收件人的多条消息合并成一次投递。
+   *
+   * 为什么要有（2026-11-30）：群里连发几条时，「来一条醒一次」既慢又贵——每次唤醒都要重发一遍
+   * 整段上下文，缓存还容易失效。合批把同一窗口内的几条并成一条，唤醒次数直接减半以上。
+   */
+  batchMs?: number
   /** 把一段文本送进某个会话（插件层 sendPrompt）。 */
   /**
    * 把一段文本（可带图）送进某个会话。
@@ -130,6 +137,8 @@ export interface GroupsDeps {
 export interface DeliveryResult {
   sessionId: string
   ok: boolean
+  /** true = 没有立刻投，已进队列（冷却中或合批窗口内），到点会合并投递。 */
+  queued?: boolean
   message?: string
   /**
    * 这次投递没真送出去的原因（历史遗留：旧版本的互吹闸写 'echo-gate'）。
@@ -616,16 +625,32 @@ export function createGroups(deps: GroupsDeps) {
         group.ownerSessionId !== undefined && (from === group.ownerSessionId || target === group.ownerSessionId)
       const key = group.id + '|' + from + '|' + target
       const last = lastDeliveryAt.get(key)
-      if (!ownerInvolved && last !== undefined && now() - last < cooldownMs) {
-        out.push({ sessionId: target, ok: true, message: '冷却中（' + Math.round(cooldownMs / 1000) + ' 秒内已投过一次），本次跳过' })
-        continue
-      }
-      lastDeliveryAt.set(key, now())
+      // 冷却只约束「成员 ↔ 成员」：群主是调度通道，豁免（2026-11-20 真机教训）
+      const remaining = ownerInvolved || last === undefined ? 0 : Math.max(0, cooldownMs - (now() - last))
       // 每个收件人一份正文：协作对象里不能出现他自己；第二次起只带极短头部。
       const brief = group.briefed?.[target] !== undefined
       const body = raw
         ? text
         : deliveryText(group, from, text, targets, titleOf, target, brief, sectionReady)
+      /*
+       * 排队而不是丢弃（2026-11-30 用户要求）。
+       *
+       * 以前冷却期内的消息直接「本次跳过」——消息进了群记录但没人被叫醒，任务链就断在那儿。
+       * 现在：进队列，到点（冷却结束 / 合批窗口结束，取较晚者）合并成一次投递。
+       * 群主豁免照旧；batchMs=0 且不在冷却期时仍然同步直投，行为与以前完全一致。
+       */
+      const wait = Math.max(remaining, batchMs)
+      if (wait > 0) {
+        enqueueDelivery({ key, groupId: group.id, target, body, images, wait })
+        out.push({
+          sessionId: target,
+          ok: true,
+          queued: true,
+          message: '已排队（' + Math.max(1, Math.round(wait / 1000)) + ' 秒内合并投递）',
+        })
+        continue
+      }
+      lastDeliveryAt.set(key, now())
       const result = await deps.deliver(target, body, images).catch((error: unknown) => ({
         ok: false,
         message: String((error as Error)?.message ?? error),
@@ -663,6 +688,81 @@ export function createGroups(deps: GroupsDeps) {
   const cooldownMs = deps.cooldownMs ?? 60_000
   const pendingDispatch = new Map<string, ReturnType<typeof setTimeout>>()
   const lastDeliveryAt = new Map<string, number>()
+
+  /*
+   * 合批 / 冷却排队的桶（2026-11-30）。
+   *
+   * 一个「收件人 × 发送方 × 群」一个桶；到点的消息合并成**一次** deliver。
+   * 合并只发生在排队过的路径上；batchMs=0 且不在冷却期时仍然是同步直投（行为不变）。
+   */
+  const batchMs = deps.batchMs ?? 0
+
+  interface BucketItem {
+    body: string
+    images?: ReadonlyArray<GroupImage>
+  }
+  interface DeliveryBucket {
+    groupId: string
+    target: string
+    items: BucketItem[]
+    timer?: ReturnType<typeof setTimeout>
+  }
+  const deliveryBuckets = new Map<string, DeliveryBucket>()
+
+  const flushDelivery = async (key: string): Promise<void> => {
+    const bucket = deliveryBuckets.get(key)
+    if (bucket === undefined) return
+    deliveryBuckets.delete(key)
+    if (bucket.timer !== undefined) {
+      try {
+        clearTimeout(bucket.timer)
+      } catch {
+        /* 清不掉不影响投递 */
+      }
+    }
+    const text = bucket.items.map((item) => item.body).join('\n\n')
+    const images = bucket.items.flatMap((item) => item.images ?? [])
+    lastDeliveryAt.set(key, now())
+    const result = await deps.deliver(bucket.target, text, images.length > 0 ? images : undefined).catch(
+      (error: unknown) => ({ ok: false, message: String((error as Error)?.message ?? error) }),
+    )
+    if (result.ok !== true) {
+      // 排队后失败不能静默（原来那条「本次跳过」就是静默断链的教训）
+      const reason = String(result.message ?? '未知原因').slice(0, 120)
+      append(bucket.groupId, { at: now(), kind: 'system', from: 'system', text: '合批投递失败：' + reason })
+      deps.log('合批投递失败', { target: bucket.target, message: reason })
+    }
+  }
+
+  const enqueueDelivery = (input: {
+    key: string
+    groupId: string
+    target: string
+    body: string
+    images?: ReadonlyArray<GroupImage>
+    wait: number
+  }): void => {
+    const existing = deliveryBuckets.get(input.key)
+    const bucket: DeliveryBucket = existing ?? { groupId: input.groupId, target: input.target, items: [] }
+    bucket.items.push({ body: input.body, ...(input.images === undefined ? {} : { images: input.images }) })
+    deliveryBuckets.set(input.key, bucket)
+    if (bucket.timer !== undefined) {
+      try {
+        clearTimeout(bucket.timer)
+      } catch {
+        /* 同上 */
+      }
+    }
+    const timer = setTimeout(() => {
+      void flushDelivery(input.key)
+    }, Math.max(0, input.wait))
+    try {
+      ;(timer as { unref?: () => void }).unref?.()
+    } catch {
+      /* 环境没有 unref 就算了 */
+    }
+    bucket.timer = timer
+  }
 
   const cancelDispatch = (id: string): void => {
     const timer = pendingDispatch.get(id)

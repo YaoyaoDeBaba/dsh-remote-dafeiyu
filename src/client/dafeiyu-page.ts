@@ -210,7 +210,7 @@ export function mountDafeiyuSettings(deps: DafeiyuPageDeps): boolean {
       if (currentRoom.node === element) return
       const from = currentRoom.node
       if (from && from !== element) {
-        while (element.firstChild) element.removeChild(element.firstChild)
+        element.replaceChildren()
         while (from.firstChild) element.appendChild(from.firstChild)
       }
       currentRoom.node = element
