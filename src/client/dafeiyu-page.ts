@@ -4,7 +4,7 @@
  * 合包前是两张互不相干的卡（「远程控制」与「人设」分属两个包）。合包后把设置页那一格
  * 合成一张卡。2026-11-16 起分栏按已批准的样板重排（`docs/mockup/panel-tabs-mockup-20261116.html`）：
  *
- *   [远程控制] [人设] [Agent 团队] [群] [搜索] [住客房间…]
+ *   [远程控制] [人设] [Agent 团队] [群] [搜索] [肥鱼写需求] [住客房间…]
  *
  * - 「远程控制」= 远控原有那整页 DOM（`buildSettingsSection` 灌进去的）+ 扩展列表；
  * - 「人设」= 人设客户端那整块（`PersonaSettingsSection`，生成物，原样嵌）+ 长期记忆；
@@ -49,6 +49,7 @@ import { buildExtensionsPanel } from './extensions-panel.js'
 import { buildAgentTeamTab, type AgentTeamHandoffKind } from './agent-team-tab.js'
 import { buildGroupsTab } from './groups-tab.js'
 import { buildWebsearchTab } from './websearch-tab.js'
+import { buildRequestTab } from './request-tab.js'
 import { card, columnStyle, hintStyle } from './panel-kit.js'
 import { listRooms, onRoomsChange, type DafeiyuRoom } from './rooms.js'
 
@@ -73,6 +74,13 @@ export const DAFEIYU_TAB_GROUPS = 'groups'
  * 本包没有它们的实现；联网搜索的四个工具就在本包里，token 也是本包工具在用的。
  */
 export const DAFEIYU_TAB_SEARCH = 'search'
+/**
+ * 「肥鱼写需求」那一栏（2026-12-01）：执行者 / 模型 / 努力 / 四段调查 / 是否跑初版。
+ *
+ * 与「搜索」同一类：工具与两条路由都在本包（`src/request/`），所以是本体自带的分栏，
+ * 不是住客房间。入口二（对话框下方那颗「肥鱼写需求」）读的也是这一栏存下的配置。
+ */
+export const DAFEIYU_TAB_REQUEST = 'request'
 
 const TAB_LABELS: Record<string, string> = {
   [DAFEIYU_TAB_REMOTE]: '远程控制',
@@ -80,6 +88,7 @@ const TAB_LABELS: Record<string, string> = {
   [DAFEIYU_TAB_TEAM]: 'Agent 团队',
   [DAFEIYU_TAB_GROUPS]: '群',
   [DAFEIYU_TAB_SEARCH]: '搜索',
+  [DAFEIYU_TAB_REQUEST]: '肥鱼写需求',
   // ⚠️ 2026-11-16 起这个表里**只剩本体自带的三栏**，其余全是住客：
   //   · 「形象」→ `dsh-avatar-dafeiyu`（order10）
   //   · 「肥鱼识图」→ `dsh-vision-dafeiyu` 的 `vision` 房间（order40）
@@ -141,6 +150,8 @@ export function mountDafeiyuSettings(deps: DafeiyuPageDeps): boolean {
   const groupsTab = buildGroupsTab({ createElement, hooks: reactHooks })
   // 「搜索」那一栏（2026-11-20）：GitHub / OpenAlex 两个 token + 测一下（`websearch-tab.ts`）。
   const websearchTab = buildWebsearchTab({ createElement, hooks: reactHooks })
+  // 「肥鱼写需求」那一栏（2026-12-01）：执行预算（`request-tab.ts`）。
+  const requestTab = buildRequestTab({ createElement, hooks: reactHooks })
   // 扩展列表（2026-11-16）：「远程控制」分栏里、配对码那块**下面**。
   const extensionsPanel = buildExtensionsPanel({ createElement, hooks: reactHooks })
 
@@ -425,6 +436,10 @@ export function mountDafeiyuSettings(deps: DafeiyuPageDeps): boolean {
       body = websearchTab
         ? createElement(websearchTab, {})
         : fallbackLine(createElement, '搜索面板起不来（宿主没给 react hooks）。')
+    } else if (activeTab === DAFEIYU_TAB_REQUEST) {
+      body = requestTab
+        ? createElement(requestTab, {})
+        : fallbackLine(createElement, '肥鱼写需求面板起不来（宿主没给 react hooks）。')
     } else if (activeTab === DAFEIYU_TAB_TEAM) {
       body = agentTeamTab
         ? createElement(agentTeamTab, {})

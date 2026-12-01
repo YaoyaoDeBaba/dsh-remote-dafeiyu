@@ -12,6 +12,7 @@ import { archiveFilePath, renderBook, validateSections } from './render.js'
 import { createBudget, MAX_SEARCHES, runStage, type SearchPort } from './search.js'
 import { skeletonTemplate } from './draft.js'
 import { STAGES, questionsFor } from './stages.js'
+import { depthFromStages, type RequestConfig } from './store.js'
 import { SECTIONS, type Question, type SectionMap, type StageResult } from './types.js'
 
 export interface RequestToolDeps {
@@ -26,6 +27,8 @@ export interface RequestToolDeps {
   save: (filePath: string, content: string) => void
   now?: () => number
   maxSearches?: number
+  /** 设置页「肥鱼写需求」栏的执行预算（执行者/模型/努力/四段/初版）。 */
+  readConfig?: () => RequestConfig
 }
 
 const OUT = {
@@ -62,9 +65,15 @@ function answerMap(value: unknown): Record<string, string> {
   return out
 }
 
-function planPayload(stages: StageResult[], budget: { used: number; max: number }) {
+function planPayload(stages: StageResult[], budget: { used: number; max: number }, config?: RequestConfig) {
   return {
     status: 'plan' as const,
+    budgetPlan: config === undefined ? undefined : {
+      executor: config.executor,
+      model: config.model,
+      effort: config.effort,
+      draftAfter: config.draftAfter,
+    },
     gates: summarizeGates(stages),
     budget,
     stages: stages.map((stage) => ({
@@ -80,7 +89,12 @@ function planPayload(stages: StageResult[], budget: { used: number; max: number 
       .map((hit) => ({ title: hit.title, url: hit.url })),
     skeleton: Object.fromEntries(SECTIONS.map((def) => [def.id, def.title + '：' + def.hint])),
     rules: CONFLICT_RULE,
-    next: '把每段的「改变做法的动作」写进九节，然后 mode=compose 交 sections（键 s1..s9）落盘；不过闸会返回 rejected。',
+    next:
+      '把每段的「改变做法的动作」写进九节，然后 mode=compose 交 sections（键 s1..s9）落盘；不过闸会返回 rejected。' +
+      (config?.executor === 'subagent'
+        ? '设置页选了「派子代理跑」：写书这一步交给 subagent（模型 ' + (config.model === '' ? '默认' : config.model) + '、努力 ' + config.effort + '），本会话只负责汇总与验收。'
+        : ''),
+    maxSearches: budget.max,
   }
 }
 
@@ -120,7 +134,7 @@ export function buildRequestTools(deps: RequestToolDeps): Array<Record<string, u
       }
       stages.push(await runStage(stage, requirement, refs, stageDeps))
     }
-    return JSON.stringify(planPayload(stages, budget), null, 2)
+    return JSON.stringify(planPayload(stages, budget, deps.readConfig?.()), null, 2)
   }
 
   return [
@@ -151,7 +165,8 @@ export function buildRequestTools(deps: RequestToolDeps): Array<Record<string, u
         const requirement = asString(input.requirement).trim()
         if (requirement === '') throw new Error('requirement 不能为空：要用户原话，别自己概括')
         const refs = stringList(input.refs)
-        const depth = clampInt(input.depth, 2, 4, 4)
+        const config = deps.readConfig?.()
+        const depth = clampInt(input.depth, 2, 4, config === undefined ? 4 : depthFromStages(config.stages))
         const mode = asString(input.mode) === 'compose' ? 'compose' : 'plan'
 
         if (mode === 'plan') {
@@ -176,7 +191,8 @@ export function buildRequestTools(deps: RequestToolDeps): Array<Record<string, u
         deps.save(filePath, book)
         deps.log('需求书已落盘', { path: filePath, chars: book.length })
         const payload: Record<string, unknown> = { status: 'ok', path: filePath, sections: SECTIONS.length }
-        if (asString(input.draft) === 'skeleton') {
+        const wantDraft = asString(input.draft) === 'skeleton' || (asString(input.draft) === '' && deps.readConfig?.().draftAfter === true)
+        if (wantDraft) {
           const draftPath = filePath.replace(/\.md$/, '-骨架.md')
           deps.save(draftPath, skeletonTemplate(requirement, sections))
           payload.draft = { path: draftPath }

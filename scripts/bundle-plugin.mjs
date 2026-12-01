@@ -260,7 +260,9 @@ if (factoryBodyAt >= 0) {
 // 上限 128 → 256 KB（0.8.0 合包）：人设那一半的界面自己就有 ~77 KB（四个席位 + 两套字典），
 // 加起来 190 KB 上下是正常的。**内联 react 会到 400 KB 以上**，所以 256 KB 这条线
 // 仍然能把它拦住——探针的作用没丢，只是挪了个位置。
-const CLIENT_BUDGET = 320 * 1024
+// 2026-12-01（190）：加「肥鱼写需求」两条入口（设置栏 + 对话框按键）后 ~333KB，上限提到 348KB。
+// 这条闸的真实用途是抓「把 react 打进浏览器面」——那一次会多 100KB 以上；线性长几十 KB 属正常生长。
+const CLIENT_BUDGET = 348 * 1024
 if (clientBytes > CLIENT_BUDGET) {
   console.error(
     `[bundle-plugin] client.cjs ${(clientBytes / 1024).toFixed(0)} KB，超过 ${CLIENT_BUDGET / 1024} KB 上限：` +

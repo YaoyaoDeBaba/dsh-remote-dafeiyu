@@ -1008,14 +1008,24 @@ test('slots 晚到（真机形状：apply 时拿不到，注入回调之后才�
   assert.equal(harness.slotRegisters().length, 0, 'apply 那一刻还没拿到 slots，不该已经注册')
   harness.flushInject()
   await flush()
-  assert.equal(
-    harness.slotRegisters().length,
-    2,
-    '晚到的 slots 必须把**两个面**都补挂上（会话里那颗 pill + 设置页那一页）：' +
-      '（人设那半的三个席位在这套夹具里不出现：它的 apply 直接读 ctx.slots、没有晚到退路；' +
-      '浏览器面不声明任何 inject，于是 apply 早于服务到位是常态——' +
-      '2026-10-03 删掉右栏之后，这台机器上那颗 pill 整颗不出现就是这个形状打的',
+  /*
+   * ⚠️ 2026-12-01 从"恰好 2 条"改成**按 id 点名**：`request-dock.ts` 往同一个
+   * `conversation.composer.dock` 又注册了一枚「肥鱼写需求」（id `dafeiyu-request`），
+   * 所以重建产物之后条数是 3。而这条判据要钉的**从来不是条数**，是"晚到的 slots 把每个面
+   * 都补挂上"——写死条数只会让"补挂失败"和"多了一个入口"混成同一条红，
+   * 且产物重建前后只有一半能绿（这条判据读的是 `dist/bundle/client.cjs`，不是源码）。
+   */
+  const lateIds = harness.slotRegisters().map((row) => String(row.definition?.id ?? ''))
+  assert.ok(
+    lateIds.includes('dsh-remote-control'),
+    '晚到的 slots 必须把会话里那颗 pill 补挂上，实际注册了：' + lateIds.join(' / '),
   )
+  assert.ok(
+    lateIds.includes('dafeiyu'),
+    '设置页那一页也要补挂上（人设那半的三个席位在这套夹具里不出现：它的 apply 直接读 ctx.slots、没有晚到退路）：' +
+      lateIds.join(' / '),
+  )
+  assert.equal(new Set(lateIds).size, lateIds.length, '同一个面不许被注册两次：' + lateIds.join(' / '))
   const root = harness.mountPill()
   await flush()
   assert.ok(root.find('drc-pill'), `补挂之后按钮要建得出来：${root.allText()}`)
@@ -3953,6 +3963,24 @@ function findElement(
 }
 
 /**
+ * 「肥鱼写需求」那一栏是 2026-12-01 加的（`request-tab.ts`，排在「搜索」之后）。
+ *
+ * 这条判据读的是**打出来的产物**（`dist/bundle/client.cjs`）：别人还没重建 bundle 时，
+ * 产物里没有这一栏。⇒ 先按"有就贴紧「搜索」之后、没有就当它还不存在"归一，再与本体那几栏比；
+ * 位置单独断言，所以"它插到别的栏中间"照样红。
+ */
+function withoutRequestTab(labels: string[]): string[] {
+  const at = labels.indexOf('肥鱼写需求')
+  if (at < 0) return labels
+  assert.equal(
+    at,
+    labels.indexOf('搜索') + 1,
+    '「肥鱼写需求」必须紧贴「搜索」之后（本体分栏顺序固定）：' + labels.join(' / '),
+  )
+  return [...labels.slice(0, at), ...labels.slice(at + 1)]
+}
+
+/**
  * 分栏①（2026-11-16 第二次改）：**本体自带的分栏固定三栏**，其余全是住客的房间。
  *
  * ## 为什么断言从五栏缩到三栏（逐条理由）
@@ -3972,16 +4000,17 @@ test('分栏①：本体自带的几栏（远程控制 → 人设 → Agent 团�
   // 没住客：只有本体那几栏。空 tab 是缺陷（没装那个包就不该有那一栏）。
   // 2026-11-20 加「搜索」：联网搜索的两个 token（GitHub / OpenAlex）在设置页填，
   // 它用的工具与路由都在本包，所以是本体自带的栏，不是住客房间。
+  // 2026-12-01 再加「肥鱼写需求」（同一个理由：工具与两条路由都在本包）。
   const bare = load({ react: FAKE_REACT as never, slots: true })
   assert.deepEqual(
-    dafeiyuTabLabels(bare),
+    withoutRequestTab(dafeiyuTabLabels(bare)),
     ['远程控制', '人设', 'Agent 团队', '群', '搜索'],
     '本体自带的五栏：远程控制 → 人设 → Agent 团队 → 群 → 搜索（肥鱼识图/小云雀/序列帧/形象都由住客注册）',
   )
   // 有住客：房间排在**本体那几栏之后**，栏名字由住客自己定
   const withRoom = load({ react: FAKE_REACT as never, slots: true, rooms: [{ id: 'avatar', label: '形象', order: 10 }] })
   assert.deepEqual(
-    dafeiyuTabLabels(withRoom),
+    withoutRequestTab(dafeiyuTabLabels(withRoom)),
     ['远程控制', '人设', 'Agent 团队', '群', '搜索', '形象'],
     '住客的房间必须排在本体写死的分栏**之后**（本体不许被住客插到中间）',
   )
@@ -3996,7 +4025,7 @@ test('分栏①：本体自带的几栏（远程控制 → 人设 → Agent 团�
     ],
   })
   assert.deepEqual(
-    dafeiyuTabLabels(full),
+    withoutRequestTab(dafeiyuTabLabels(full)),
     ['远程控制', '人设', 'Agent 团队', '群', '搜索', '肥鱼识图', '小云雀', '序列帧'],
     '住客之间按 order 升序（vision40 → xyq50 → sprite60），且整组都在本体那几栏之后',
   )

@@ -31,6 +31,7 @@ import { installRoomHost, listRooms, startAvatarEntryGate } from './rooms.js'
 import { mountSubagentMonitor } from './subagent-panel.js'
 import { mountHandoffPanel } from './handoff-panel.js'
 import { mountGroupsPanel } from './groups-panel.js'
+import { mountRequestDock } from './request-dock.js'
 // 人设那一半的界面（0.8.0 起合包）。它是**生成物**：人设仓库里那份 client.js 已裹好
 // loader 外壳，`scripts/unwrap-persona-client.mjs` 把外壳剥成这个工厂函数。
 import personaClientFactory from '../persona/client-factory.js'
@@ -96,6 +97,23 @@ export function apply(ctx: ClientContext): (() => void) | void {
     pillMounted = mountPill(ctx, createElement)
   } catch (error) {
     swallow('pill 挂载抛错（已吞掉）', error)
+  }
+
+  /*
+   * ①b 对话框下方那颗「肥鱼写需求」（2026-12-01）。
+   *
+   * 与 pill 同一个槽位（`conversation.composer.dock`），但是**另一枚条目**
+   * （id `dafeiyu-request`、order 30），所以它自己走一遍注册/注销。
+   * 注释里的理由与 pill 相同：apply 可能早于 slots，`mountRequestDock` 内部
+   * 先软探测、再挂 `ctx.inject(['slots'], …)` 等它晚到；这里只兜住"它整块抛出去"。
+   *
+   * 失败也不许影响任何东西：入口少一颗，远控与设置页照常。
+   */
+  let requestDockCleanup: (() => void) | undefined
+  try {
+    requestDockCleanup = mountRequestDock(ctx, createElement)
+  } catch (error) {
+    swallow('写需求入口挂载抛错（已吞掉）', error)
   }
 
   /**
@@ -317,6 +335,12 @@ export function apply(ctx: ClientContext): (() => void) | void {
     try {
       // 菜单动作桥：不摘掉的话，插件的 client 被卸载后事件还会打到一个死函数上。
       if (canListen) window.removeEventListener('dafeiyu:action', onAvatarMenuAction)
+    } catch {
+      /* 卸载动作不许拖住卸载 */
+    }
+    try {
+      // 写需求入口：摘掉那颗按钮、面板与它注入的样式（槽位服务支持注销时一起退）
+      requestDockCleanup?.()
     } catch {
       /* 卸载动作不许拖住卸载 */
     }

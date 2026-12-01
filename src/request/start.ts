@@ -1,21 +1,36 @@
 /**
- * request/start —— 肥鱼写需求的接线（2026-12-01，release 189）。
+ * request/start —— 肥鱼写需求的接线（2026-12-01，release 189 / 190）。
  *
- * 与其它域同一套纪律：只软探测 tools，起不来 = 模型手上没这两个工具，
- * 远控/搜索/群/转生一行都不受影响；失败写 probe + 一行中文日志；stop 幂等。
+ * 三块各自软探测，一块挂了其它照常：
+ * - `tools`：draft_requirement / request_guide 注册（晚到服务，500ms × 60 拍）；
+ * - `webServer`：设置页「肥鱼写需求」栏与对话框入口的两条路由；
+ * - `agents`：启用入口把一条用户消息投进会话（没有它时入口按钮回明确原因）。
  *
- * 检索复用 websearch 域的 web_search_fy（**不重写一遍解析器**）：
- * 那边已经是"Bing 主、Sogou 退"的成熟实现，这里只把纯文本拆成命中项。
+ * 检索复用 websearch 域的 web_search_fy——那边已经是"Bing 主、Sogou 退"的成熟实现，
+ * 这里只把纯文本拆成命中项（不重写解析器）。
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { buildWebsearchTools } from '../websearch/tools.js'
 import { buildRequestTools, type RequestToolDeps } from './tools.js'
 import { readRequestSkillBody } from './skill.js'
+import { requestHandlers, launchText } from './routes.js'
+import { loadRequestConfig, requestConfigFile, saveRequestConfig, type RequestConfig } from './store.js'
 import type { SearchPort } from './search.js'
 
 interface LooseContext {
   get?<T>(name: string, optional: true): T | undefined
+}
+
+interface Registerable {
+  register(route: { kind: 'exact'; path: string; handler: (request: unknown, response: unknown) => unknown }): () => void
+}
+
+interface LiveAgent {
+  id?: string
+  followup?: (message: unknown) => unknown
+  steer?: (message: unknown) => unknown
+  inject?: (message: unknown) => unknown
 }
 
 export interface RequestHandle {
@@ -24,22 +39,45 @@ export interface RequestHandle {
 }
 
 export interface RequestStartInput {
-  /** 包根目录（读 assets/skills/dafeiyu-request/SKILL.md）。 */
   packageRoot: string
   log: (message: string, fields?: Record<string, string | number | boolean | undefined>) => void
-  /** 工作区目录（需求书落 _需求/）；默认取 process.cwd() 的当下值。 */
+  /** dshHome：配置落 `storages/dsh-remote-dafeiyu/request-config.json`；不给就没有路由。 */
+  dshHome?: string
   cwd?: () => string
   now?: () => number
+}
+
+function messageId(): string {
+  const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
+  return crypto?.randomUUID?.() ?? 'msg_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10)
 }
 
 export function startRequest(ctx: LooseContext, input: RequestStartInput): RequestHandle {
   const probe: Record<string, string> = {}
   let timer: ReturnType<typeof setInterval> | undefined
+  let routeTimer: ReturnType<typeof setInterval> | undefined
   let registered = false
+  let routesRegistered = false
   let stopped = false
 
   const skillBody = (): string => readRequestSkillBody(input.packageRoot)
 
+  // ── 配置 ──────────────────────────────────────────────
+  const home = String(input.dshHome ?? '').trim()
+  const configFile = home === '' ? '' : requestConfigFile(home)
+  let cached: RequestConfig | undefined
+  const readConfig = (): RequestConfig => {
+    if (configFile === '') return loadRequestConfig('')
+    if (cached === undefined) cached = loadRequestConfig(configFile)
+    return cached
+  }
+  const writeConfig = (config: RequestConfig): void => {
+    cached = config
+    if (configFile !== '') saveRequestConfig(configFile, config)
+  }
+  probe.config = configFile === '' ? 'no dshHome（配置不落盘，用默认值）' : 'ready'
+
+  // ── 检索（复用 web_search_fy）──────────────────────────
   let searchPort: SearchPort | undefined
   let searchFailure = ''
   const makeSearch = (): SearchPort => {
@@ -49,7 +87,7 @@ export function startRequest(ctx: LooseContext, input: RequestStartInput): Reque
       const tools = buildWebsearchTools({ guideBody: () => '', log: input.log })
       const tool = tools.find((item) => item.name === 'web_search_fy')
       if (tool === undefined || typeof tool.execute !== 'function') {
-        searchFailure = '联网搜索没挂上（web_search_fy 不在）：四段里的检索会全部标 degraded，只读核查照常'
+        searchFailure = '联网搜索没挂上（web_search_fy 不在）：四段里的检索会全部标 degraded'
         probe.search = 'web_search_fy missing'
         throw new Error(searchFailure)
       }
@@ -74,6 +112,7 @@ export function startRequest(ctx: LooseContext, input: RequestStartInput): Reque
     cwd: input.cwd ?? (() => process.cwd()),
     save,
     now: input.now,
+    readConfig,
     get search() {
       try {
         return makeSearch()
@@ -83,6 +122,7 @@ export function startRequest(ctx: LooseContext, input: RequestStartInput): Reque
     },
   }
 
+  // ── 工具 ──────────────────────────────────────────────
   const acceptTools = (value: unknown, via: string): boolean => {
     if (registered) return true
     if (!value || typeof value !== 'object') return false
@@ -114,6 +154,115 @@ export function startRequest(ctx: LooseContext, input: RequestStartInput): Reque
     return acceptTools(value, via)
   }
 
+  // ── 模型清单（设置页下拉）──────────────────────────────
+  type CatalogModel = { id?: string; name?: string }
+  type CatalogGroup = { provider?: string; models?: CatalogModel[] }
+  const listModels = async (): Promise<Array<{ id: string; label: string }>> => {
+    try {
+      const controller = ctx.get?.<{ modelCatalog?: () => Promise<{ groups?: CatalogGroup[] }> }>('sessionController', true)
+      if (!controller || typeof controller.modelCatalog !== 'function') return []
+      const catalog = await controller.modelCatalog()
+      const groups = Array.isArray(catalog?.groups) ? catalog.groups : []
+      const out: Array<{ id: string; label: string }> = []
+      for (const group of groups) {
+        const provider = String(group?.provider ?? '')
+        for (const model of Array.isArray(group?.models) ? group.models : []) {
+          const id = String(model?.id ?? '')
+          if (id === '') continue
+          out.push({ id: provider === '' ? id : provider + '/' + id, label: (provider === '' ? '' : provider + ' · ') + String(model?.name ?? id) })
+        }
+      }
+      return out
+    } catch {
+      return []
+    }
+  }
+
+  // ── 启用入口：投递一条用户消息 ─────────────────────────
+  const launch = (requirement: string, sessionId?: string): { ok: boolean; message?: string } => {
+    let agents: LiveAgent[] = []
+    try {
+      const service = ctx.get?.<{ list?: () => unknown }>('agents', true)
+      const list = service && typeof service.list === 'function' ? service.list() : []
+      agents = Array.isArray(list) ? (list as LiveAgent[]) : []
+    } catch (error) {
+      return { ok: false, message: '读不到会话列表：' + String((error as Error)?.message ?? error).slice(0, 120) }
+    }
+    // 只在“恰好一个会话”时才敢猜；多会话必须让调用方给 sessionId，投错人比失败更糟。
+    const target = sessionId !== undefined
+      ? agents.find((agent) => agent?.id === sessionId)
+      : agents.length === 1
+        ? agents[0]
+        : undefined
+    if (!target) {
+      return {
+        ok: false,
+        message: sessionId === undefined
+          ? '现在有 ' + agents.length + ' 个在线会话，没法确定投给哪一个：请在入口里带上会话 id'
+          : '找不到这个会话（可能已归档）',
+      }
+    }
+    const message = { id: messageId(), role: 'user', content: [{ type: 'text', text: launchText(requirement) }], source: { kind: 'user' } }
+    const errors: string[] = []
+    for (const method of ['followup', 'steer', 'inject'] as const) {
+      const fn = target[method]
+      if (typeof fn !== 'function') continue
+      try {
+        fn.call(target, message)
+        probe.launch = method
+        return { ok: true }
+      } catch (error) {
+        errors.push(method + ': ' + String((error as Error)?.message ?? error).slice(0, 80))
+      }
+    }
+    probe.launch = 'failed'
+    return { ok: false, message: '这条会话没有可用的投递通道（' + (errors.join('；') || 'followup/steer/inject 都没有') + '）' }
+  }
+
+  // ── 路由 ──────────────────────────────────────────────
+  const registerRoutes = (value: unknown, via: string): boolean => {
+    if (routesRegistered) return true
+    if (configFile === '') {
+      probe.routes = 'no dshHome'
+      return false
+    }
+    if (!value || typeof value !== 'object') return false
+    const host = value as Registerable
+    if (typeof host.register !== 'function') {
+      probe.routes = 'object without register()'
+      return false
+    }
+    try {
+      const handlers = requestHandlers({
+        readConfig,
+        writeConfig,
+        listModels,
+        launch,
+        log: input.log,
+      })
+      for (const route of handlers) {
+        host.register({ kind: 'exact', path: route.path, handler: route.handler as (request: unknown, response: unknown) => unknown })
+      }
+      routesRegistered = true
+      probe.routes = via + ':' + handlers.length
+      return true
+    } catch (error) {
+      probe.routes = 'register threw: ' + String((error as Error)?.message ?? error).slice(0, 80)
+      return false
+    }
+  }
+
+  const tryRoutes = (via: string): boolean => {
+    let value: unknown
+    try {
+      value = ctx.get?.('webServer', true)
+    } catch (error) {
+      probe.routes = 'get threw: ' + String((error as Error)?.message ?? error).slice(0, 80)
+      return false
+    }
+    return registerRoutes(value, via)
+  }
+
   tryOnce('via get')
   if (!registered && !stopped) {
     let attempts = 0
@@ -123,10 +272,23 @@ export function startRequest(ctx: LooseContext, input: RequestStartInput): Reque
         if (timer !== undefined) clearInterval(timer)
         return
       }
-      if (tryOnce('via timer#' + attempts)) {
+      if (tryOnce('via timer#' + attempts) || attempts >= 60) {
         if (timer !== undefined) clearInterval(timer)
-      } else if (attempts >= 60) {
-        if (timer !== undefined) clearInterval(timer)
+      }
+    }, 500)
+  }
+
+  tryRoutes('via get')
+  if (!routesRegistered && !stopped && configFile !== '') {
+    let attempts = 0
+    routeTimer = setInterval(() => {
+      attempts += 1
+      if (stopped || routesRegistered) {
+        if (routeTimer !== undefined) clearInterval(routeTimer)
+        return
+      }
+      if (tryRoutes('via timer#' + attempts) || attempts >= 60) {
+        if (routeTimer !== undefined) clearInterval(routeTimer)
       }
     }, 500)
   }
@@ -135,10 +297,11 @@ export function startRequest(ctx: LooseContext, input: RequestStartInput): Reque
     probe,
     stop(): void {
       stopped = true
-      if (timer !== undefined) {
-        clearInterval(timer)
-        timer = undefined
+      for (const handle of [timer, routeTimer]) {
+        if (handle !== undefined) clearInterval(handle)
       }
+      timer = undefined
+      routeTimer = undefined
     },
   }
 }

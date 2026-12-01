@@ -1938,6 +1938,8 @@ if (!hasImages && agent && typeof agent.inject === 'function' && agent.status ==
       packageRoot: packageRoot(),
       log,
       cwd: () => process.cwd(),
+      // 配置落 storages/dsh-remote-dafeiyu/request-config.json；没有它就只剩工具、没有设置页那栏。
+      dshHome,
     })
   } catch (error) {
     requestHandle = undefined
