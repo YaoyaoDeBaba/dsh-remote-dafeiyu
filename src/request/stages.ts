@@ -26,7 +26,7 @@ export const STAGES: ReadonlyArray<StageDef> = [
 export const MAX_QUESTIONS = 3
 
 /**
- * 一手来源：论文 / 官方文档 / 源码 / 百科。
+ * 一手来源：论文 / 官方文档 / 源码 / 百科类机制条目。
  * 只认这些，是因为纯博客/营销页抄来的"最佳实践"不改变做法（见规格 §2）。
  */
 const PRIMARY_URL = /(^|\/\/)([\w-]+\.)*(arxiv\.org|doi\.org|github\.com|wikipedia\.org|developer\.mozilla\.org|docs?\.|readthedocs\.io|khronos\.org|w3\.org)|(\.edu|\.gov)(\/|$)/i
@@ -36,9 +36,17 @@ export function isPrimarySource(url: string): boolean {
 }
 
 /**
- * 缺料三问。规则来自规格 §1：参考物 / 成功标准 / 冻结项与预算。
- *
- * 只在**确实看不出来**时问（有数字或判定词就不算缺）；answers 里已经答过的条目不再问。
+ * 噪声域名：整句当 query 时最先冒出来的就是这些（2026-12-01 实测「帮」字百科、天气预报）。
+ * 只用来**丢弃**；一手来源的判定仍是 isPrimarySource，白名单不受影响。
+ */
+const NOISE_HOST = /(baike\.baidu\.com|zdic\.net|hanyuguoxue|weather\.com\.cn|tianqi\.|hanyu\.baidu)/i
+
+export function isNoiseUrl(url: string): boolean {
+  return NOISE_HOST.test(url)
+}
+
+/**
+ * 缺料三问。只在**确实看不出来**时问；answers 里已经答过的条目不再问。
  */
 export function questionsFor(requirement: string, refs: string[], answers?: Record<string, string>): Question[] {
   const answered = (id: string): boolean => String(answers?.[id] ?? '').trim() !== ''
@@ -48,7 +56,7 @@ export function questionsFor(requirement: string, refs: string[], answers?: Reco
   if (refs.length === 0 && !answered('refs')) {
     questions.push({
       id: 'refs',
-      q: '有没有参考物？（图 / 链接 / 产品名 / 现状截图）',
+      q: '有没有参考物？（图 / 链接 / 产品名 / 现状截图 / 现有代码路径）',
       def: '没有参考物就用一句话描述「像什么」，我按描述落 3~5 个可测锚点',
       why: '参考物口头化是头号失败模式（"黑烟""高级感"直接进需求书，最后没法验收）',
     })
@@ -70,23 +78,49 @@ export function questionsFor(requirement: string, refs: string[], answers?: Reco
       id: 'frozen',
       q: '哪些不能动？时间/轮次/预算是什么量级？',
       def: '默认不动数据结构与已有交互，单轮内交付；性能本单不计',
-      why: '要达标却必须动冻结项时，方案会整段作废（规格 §5.5）',
+      why: '要达标却必须动冻结项时，方案整段作废（规格 §5.5）',
     })
   }
   return questions.slice(0, MAX_QUESTIONS)
 }
 
-/** 每段的 query：术语化、短，别用整句自然语言（整句搜回来全是博客）。 */
-export function queriesFor(stage: StageDef, requirement: string, refs: string[]): string[] {
-  const topic = requirement.trim().slice(0, 40)
-  if (topic === '') return []
+/**
+ * 术语化：整句原话**不能**直接当 query（实测整句搜回来是「帮」字释义与天气预报）。
+ * 砍序号、标点、口语动词与代词，只留名词短语，最多 20 字。
+ */
+const FILLER = /(帮我|帮忙|请|麻烦|设计|实现|做一个|做个|加个|加上|需要|想要|希望|要求|看看|搞个|能不能|可不可以|我们|我|你|的|了|一下|一个|效果|参考|对比|怎么样|如何)/g
+
+export function termsOf(requirement: string): string {
+  return requirement
+    .replace(/[\u2460-\u2473]/g, ' ')
+    // 只留中文/字母/数字与 + # . - （技术词要用），其余一律当分隔符
+    .replace(/[^\u4e00-\u9fa5a-zA-Z0-9+#.\- ]/g, ' ')
+    .replace(FILLER, ' ')
+    .split(/\s+/)
+    .map((word) => word.trim())
+    .filter((word) => word.length >= 2)
+    .slice(0, 6)
+    .join(' ')
+    .slice(0, 20)
+}
+
+/**
+ * 每段的 query：术语化、短。显式给了 queries 就用给的（agent 自己造词更准），
+ * 这是把「检索交回 agent」的入口——工具只用它的阈值判过不过闸。
+ */
+export function queriesFor(stage: StageDef, requirement: string, refs: string[], explicit?: string[]): string[] {
+  const own = (explicit ?? []).map((q) => q.trim()).filter((q) => q !== '')
+  if (own.length > 0) return own.slice(0, stage.maxQueries)
+  void refs
+  const terms = termsOf(requirement)
+  if (terms === '') return []
   switch (stage.id) {
     case 'reality':
-      return [topic + ' 效果 参考 对比', topic + ' 实际 案例']
+      return [terms + ' 现状 界面', terms + ' UI 案例']
     case 'domain':
-      return [topic + ' 标准做法', topic + ' 参数 尺度']
+      return [terms + ' 规范 参数', terms + ' 设计 标准']
     case 'frontier':
-      return [topic + ' arXiv', topic + ' github 实现']
+      return [terms + ' arXiv', terms + ' github 实现']
     case 'env':
       return []
   }
@@ -94,10 +128,8 @@ export function queriesFor(stage: StageDef, requirement: string, refs: string[])
 }
 
 /**
- * 段闸：≥3 条来源、≥1 条一手来源。
- *
- * 不过闸时**不拦整条链路**——标 degraded 并把原因带出去（规格 §4：
- * 来源不可用要记，别把「没搜到」写成「不存在」）。
+ * 段闸：≥3 条来源、≥1 条一手来源。不过闸就**不许放行**（2026-12-01 缺陷修复：
+ * 原来只标 degraded 仍返回 plan，等于噪声没拦住任何东西）。
  */
 export function gateStage(hits: SearchHit[]): StageGate {
   const sources = hits.length

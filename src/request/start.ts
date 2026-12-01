@@ -9,7 +9,7 @@
  * 检索复用 websearch 域的 web_search_fy——那边已经是"Bing 主、Sogou 退"的成熟实现，
  * 这里只把纯文本拆成命中项（不重写解析器）。
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { buildWebsearchTools } from '../websearch/tools.js'
 import { buildRequestTools, type RequestToolDeps } from './tools.js'
@@ -106,8 +106,19 @@ export function startRequest(ctx: LooseContext, input: RequestStartInput): Reque
     writeFileSync(filePath, content, 'utf8')
   }
 
+  /** 参考物里的本地文件：读前 120 行 / 4000 字进 plan，别只回显路径（现状必须进需求）。 */
+  const readRef = (filePath: string): string => {
+    try {
+      const text = readFileSync(filePath, 'utf8')
+      return text.split(/\r?\n/).slice(0, 120).join('\n').slice(0, 4000)
+    } catch (error) {
+      return '（读不到：' + String((error as Error)?.message ?? error).slice(0, 80) + '）'
+    }
+  }
+
   const deps: RequestToolDeps = {
     skillBody,
+    readRef,
     log: input.log,
     cwd: input.cwd ?? (() => process.cwd()),
     save,

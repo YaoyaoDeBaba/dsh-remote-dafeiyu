@@ -9,7 +9,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { gateStage, isPrimarySource, questionsFor, STAGES } from '../src/request/stages.js'
+import { gateStage, isNoiseUrl, isPrimarySource, questionsFor, termsOf, STAGES } from '../src/request/stages.js'
 import { createBudget, parseSearchText, runStage } from '../src/request/search.js'
 import { validateSections, archiveFilePath } from '../src/request/render.js'
 import { collectCitations } from '../src/request/merge.js'
@@ -33,6 +33,40 @@ test('段闸：来源不足与没有一手来源都要红', () => {
   ])
   assert.equal(mixed.ok, true)
   assert.equal(mixed.primary, 1)
+})
+
+test('query 术语化：整句原话不许直接进检索（实测会搜出「帮」字释义）', () => {
+  const terms = termsOf('帮我设计⌈关卡场景信息UI⌋：① 玩家角色血量；② 关卡击杀进度(击杀数/max)')
+  assert.doesNotMatch(terms, /帮我|设计|⌈|①|：/)
+  assert.match(terms, /关卡/)
+  assert.ok(terms.length <= 20, '术语串不该超过 20 字：' + terms)
+})
+
+test('噪声域名（百科字义/天气）直接丢，不当来源', () => {
+  assert.equal(isNoiseUrl('https://baike.baidu.com/item/%E5%B8%AE/4012240'), true)
+  assert.equal(isNoiseUrl('https://www.weather.com.cn/weather/101121708.shtml'), true)
+  assert.equal(isNoiseUrl('https://github.com/x/y'), false)
+})
+
+test('硬闸：任一段一手来源为 0 就返回 blocked，不给 plan', async () => {
+  const tools = buildRequestTools({
+    skillBody: () => 'guide',
+    log: () => undefined,
+    cwd: () => 'C:/work',
+    save: () => undefined,
+    // 只有噪声域名：过不了段闸
+    search: async () => '帮 _百度百科\nhttps://baike.baidu.com/item/x\n天气\nhttps://www.weather.com.cn/y\n杂项\nhttps://example.com/z',
+  })
+  const tool = tools.find((item) => item.name === 'draft_requirement')
+  assert.ok(tool)
+  const payload = JSON.parse(
+    await (tool.execute as (args: unknown) => Promise<string>)({
+      requirement: '帮我设计关卡场景信息UI，血量与击杀进度，帧率不低于55，不许动技能表',
+      refs: ['ref.png'],
+    }),
+  )
+  assert.equal(payload.status, 'blocked', '不过闸必须 blocked：' + JSON.stringify(payload).slice(0, 200))
+  assert.equal(payload.questions[0].id, 'terms')
 })
 
 test('一手来源只认论文/官方文档/源码/百科', () => {

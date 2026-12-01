@@ -43370,7 +43370,7 @@ function startWebsearch(ctx, input2) {
 }
 
 // src/request/start.ts
-import { mkdirSync as mkdirSync10, writeFileSync as writeFileSync7 } from "node:fs";
+import { mkdirSync as mkdirSync10, readFileSync as readFileSync12, writeFileSync as writeFileSync7 } from "node:fs";
 import path28 from "node:path";
 
 // src/request/merge.ts
@@ -43502,6 +43502,10 @@ var PRIMARY_URL = /(^|\/\/)([\w-]+\.)*(arxiv\.org|doi\.org|github\.com|wikipedia
 function isPrimarySource(url2) {
   return PRIMARY_URL.test(url2);
 }
+var NOISE_HOST = /(baike\.baidu\.com|zdic\.net|hanyuguoxue|weather\.com\.cn|tianqi\.|hanyu\.baidu)/i;
+function isNoiseUrl(url2) {
+  return NOISE_HOST.test(url2);
+}
 function questionsFor(requirement, refs, answers) {
   const answered = (id) => String(answers?.[id] ?? "").trim() !== "";
   const text = requirement.trim();
@@ -43509,7 +43513,7 @@ function questionsFor(requirement, refs, answers) {
   if (refs.length === 0 && !answered("refs")) {
     questions.push({
       id: "refs",
-      q: "\u6709\u6CA1\u6709\u53C2\u8003\u7269\uFF1F\uFF08\u56FE / \u94FE\u63A5 / \u4EA7\u54C1\u540D / \u73B0\u72B6\u622A\u56FE\uFF09",
+      q: "\u6709\u6CA1\u6709\u53C2\u8003\u7269\uFF1F\uFF08\u56FE / \u94FE\u63A5 / \u4EA7\u54C1\u540D / \u73B0\u72B6\u622A\u56FE / \u73B0\u6709\u4EE3\u7801\u8DEF\u5F84\uFF09",
       def: "\u6CA1\u6709\u53C2\u8003\u7269\u5C31\u7528\u4E00\u53E5\u8BDD\u63CF\u8FF0\u300C\u50CF\u4EC0\u4E48\u300D\uFF0C\u6211\u6309\u63CF\u8FF0\u843D 3~5 \u4E2A\u53EF\u6D4B\u951A\u70B9",
       why: '\u53C2\u8003\u7269\u53E3\u5934\u5316\u662F\u5934\u53F7\u5931\u8D25\u6A21\u5F0F\uFF08"\u9ED1\u70DF""\u9AD8\u7EA7\u611F"\u76F4\u63A5\u8FDB\u9700\u6C42\u4E66\uFF0C\u6700\u540E\u6CA1\u6CD5\u9A8C\u6536\uFF09'
     });
@@ -43529,21 +43533,28 @@ function questionsFor(requirement, refs, answers) {
       id: "frozen",
       q: "\u54EA\u4E9B\u4E0D\u80FD\u52A8\uFF1F\u65F6\u95F4/\u8F6E\u6B21/\u9884\u7B97\u662F\u4EC0\u4E48\u91CF\u7EA7\uFF1F",
       def: "\u9ED8\u8BA4\u4E0D\u52A8\u6570\u636E\u7ED3\u6784\u4E0E\u5DF2\u6709\u4EA4\u4E92\uFF0C\u5355\u8F6E\u5185\u4EA4\u4ED8\uFF1B\u6027\u80FD\u672C\u5355\u4E0D\u8BA1",
-      why: "\u8981\u8FBE\u6807\u5374\u5FC5\u987B\u52A8\u51BB\u7ED3\u9879\u65F6\uFF0C\u65B9\u6848\u4F1A\u6574\u6BB5\u4F5C\u5E9F\uFF08\u89C4\u683C \xA75.5\uFF09"
+      why: "\u8981\u8FBE\u6807\u5374\u5FC5\u987B\u52A8\u51BB\u7ED3\u9879\u65F6\uFF0C\u65B9\u6848\u6574\u6BB5\u4F5C\u5E9F\uFF08\u89C4\u683C \xA75.5\uFF09"
     });
   }
   return questions.slice(0, MAX_QUESTIONS);
 }
-function queriesFor(stage, requirement, refs) {
-  const topic = requirement.trim().slice(0, 40);
-  if (topic === "") return [];
+var FILLER = /(帮我|帮忙|请|麻烦|设计|实现|做一个|做个|加个|加上|需要|想要|希望|要求|看看|搞个|能不能|可不可以|我们|我|你|的|了|一下|一个|效果|参考|对比|怎么样|如何)/g;
+function termsOf(requirement) {
+  return requirement.replace(/[\u2460-\u2473]/g, " ").replace(/[^\u4e00-\u9fa5a-zA-Z0-9+#.\- ]/g, " ").replace(FILLER, " ").split(/\s+/).map((word) => word.trim()).filter((word) => word.length >= 2).slice(0, 6).join(" ").slice(0, 20);
+}
+function queriesFor(stage, requirement, refs, explicit) {
+  const own2 = (explicit ?? []).map((q) => q.trim()).filter((q) => q !== "");
+  if (own2.length > 0) return own2.slice(0, stage.maxQueries);
+  void refs;
+  const terms = termsOf(requirement);
+  if (terms === "") return [];
   switch (stage.id) {
     case "reality":
-      return [topic + " \u6548\u679C \u53C2\u8003 \u5BF9\u6BD4", topic + " \u5B9E\u9645 \u6848\u4F8B"];
+      return [terms + " \u73B0\u72B6 \u754C\u9762", terms + " UI \u6848\u4F8B"];
     case "domain":
-      return [topic + " \u6807\u51C6\u505A\u6CD5", topic + " \u53C2\u6570 \u5C3A\u5EA6"];
+      return [terms + " \u89C4\u8303 \u53C2\u6570", terms + " \u8BBE\u8BA1 \u6807\u51C6"];
     case "frontier":
-      return [topic + " arXiv", topic + " github \u5B9E\u73B0"];
+      return [terms + " arXiv", terms + " github \u5B9E\u73B0"];
     case "env":
       return [];
   }
@@ -43584,8 +43595,8 @@ function parseSearchText(text) {
   }
   return hits;
 }
-async function runStage(stage, requirement, refs, deps) {
-  const queries = queriesFor(stage, requirement, refs).slice(0, stage.maxQueries);
+async function runStage(stage, requirement, refs, deps, explicit) {
+  const queries = queriesFor(stage, requirement, refs, explicit).slice(0, stage.maxQueries);
   const hits = [];
   const ran = [];
   let degraded = "";
@@ -43602,6 +43613,7 @@ async function runStage(stage, requirement, refs, deps) {
       const text = await deps.search(query);
       const parsed = parseSearchText(text);
       for (const hit of parsed) {
+        if (isNoiseUrl(hit.url)) continue;
         if (hits.some((existing) => existing.url === hit.url)) continue;
         hits.push(hit);
       }
@@ -43742,9 +43754,10 @@ function answerMap(value) {
   }
   return out;
 }
-function planPayload(stages, budget, config2) {
+function planPayload(stages, budget, config2, refsPreview) {
   return {
     status: "plan",
+    refsPreview,
     budgetPlan: config2 === void 0 ? void 0 : {
       executor: config2.executor,
       model: config2.model,
@@ -43770,7 +43783,7 @@ function planPayload(stages, budget, config2) {
 }
 function buildRequestTools(deps) {
   const now = deps.now ?? Date.now;
-  async function runPlan(requirement, refs, depth) {
+  async function runPlan(requirement, refs, depth, explicit, refsPreview) {
     const stages = [];
     if (deps.search === void 0) {
       return JSON.stringify(
@@ -43801,9 +43814,32 @@ function buildRequestTools(deps) {
         });
         continue;
       }
-      stages.push(await runStage(stage, requirement, refs, stageDeps));
+      stages.push(await runStage(stage, requirement, refs, stageDeps, explicit));
     }
-    return JSON.stringify(planPayload(stages, budget, deps.readConfig?.()), null, 2);
+    const failed = stages.filter((item) => item.id !== "env" && item.gate.primary === 0);
+    if (failed.length > 0) {
+      return JSON.stringify(
+        {
+          status: "blocked",
+          reason: failed.map((item) => item.title + "\uFF08" + (item.degraded ?? item.gate.reason) + "\uFF09").join("\uFF1B"),
+          failed: failed.map((item) => ({ id: item.id, sources: item.gate.sources, primary: item.gate.primary, queries: item.queries })),
+          stages: stages.map((item) => ({ id: item.id, title: item.title, queries: item.queries, gate: item.gate, degraded: item.degraded })),
+          questions: [
+            {
+              id: "terms",
+              q: "\u8FD9\u51E0\u6BB5\u4E00\u6761\u4E00\u624B\u6765\u6E90\u90FD\u6CA1\u641C\u5230\u3002\u628A\u4F60\u81EA\u5DF1\u7684\u672F\u8BED\u5199\u8FDB\u6765\uFF082~3 \u4E2A\u4E13\u4E1A\u8BCD/\u4EA7\u54C1\u540D/\u63A5\u53E3\u540D\uFF09\uFF0C\u6211\u7528\u5B83\u91CD\u641C",
+              def: "\u4E0D\u52A8\u672F\u8BED = \u7EE7\u7EED\u62FF\u5230\u566A\u58F0\uFF1B\u4E5F\u53EF\u4EE5\u628A queries \u76F4\u63A5\u4F20\u7ED9\u6211\uFF08\u6BCF\u6BB5\u6700\u591A 2 \u6761\uFF09",
+              why: "\u5DE5\u5177\u66FF\u4EBA\u62FC query \u4E00\u5B9A\u62FC\u9519\uFF1A\u5B9E\u6D4B\u6574\u53E5\u641C\u56DE\u6765\u662F\u300C\u5E2E\u300D\u5B57\u91CA\u4E49\u4E0E\u5929\u6C14\u9884\u62A5"
+            }
+          ],
+          budget
+        },
+        null,
+        2
+      );
+    }
+    const payload = planPayload(stages, budget, deps.readConfig?.(), refsPreview);
+    return JSON.stringify(payload, null, 2);
   }
   return [
     {
@@ -43813,7 +43849,8 @@ function buildRequestTools(deps) {
         type: "object",
         properties: {
           requirement: { type: "string", description: "\u7528\u6237\u539F\u8BDD\uFF0C\u539F\u6837\u4FDD\u7559\uFF08\u4E0D\u8BB8 paraphrase \u6389\u8BED\u6C14\uFF09\u3002" },
-          refs: { type: "array", items: { type: "string" }, description: "\u53C2\u8003\u7269\uFF1A\u56FE\u7247\u8DEF\u5F84/\u94FE\u63A5/\u4EA7\u54C1\u540D/\u73B0\u6709\u4EE3\u7801\u8DEF\u5F84/\u62A5\u9519\u539F\u6587\u3002" },
+          refs: { type: "array", items: { type: "string" }, description: "\u53C2\u8003\u7269\uFF1A\u56FE\u7247\u8DEF\u5F84/\u94FE\u63A5/\u4EA7\u54C1\u540D/\u73B0\u6709\u4EE3\u7801\u8DEF\u5F84/\u62A5\u9519\u539F\u6587\u3002\u4F20\u672C\u5730\u6587\u4EF6\u4F1A\u8BFB\u524D 120 \u884C\u4F5C\u4E3A\u73B0\u72B6\u3002" },
+          queries: { type: "array", items: { type: "string" }, description: "\u81EA\u5DF1\u9020\u7684\u68C0\u7D22\u8BCD\uFF08\u6BCF\u6BB5\u6700\u591A 2 \u6761\uFF09\u3002\u4E0D\u4F20\u65F6\u5DE5\u5177\u7528\u672F\u8BED\u5316\u7ED3\u679C\uFF0C\u6574\u53E5\u539F\u8BDD\u4F1A\u88AB\u780D\u6210\u540D\u8BCD\u77ED\u8BED\u3002" },
           depth: { type: "integer", minimum: 2, maximum: 4, description: "\u8DD1\u51E0\u6BB5\uFF1A2=\u73B0\u5B9E+\u4E13\u4E1A\uFF0C3=\u52A0\u524D\u6CBF\uFF0C4=\u52A0\u73AF\u5883\uFF08\u9ED8\u8BA4 4\uFF09\u3002" },
           answers: { type: "object", description: "\u4E0A\u8F6E needs_input \u7684\u56DE\u7B54\uFF0C\u952E\u7528\u95EE\u9898\u7684 id\uFF08refs/success/frozen\uFF09\u3002" },
           mode: { type: "string", enum: ["plan", "compose"], description: "plan\uFF08\u9ED8\u8BA4\uFF0C\u8C03\u7814\uFF09\u6216 compose\uFF08\u4EA4\u4E5D\u8282\u843D\u76D8\uFF09\u3002" },
@@ -43836,7 +43873,8 @@ function buildRequestTools(deps) {
           const answers = answerMap(input2.answers);
           const questions = questionsFor(requirement, refs, answers);
           if (questions.length > 0) return JSON.stringify({ status: "needs_input", questions }, null, 2);
-          return runPlan(requirement, refs, depth);
+          const refsPreview = refs.map((p) => ({ path: p, head: deps.readRef ? deps.readRef(p) : "" }));
+          return runPlan(requirement, refs, depth, stringList(input2.queries), refsPreview);
         }
         const sections = asRecord3(input2.sections);
         if (Object.keys(sections).length === 0) {
@@ -44090,8 +44128,17 @@ function startRequest(ctx, input2) {
     mkdirSync10(path28.dirname(filePath), { recursive: true });
     writeFileSync7(filePath, content, "utf8");
   };
+  const readRef = (filePath) => {
+    try {
+      const text = readFileSync12(filePath, "utf8");
+      return text.split(/\r?\n/).slice(0, 120).join("\n").slice(0, 4e3);
+    } catch (error62) {
+      return "\uFF08\u8BFB\u4E0D\u5230\uFF1A" + String(error62?.message ?? error62).slice(0, 80) + "\uFF09";
+    }
+  };
   const deps = {
     skillBody,
+    readRef,
     log: input2.log,
     cwd: input2.cwd ?? (() => process.cwd()),
     save,
@@ -44269,7 +44316,7 @@ function startRequest(ctx, input2) {
 }
 
 // src/relayhost/start.ts
-import { mkdirSync as mkdirSync12, readFileSync as readFileSync13, writeFileSync as writeFileSync9 } from "node:fs";
+import { mkdirSync as mkdirSync12, readFileSync as readFileSync14, writeFileSync as writeFileSync9 } from "node:fs";
 import os6 from "node:os";
 import path30 from "node:path";
 
@@ -44446,7 +44493,7 @@ function relayhostHandlers(deps) {
 // src/relayhost/service.ts
 import { createHash as createHash5, randomBytes as randomBytes5 } from "node:crypto";
 import { spawn as spawn3 } from "node:child_process";
-import { existsSync as existsSync6, mkdirSync as mkdirSync11, readFileSync as readFileSync12, renameSync as renameSync2, rmSync, statSync as statSync3, writeFileSync as writeFileSync8 } from "node:fs";
+import { existsSync as existsSync6, mkdirSync as mkdirSync11, readFileSync as readFileSync13, renameSync as renameSync2, rmSync, statSync as statSync3, writeFileSync as writeFileSync8 } from "node:fs";
 import { request as httpRequest } from "node:http";
 import os5 from "node:os";
 import path29 from "node:path";
@@ -44667,7 +44714,7 @@ function createRelayHost(deps) {
   }
   function readMarker() {
     try {
-      const parsed = JSON.parse(readFileSync12(markerFile, "utf8"));
+      const parsed = JSON.parse(readFileSync13(markerFile, "utf8"));
       const sha = typeof parsed.sha256 === "string" ? parsed.sha256.trim().toLowerCase() : "";
       const size = numberOrUndefined(parsed.size);
       if (sha === "" || size === void 0) return void 0;
@@ -44683,7 +44730,7 @@ function createRelayHost(deps) {
       if (size === 0) return false;
       const marker = readMarker();
       if (marker !== void 0 && marker.sha256 === expectedSha && marker.size === size) return true;
-      return sha256Hex(readFileSync12(bundleFile)) === expectedSha;
+      return sha256Hex(readFileSync13(bundleFile)) === expectedSha;
     } catch {
       return false;
     }
@@ -44908,7 +44955,7 @@ function startRelayHost(ctx, input2) {
   const autostartFile = path30.join(dir, "autostart.json");
   const readAutostart = () => {
     try {
-      const parsed = JSON.parse(readFileSync13(autostartFile, "utf8"));
+      const parsed = JSON.parse(readFileSync14(autostartFile, "utf8"));
       return { enabled: parsed.enabled === true, ...typeof parsed.port === "number" ? { port: parsed.port } : {} };
     } catch {
       return { enabled: false };
@@ -45065,7 +45112,7 @@ function startRelayHost(ctx, input2) {
 }
 
 // src/skills/install.ts
-import { cpSync, existsSync as existsSync7, mkdirSync as mkdirSync13, readFileSync as readFileSync14, readdirSync as readdirSync4, rmSync as rmSync2, statSync as statSync4, writeFileSync as writeFileSync10 } from "node:fs";
+import { cpSync, existsSync as existsSync7, mkdirSync as mkdirSync13, readFileSync as readFileSync15, readdirSync as readdirSync4, rmSync as rmSync2, statSync as statSync4, writeFileSync as writeFileSync10 } from "node:fs";
 import path31 from "node:path";
 import { fileURLToPath } from "node:url";
 var SKILL_VERSION_FILE = ".dafeiyu-skill-version";
@@ -45086,7 +45133,7 @@ function packageRoot() {
 }
 function packageVersion() {
   try {
-    const raw = readFileSync14(path31.join(packageRoot(), "package.json"), "utf8");
+    const raw = readFileSync15(path31.join(packageRoot(), "package.json"), "utf8");
     const parsed = JSON.parse(raw);
     return typeof parsed.version === "string" ? parsed.version : "unknown";
   } catch {
@@ -45163,7 +45210,7 @@ function installPackagedSkills(deps) {
 
 // src/extensions/service.ts
 import { spawn as spawn4 } from "node:child_process";
-import { existsSync as existsSync8, readFileSync as readFileSync15, renameSync as renameSync3, unlinkSync as unlinkSync2, writeFileSync as writeFileSync11 } from "node:fs";
+import { existsSync as existsSync8, readFileSync as readFileSync16, renameSync as renameSync3, unlinkSync as unlinkSync2, writeFileSync as writeFileSync11 } from "node:fs";
 import path32 from "node:path";
 
 // src/extensions/registry.ts
@@ -45332,7 +45379,7 @@ function isExtensionAction(value) {
 var nodeFs = {
   existsSync: (file2) => existsSync8(file2),
   // 包一层而不是直接传引用：node 的 readFileSync 是重载，直接传会被 TS 判成 Buffer 那个签名。
-  readFileSync: (file2, encoding) => readFileSync15(file2, encoding),
+  readFileSync: (file2, encoding) => readFileSync16(file2, encoding),
   writeFileSync: (file2, data, encoding) => writeFileSync11(file2, data, encoding),
   renameSync: (from, to) => renameSync3(from, to),
   unlinkSync: (file2) => unlinkSync2(file2)
@@ -46326,11 +46373,11 @@ function startMemory(ctx, deps) {
 }
 
 // src/backup/service.ts
-import { existsSync as existsSync11, mkdirSync as mkdirSync15, readdirSync as readdirSync6, readFileSync as readFileSync18, renameSync as renameSync4, rmSync as rmSync4, statSync as statSync6, writeFileSync as writeFileSync13 } from "node:fs";
+import { existsSync as existsSync11, mkdirSync as mkdirSync15, readdirSync as readdirSync6, readFileSync as readFileSync19, renameSync as renameSync4, rmSync as rmSync4, statSync as statSync6, writeFileSync as writeFileSync13 } from "node:fs";
 import path35 from "node:path";
 
 // src/backup/config.ts
-import { existsSync as existsSync9, readFileSync as readFileSync16 } from "node:fs";
+import { existsSync as existsSync9, readFileSync as readFileSync17 } from "node:fs";
 import path33 from "node:path";
 var DEFAULT_BACKUP_CONFIG = {
   enabled: false,
@@ -46362,7 +46409,7 @@ function readBackupConfig(dshHome) {
   if (!existsSync9(file2)) return { config: { ...DEFAULT_BACKUP_CONFIG } };
   let parsed;
   try {
-    parsed = JSON.parse(readFileSync16(file2, "utf8"));
+    parsed = JSON.parse(readFileSync17(file2, "utf8"));
   } catch (error62) {
     return {
       config: { ...DEFAULT_BACKUP_CONFIG },
@@ -46477,7 +46524,7 @@ function readToken(dshHome) {
   const file2 = credentialFile(dshHome);
   if (!existsSync9(file2)) return "";
   try {
-    const parsed = JSON.parse(readFileSync16(file2, "utf8"));
+    const parsed = JSON.parse(readFileSync17(file2, "utf8"));
     return typeof parsed.token === "string" ? parsed.token.trim() : "";
   } catch {
     return "";
@@ -46589,7 +46636,7 @@ function runGitAsync(args, options) {
 
 // src/backup/pack.ts
 import { createHash as createHash6 } from "node:crypto";
-import { existsSync as existsSync10, readdirSync as readdirSync5, readFileSync as readFileSync17, statSync as statSync5 } from "node:fs";
+import { existsSync as existsSync10, readdirSync as readdirSync5, readFileSync as readFileSync18, statSync as statSync5 } from "node:fs";
 import { chmod, copyFile, mkdir, readFile, readdir, rename, rm, stat as stat2, writeFile } from "node:fs/promises";
 import { hostname as hostname3 } from "node:os";
 import path34 from "node:path";
@@ -46837,7 +46884,7 @@ function findProfileDir(profilesRoot, packageNames) {
     const manifest = path34.join(dir, "package.json");
     if (!existsSync10(manifest)) continue;
     try {
-      const parsed = JSON.parse(readFileSync17(manifest, "utf8"));
+      const parsed = JSON.parse(readFileSync18(manifest, "utf8"));
       const bundles = Array.isArray(parsed.dsh?.profile?.bundles) ? parsed.dsh.profile.bundles : [];
       if (!bundles.some((entry) => typeof entry === "string" && packageNames.includes(entry))) continue;
       const mtimeMs = statSync5(manifest).mtimeMs;
@@ -47328,7 +47375,7 @@ function formatBytes(bytes) {
 }
 
 // src/shell/claim-token.ts
-import { readFileSync as readFileSync19 } from "node:fs";
+import { readFileSync as readFileSync20 } from "node:fs";
 import path36 from "node:path";
 var CLAIM_PATH = "/api/claim-token";
 var CLAIMED_TOKEN_PATTERN = /^[0-9a-f]{48}$/;
@@ -47366,7 +47413,7 @@ function readStoredHostToken(file2, serverUrl, hostId, log) {
   if (!file2) return void 0;
   let raw;
   try {
-    raw = readFileSync19(file2, "utf8");
+    raw = readFileSync20(file2, "utf8");
   } catch {
     return void 0;
   }

@@ -6,7 +6,7 @@
  * 2. 同一 query 不重复；
  * 3. 解析失败不编数据——空就是空，让段闸去标 degraded。
  */
-import { gateStage, queriesFor, type StageDef } from './stages.js'
+import { gateStage, isNoiseUrl, queriesFor, type StageDef } from './stages.js'
 import type { SearchHit, StageResult } from './types.js'
 
 export const MAX_SEARCHES = 20
@@ -66,8 +66,9 @@ export async function runStage(
   requirement: string,
   refs: string[],
   deps: StageDeps,
+  explicit?: string[],
 ): Promise<StageResult> {
-  const queries = queriesFor(stage, requirement, refs).slice(0, stage.maxQueries)
+  const queries = queriesFor(stage, requirement, refs, explicit).slice(0, stage.maxQueries)
   const hits: SearchHit[] = []
   const ran: string[] = []
   let degraded = ''
@@ -84,6 +85,8 @@ export async function runStage(
       const text = await deps.search(query)
       const parsed = parseSearchText(text)
       for (const hit of parsed) {
+        // 噪声域名直接丢（百科字义/天气），它们连 citations 都不该进
+        if (isNoiseUrl(hit.url)) continue
         if (hits.some((existing) => existing.url === hit.url)) continue
         hits.push(hit)
       }

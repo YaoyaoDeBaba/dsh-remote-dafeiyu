@@ -29,6 +29,8 @@ export interface RequestToolDeps {
   maxSearches?: number
   /** 设置页「肥鱼写需求」栏的执行预算（执行者/模型/努力/四段/初版）。 */
   readConfig?: () => RequestConfig
+  /** 读本地参考文件的头部（现状必须变成文字进需求，不能只回显路径）。 */
+  readRef?: (filePath: string) => string
 }
 
 const OUT = {
@@ -65,9 +67,15 @@ function answerMap(value: unknown): Record<string, string> {
   return out
 }
 
-function planPayload(stages: StageResult[], budget: { used: number; max: number }, config?: RequestConfig) {
+function planPayload(
+  stages: StageResult[],
+  budget: { used: number; max: number },
+  config?: RequestConfig,
+  refsPreview?: Array<{ path: string; head: string }>,
+) {
   return {
     status: 'plan' as const,
+    refsPreview,
     budgetPlan: config === undefined ? undefined : {
       executor: config.executor,
       model: config.model,
@@ -101,7 +109,13 @@ function planPayload(stages: StageResult[], budget: { used: number; max: number 
 export function buildRequestTools(deps: RequestToolDeps): Array<Record<string, unknown>> {
   const now = deps.now ?? Date.now
 
-  async function runPlan(requirement: string, refs: string[], depth: number): Promise<string> {
+  async function runPlan(
+    requirement: string,
+    refs: string[],
+    depth: number,
+    explicit?: string[],
+    refsPreview?: Array<{ path: string; head: string }>,
+  ): Promise<string> {
     const stages: StageResult[] = []
     if (deps.search === undefined) {
       return JSON.stringify(
@@ -132,9 +146,38 @@ export function buildRequestTools(deps: RequestToolDeps): Array<Record<string, u
         })
         continue
       }
-      stages.push(await runStage(stage, requirement, refs, stageDeps))
+      stages.push(await runStage(stage, requirement, refs, stageDeps, explicit))
     }
-    return JSON.stringify(planPayload(stages, budget, deps.readConfig?.()), null, 2)
+
+    /*
+     * 硬闸（2026-12-01 缺陷修复）：任一段一手来源为 0 就不许返回 plan。
+     * 原来只写 degraded 继续放行，等于噪声没拦住任何东西——agent 会拿着
+     * 「百度百科·帮」去写需求书。这里改成 blocked + 问题清单，让调用方补术语/补材料。
+     */
+    const failed = stages.filter((item) => item.id !== 'env' && item.gate.primary === 0)
+    if (failed.length > 0) {
+      return JSON.stringify(
+        {
+          status: 'blocked',
+          reason: failed.map((item) => item.title + '（' + (item.degraded ?? item.gate.reason) + '）').join('；'),
+          failed: failed.map((item) => ({ id: item.id, sources: item.gate.sources, primary: item.gate.primary, queries: item.queries })),
+          stages: stages.map((item) => ({ id: item.id, title: item.title, queries: item.queries, gate: item.gate, degraded: item.degraded })),
+          questions: [
+            {
+              id: 'terms',
+              q: '这几段一条一手来源都没搜到。把你自己的术语写进来（2~3 个专业词/产品名/接口名），我用它重搜',
+              def: '不动术语 = 继续拿到噪声；也可以把 queries 直接传给我（每段最多 2 条）',
+              why: '工具替人拼 query 一定拼错：实测整句搜回来是「帮」字释义与天气预报',
+            },
+          ],
+          budget,
+        },
+        null,
+        2,
+      )
+    }
+    const payload = planPayload(stages, budget, deps.readConfig?.(), refsPreview)
+    return JSON.stringify(payload, null, 2)
   }
 
   return [
@@ -149,7 +192,8 @@ export function buildRequestTools(deps: RequestToolDeps): Array<Record<string, u
         type: 'object',
         properties: {
           requirement: { type: 'string', description: '用户原话，原样保留（不许 paraphrase 掉语气）。' },
-          refs: { type: 'array', items: { type: 'string' }, description: '参考物：图片路径/链接/产品名/现有代码路径/报错原文。' },
+          refs: { type: 'array', items: { type: 'string' }, description: '参考物：图片路径/链接/产品名/现有代码路径/报错原文。传本地文件会读前 120 行作为现状。' },
+          queries: { type: 'array', items: { type: 'string' }, description: '自己造的检索词（每段最多 2 条）。不传时工具用术语化结果，整句原话会被砍成名词短语。' },
           depth: { type: 'integer', minimum: 2, maximum: 4, description: '跑几段：2=现实+专业，3=加前沿，4=加环境（默认 4）。' },
           answers: { type: 'object', description: '上轮 needs_input 的回答，键用问题的 id（refs/success/frozen）。' },
           mode: { type: 'string', enum: ['plan', 'compose'], description: 'plan（默认，调研）或 compose（交九节落盘）。' },
@@ -173,7 +217,9 @@ export function buildRequestTools(deps: RequestToolDeps): Array<Record<string, u
           const answers = answerMap(input.answers)
           const questions: Question[] = questionsFor(requirement, refs, answers)
           if (questions.length > 0) return JSON.stringify({ status: 'needs_input', questions }, null, 2)
-          return runPlan(requirement, refs, depth)
+          // 参考物里的本地文件读头部：不读现场，「现状」就只能靠猜（缺陷报告第二条）
+          const refsPreview = refs.map((p) => ({ path: p, head: deps.readRef ? deps.readRef(p) : '' }))
+          return runPlan(requirement, refs, depth, stringList(input.queries), refsPreview)
         }
 
         const sections = asRecord(input.sections) as SectionMap
