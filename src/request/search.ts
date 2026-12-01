@@ -1,0 +1,99 @@
+/**
+ * request/search —— 检索预算 + 结果解析 + 逐段跑。
+ *
+ * 三件必须写死的事：
+ * 1. **总量 ≤20 次**（规格 §2），超了直接降级，不许悄悄多搜；
+ * 2. 同一 query 不重复；
+ * 3. 解析失败不编数据——空就是空，让段闸去标 degraded。
+ */
+import { gateStage, queriesFor, type StageDef } from './stages.js'
+import type { SearchHit, StageResult } from './types.js'
+
+export const MAX_SEARCHES = 20
+
+export interface SearchBudget {
+  used: number
+  readonly max: number
+}
+
+export function createBudget(max = MAX_SEARCHES): SearchBudget {
+  return { used: 0, max }
+}
+
+/** 检索端口：入参 query，返回工具原样的纯文本（由 start.ts 接到 web_search_fy）。 */
+export type SearchPort = (query: string) => Promise<string>
+
+/**
+ * 把 web_search_fy 的纯文本拆成命中项。
+ *
+ * 真实格式是「标题 — 摘要」一行 + URL 一行（见 websearch/tools.ts 的 formatSearch），
+ * 不同引擎会多个序号前缀，所以这里只认两件事：以 http 开头的行是 URL，
+ * 它上面那条非空行是标题/摘要。解析不出来就当没命中。
+ */
+export function parseSearchText(text: string): SearchHit[] {
+  const lines = String(text ?? '').split(/\r?\n/)
+  const hits: SearchHit[] = []
+  let previous = ''
+  for (const raw of lines) {
+    const line = raw.trim()
+    if (line === '') continue
+    if (/^https?:\/\//i.test(line)) {
+      if (previous === '') continue
+      const stripped = previous.replace(/^\d+[.、)]\s*/, '')
+      const cut = stripped.search(/\s+—\s+|\s+-\s+/)
+      const title = cut === -1 ? stripped : stripped.slice(0, cut).trim()
+      const snippet = cut === -1 ? '' : stripped.slice(cut).replace(/^\s*—\s*|^\s*-\s*/, '').trim()
+      hits.push({ title: title.slice(0, 120), url: line, snippet: snippet.slice(0, 200) })
+      previous = ''
+      continue
+    }
+    previous = line
+  }
+  return hits
+}
+
+export interface StageDeps {
+  search: SearchPort
+  budget: SearchBudget
+  /** 已搜过的 query（去重，跨段共享）。 */
+  seen: Set<string>
+  log?: (message: string, fields?: Record<string, string | number | boolean | undefined>) => void
+}
+
+/** 跑一段：判据只有一条——过了预算就停，没覆盖到的段带 degraded 原因。 */
+export async function runStage(
+  stage: StageDef,
+  requirement: string,
+  refs: string[],
+  deps: StageDeps,
+): Promise<StageResult> {
+  const queries = queriesFor(stage, requirement, refs).slice(0, stage.maxQueries)
+  const hits: SearchHit[] = []
+  const ran: string[] = []
+  let degraded = ''
+  for (const query of queries) {
+    if (deps.seen.has(query)) continue
+    if (deps.budget.used >= deps.budget.max) {
+      degraded = '检索预算用光（≤' + deps.budget.max + ' 次），这一段没跑完'
+      break
+    }
+    deps.seen.add(query)
+    deps.budget.used += 1
+    ran.push(query)
+    try {
+      const text = await deps.search(query)
+      const parsed = parseSearchText(text)
+      for (const hit of parsed) {
+        if (hits.some((existing) => existing.url === hit.url)) continue
+        hits.push(hit)
+      }
+    } catch (error) {
+      degraded = '检索失败：' + String((error as Error)?.message ?? error).slice(0, 120)
+    }
+  }
+  const gate = gateStage(hits)
+  if (!gate.ok && degraded === '') degraded = gate.reason
+  const result: StageResult = { id: stage.id, title: stage.title, queries: ran, hits, gate }
+  if (degraded !== '') result.degraded = degraded
+  return result
+}

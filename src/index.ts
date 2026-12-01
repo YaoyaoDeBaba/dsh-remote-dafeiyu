@@ -63,6 +63,8 @@ import { startGroups, type GroupsHandle } from './groups/start.js'
 // 联网搜索（2026-11-20）：五个工具（web_search_fy / paper_search / paper_read / repo_search /
 // websearch_guide），只软探测 tools 服务，没有路由也没有后台任务。
 import { startWebsearch, type WebsearchHandle } from './websearch/start.js'
+// 肥鱼写需求（release 189）：draft_requirement + request_guide，只软探测 tools，没有路由与后台任务。
+import { startRequest, type RequestHandle } from './request/start.js'
 import { startRelayHost, type RelayHostHandle } from './relayhost/start.js'
 // 序列帧精灵图（0.9.0.55 → 2026-11-16 搬去独立包 `dsh-dev-kit-dafeiyu`）：20 个工具、
 // 工具页 `/plugins/dafeiyu-sprite/`、skill 安装器全在那边；它自己领房间 `sprite`（order60）。
@@ -1401,6 +1403,8 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
     subagents?: Record<string, string>
     groups?: Record<string, string>
     websearch?: Record<string, string>
+    /** 肥鱼写需求（request 域）：tools 探测结果与检索是否挂上。 */
+    request?: Record<string, string>
     relayhost?: Record<string, string>
   } = {}
 
@@ -1923,6 +1927,27 @@ if (!hasImages && agent && typeof agent.inject === 'function' && agent.status ==
   softProbe.websearch = websearchHandle?.probe
 
   /**
+   * 肥鱼写需求（2026-12-01，release 189）：draft_requirement / request_guide。
+   *
+   * 起不来只是"模型手上没这两个工具"，远控/搜索/群/转生一行都不受影响。
+   * 检索复用 websearch 域的 web_search_fy（那边没挂上时本域自动降级为"只读核查"）。
+   */
+  let requestHandle: RequestHandle | undefined
+  try {
+    requestHandle = startRequest(ctx as never, {
+      packageRoot: packageRoot(),
+      log,
+      cwd: () => process.cwd(),
+    })
+  } catch (error) {
+    requestHandle = undefined
+    log('肥鱼写需求起不来（其它功能不受影响）', {
+      message: String((error as Error)?.message ?? error).slice(0, 200),
+    })
+  }
+  softProbe.request = requestHandle?.probe
+
+  /**
    * 本机中继（2026-11-24）：一键部署 + 随宿主自启。
    *
    * 与别的域同一套纪律：整段包 try，起不来只是少一个能力（手机连不上自建中继），
@@ -2079,6 +2104,15 @@ if (!hasImages && agent && typeof agent.inject === 'function' && agent.status ==
       // 联网搜索只剩一个轮询定时器，同样要停（不然它能活过停机继续找 tools）。
       try {
         websearchHandle?.stop()
+      } catch {
+        /* 停机动作不许拖住停机 */
+      }
+      try {
+        requestHandle?.stop()
+      } catch {
+        /* 停机动作不许拖住停机 */
+      }
+      try {
   relayHostHandle?.stop()
       } catch {
         /* 停机动作不许拖住停机 */

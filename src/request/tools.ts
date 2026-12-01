@@ -1,0 +1,198 @@
+/**
+ * request/tools —— 肥鱼写需求（draft_requirement）+ 兜底指南（request_guide）。
+ *
+ * 为什么是两阶段（plan → compose）而不是一次到底：
+ * 本插件没有 LLM 端口，工具自己不具备"做判断"的能力。四段调研的**检索**能在
+ * 服务端跑，但 findings 的 action、九节的正文只能由调用方（模型）写。
+ * 所以：plan 负责检索 + 缺料追问 + 段闸 + 给骨架提示；compose 负责校验 + 落盘。
+ * 硬规矩（九节齐全/非目标≤5/人判判据/≥3 引用）全部在服务端判定，不靠模型自觉。
+ */
+import { CONFLICT_RULE, collectCitations, summarizeGates } from './merge.js'
+import { archiveFilePath, renderBook, validateSections } from './render.js'
+import { createBudget, MAX_SEARCHES, runStage, type SearchPort } from './search.js'
+import { skeletonTemplate } from './draft.js'
+import { STAGES, questionsFor } from './stages.js'
+import { SECTIONS, type Question, type SectionMap, type StageResult } from './types.js'
+
+export interface RequestToolDeps {
+  /** 联网检索端口；没挂上时 plan 仍能跑（每段标 degraded）。 */
+  search?: SearchPort
+  log: (message: string, fields?: Record<string, string | number | boolean | undefined>) => void
+  /** skill 正文（单一真源，别在这里复制文案）。 */
+  skillBody: () => string
+  /** 工作区目录，决定 _需求/ 落在哪。 */
+  cwd: () => string
+  /** 落盘端口（node 侧实现，本文件不认 node:fs）。 */
+  save: (filePath: string, content: string) => void
+  now?: () => number
+  maxSearches?: number
+}
+
+const OUT = {
+  schema: { type: 'string' },
+  render: (_args: unknown, value: unknown): unknown[] => [{ type: 'text', text: String(value) }],
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
+}
+
+function asString(value: unknown): string {
+  return typeof value === 'string' ? value : typeof value === 'number' ? String(value) : ''
+}
+
+function clampInt(value: unknown, min: number, max: number, fallback: number): number {
+  const parsed = typeof value === 'number' ? value : Number(asString(value))
+  if (!Number.isFinite(parsed)) return fallback
+  return Math.min(max, Math.max(min, Math.trunc(parsed)))
+}
+
+function stringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value.map((item) => asString(item).trim()).filter((item) => item !== '')
+}
+
+function answerMap(value: unknown): Record<string, string> {
+  const input = asRecord(value)
+  const out: Record<string, string> = {}
+  for (const [key, raw] of Object.entries(input)) {
+    const text = asString(raw).trim()
+    if (text !== '') out[key] = text
+  }
+  return out
+}
+
+function planPayload(stages: StageResult[], budget: { used: number; max: number }) {
+  return {
+    status: 'plan' as const,
+    gates: summarizeGates(stages),
+    budget,
+    stages: stages.map((stage) => ({
+      id: stage.id,
+      title: stage.title,
+      queries: stage.queries,
+      gate: stage.gate,
+      degraded: stage.degraded,
+      hits: stage.hits.slice(0, 6).map((hit) => ({ title: hit.title, url: hit.url, snippet: hit.snippet })),
+    })),
+    citations: collectCitations(stages)
+      .slice(0, 30)
+      .map((hit) => ({ title: hit.title, url: hit.url })),
+    skeleton: Object.fromEntries(SECTIONS.map((def) => [def.id, def.title + '：' + def.hint])),
+    rules: CONFLICT_RULE,
+    next: '把每段的「改变做法的动作」写进九节，然后 mode=compose 交 sections（键 s1..s9）落盘；不过闸会返回 rejected。',
+  }
+}
+
+export function buildRequestTools(deps: RequestToolDeps): Array<Record<string, unknown>> {
+  const now = deps.now ?? Date.now
+
+  async function runPlan(requirement: string, refs: string[], depth: number): Promise<string> {
+    const stages: StageResult[] = []
+    if (deps.search === undefined) {
+      return JSON.stringify(
+        {
+          status: 'plan',
+          gates: '检索没挂上（web_search_fy 不在），本机核查段之外都没跑',
+          budget: { used: 0, max: deps.maxSearches ?? MAX_SEARCHES },
+          stages: [],
+          citations: [],
+          skeleton: Object.fromEntries(SECTIONS.map((def) => [def.id, def.title + '：' + def.hint])),
+          rules: CONFLICT_RULE,
+        },
+        null,
+        2,
+      )
+    }
+    const budget = createBudget(deps.maxSearches ?? MAX_SEARCHES)
+    const seen = new Set<string>()
+    const stageDeps = { search: deps.search, budget, seen, log: deps.log }
+    for (const stage of STAGES.filter((item) => item.depth <= depth)) {
+      if (stage.id === 'env') {
+        stages.push({
+          id: stage.id,
+          title: stage.title,
+          queries: [],
+          hits: [],
+          gate: { ok: true, sources: 0, primary: 0, reason: '环境段以本机核查为主（列目录/读 manifest/探端口），不走检索' },
+        })
+        continue
+      }
+      stages.push(await runStage(stage, requirement, refs, stageDeps))
+    }
+    return JSON.stringify(planPayload(stages, budget), null, 2)
+  }
+
+  return [
+    {
+      name: 'draft_requirement',
+      description:
+        '肥鱼写需求：把口头/幼稚需求变成可施工、可验收的专业需求书（四段调研 + 九节）。\n' +
+        'mode=plan（默认）：先查缺料，缺就返回 needs_input（≤3 问，每题带默认值）；不缺就跑四段检索并返回段闸结果 + 九节骨架提示。\n' +
+        'mode=compose：交 sections（键 s1..s9 的 markdown）→ 服务端校验（九节齐全、非目标≤5、含人判判据、≥3 条 URL/文件:行）→ 落盘 _需求/，不过闸返回 rejected+violations。\n' +
+        'draft=skeleton 另出骨架文件；验收版暂不提供（别拿它冒充验收）。',
+      parameters: {
+        type: 'object',
+        properties: {
+          requirement: { type: 'string', description: '用户原话，原样保留（不许 paraphrase 掉语气）。' },
+          refs: { type: 'array', items: { type: 'string' }, description: '参考物：图片路径/链接/产品名/现有代码路径/报错原文。' },
+          depth: { type: 'integer', minimum: 2, maximum: 4, description: '跑几段：2=现实+专业，3=加前沿，4=加环境（默认 4）。' },
+          answers: { type: 'object', description: '上轮 needs_input 的回答，键用问题的 id（refs/success/frozen）。' },
+          mode: { type: 'string', enum: ['plan', 'compose'], description: 'plan（默认，调研）或 compose（交九节落盘）。' },
+          sections: { type: 'object', description: 'mode=compose 必填：{s1..s9}，九节 markdown 正文。' },
+          draft: { type: 'string', enum: ['off', 'skeleton'], description: 'off（默认）或 skeleton（另出骨架文件）。' },
+        },
+        required: ['requirement'],
+      },
+      output: OUT,
+      timeoutMs: 180_000,
+      async execute(args: unknown): Promise<string> {
+        const input = asRecord(args)
+        const requirement = asString(input.requirement).trim()
+        if (requirement === '') throw new Error('requirement 不能为空：要用户原话，别自己概括')
+        const refs = stringList(input.refs)
+        const depth = clampInt(input.depth, 2, 4, 4)
+        const mode = asString(input.mode) === 'compose' ? 'compose' : 'plan'
+
+        if (mode === 'plan') {
+          const answers = answerMap(input.answers)
+          const questions: Question[] = questionsFor(requirement, refs, answers)
+          if (questions.length > 0) return JSON.stringify({ status: 'needs_input', questions }, null, 2)
+          return runPlan(requirement, refs, depth)
+        }
+
+        const sections = asRecord(input.sections) as SectionMap
+        if (Object.keys(sections).length === 0) {
+          throw new Error('mode=compose 要交 sections：九节正文，键名固定 s1..s9')
+        }
+        const validation = validateSections(sections)
+        if (!validation.ok) {
+          return JSON.stringify({ status: 'rejected', violations: validation.violations }, null, 2)
+        }
+        const at = now()
+        const filePath = archiveFilePath(deps.cwd(), requirement, at)
+        const citations = collectCitations([])
+        const book = renderBook({ requirement, refs, sections, citations, createdAt: at })
+        deps.save(filePath, book)
+        deps.log('需求书已落盘', { path: filePath, chars: book.length })
+        const payload: Record<string, unknown> = { status: 'ok', path: filePath, sections: SECTIONS.length }
+        if (asString(input.draft) === 'skeleton') {
+          const draftPath = filePath.replace(/\.md$/, '-骨架.md')
+          deps.save(draftPath, skeletonTemplate(requirement, sections))
+          payload.draft = { path: draftPath }
+        }
+        return JSON.stringify(payload, null, 2)
+      },
+    },
+    {
+      name: 'request_guide',
+      description: '返回「肥鱼写需求」完整方法论（与 skill dafeiyu-request 同一份正文）：四段细则、九节模板、段闸与自检、失败模式、early-stop。',
+      parameters: { type: 'object', properties: {} },
+      output: OUT,
+      timeoutMs: 15_000,
+      async execute(): Promise<string> {
+        return deps.skillBody()
+      },
+    },
+  ]
+}
