@@ -315,6 +315,14 @@ export function buildRequestDock(host: HTMLElement, options: DockOptions): () =>
 export function mountRequestDock(
   ctx: RequestDockHost,
   createElement: CreateElement | undefined,
+  /**
+   * 槽位没给 sessionId 时用它回落（2026-12-01）。
+   *
+   * 症状：多会话同时在线时，点「变成需求书」报「有 N 个在线会话，没法确定投给哪一个」。
+   * 槽位 props 里不一定带 sessionId（宿主版本差异），而页面自己知道「现在看的是哪条」。
+   * 传进来的是 resolveCurrentSession(ctx)（main.ts 已有一份三条兜底的实现）。
+   */
+  resolveSession?: () => string | undefined,
 ): (() => void) | undefined {
   if (typeof createElement !== 'function') {
     warn('装载器给不出 react：「肥鱼写需求」入口不会出现')
@@ -376,7 +384,15 @@ export function mountRequestDock(
     // sessionId 在渲染时读一次，变了就重建入口（换会话时输入框里的草稿跟着清掉，这是对的）。
     const component = (props?: unknown): unknown => {
       const record = props !== null && typeof props === 'object' ? (props as Record<string, unknown>) : {}
-      const next = typeof record.sessionId === 'string' ? record.sessionId : ''
+      // 槽位给了就用槽位的；没给就问页面「现在是哪条会话」，别让服务端去猜。
+      let next = typeof record.sessionId === 'string' ? record.sessionId : ''
+      if (next === '' && resolveSession !== undefined) {
+        try {
+          next = String(resolveSession() ?? '')
+        } catch {
+          next = ''
+        }
+      }
       if (next !== sessionId) {
         sessionId = next
         if (cleanup && hostElement) {

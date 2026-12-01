@@ -359,3 +359,50 @@ test('compose 用回 plan 的引用：文末「调研来源」不再空', async 
   assert.match(book, /调研来源/, '文末调研来源缺失')
   assert.match(book, /arxiv\.org/, '调研引用没写进文末')
 })
+
+test('执行者=子代理：compose 不交 sections 时真的派子代理', async () => {
+  const spawned: string[] = []
+  const tools = buildRequestTools({
+    skillBody: () => 'guide',
+    log: () => undefined,
+    cwd: () => 'C:/work',
+    save: () => undefined,
+    readConfig: () => ({ executor: 'subagent', model: '', effort: 'high', stages: [1, 1, 1, 1], draftAfter: false }) as never,
+    spawnSubagent: async (task) => {
+      spawned.push(task.prompt)
+      return { ok: true, name: 'writer-1' }
+    },
+  })
+  const tool = tools.find((item) => item.name === 'draft_requirement')
+  assert.ok(tool)
+  const payload = JSON.parse(
+    await (tool.execute as (args: unknown, exec?: unknown) => Promise<string>)(
+      { requirement: '把关卡 HUD 改成自适应，帧率不低于 55，不许动技能表', mode: 'compose' },
+      { agent: {}, signal: undefined },
+    ),
+  )
+  assert.equal(payload.status, 'delegated')
+  assert.equal(payload.child, 'writer-1')
+  assert.equal(spawned.length, 1)
+  assert.match(spawned[0] ?? '', /draft_requirement/)
+  assert.match(spawned[0] ?? '', /把关卡 HUD 改成自适应/)
+})
+
+test('执行者=子代理：派不出去要给能照做的下一步，而不是抛错', async () => {
+  const tools = buildRequestTools({
+    skillBody: () => 'guide',
+    log: () => undefined,
+    cwd: () => 'C:/work',
+    save: () => undefined,
+    readConfig: () => ({ executor: 'subagent', model: '', effort: 'high', stages: [1, 1, 1, 1], draftAfter: false }) as never,
+    spawnSubagent: async () => ({ ok: false, message: '宿主没有 subagents 服务' }),
+  })
+  const tool = tools.find((item) => item.name === 'draft_requirement')
+  assert.ok(tool)
+  const payload = JSON.parse(
+    await (tool.execute as (args: unknown, exec?: unknown) => Promise<string>)({ requirement: '把关卡 HUD 改成自适应，帧率不低于 55', mode: 'compose' }),
+  )
+  assert.equal(payload.status, 'needs_delegation')
+  assert.match(payload.reason, /subagents/)
+  assert.ok(payload.fallback.length > 10)
+})

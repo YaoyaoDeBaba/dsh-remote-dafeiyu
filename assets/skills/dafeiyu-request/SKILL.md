@@ -26,7 +26,7 @@ description: 用 draft_requirement 把「幼稚需求」（一句话、口头、
 
 返回三种：
 
-- `{status:'needs_input', questions:[{id,q,def,why}]}` —— 缺料，先去问人。
+- `{status:'needs_input', questions:[{id,q,def,why}]}` —— 缺料，先去问人。**它有优先级：没答完问题就不会往下走检索与段闸**，所以想触发 `blocked` / 看段闸，先把 `answers` 给上（`success` / `frozen`）。
 - `{status:'rejected', violations:['参考物不存在：…']}` —— `refs` 里的本地路径不存在。参考物必须是真东西。
 - `{status:'plan', stages:[{id,title,queries,hits,gate}], citations:[{title,url}], budget:{used,max}, skeleton:{s1..s9}}` —— 有料了。
 - `{status:'blocked', violations:[…], questions:[…]}` —— 段闸没过（任一段一手来源 0）。**这时候不许往下写需求书**，补术语/补材料重跑。

@@ -126,9 +126,63 @@ export function startRequest(ctx: LooseContext, input: RequestStartInput): Reque
     remembered.set(key, value)
   }
 
+  /**
+   * 派子代理（设置页「执行者=子代理」）。
+   *
+   * 宿主面是 `ctx.subagents.startActivation({ provider, prompt, parent, signal, delivery })`
+   * （取证：@deepseek-ai/dsh-tool-subagent/lib/index.js:469）。这里逐项软探测：
+   * 少任何一项都返回「为什么派不出去」，绝不抛——工具报错会把整轮对话带崩。
+   */
+  const spawnSubagent = async (
+    task: { label: string; prompt: string },
+    exec?: unknown,
+  ): Promise<{ ok: boolean; name?: string; message?: string }> => {
+    const holder = (exec ?? {}) as { agent?: unknown; signal?: unknown }
+    if (holder.agent === undefined) return { ok: false, message: '拿不到调用方 agent，无法继承模型路由（换成手动 subagent 工具）' }
+    let service: unknown
+    try {
+      service = ctx.get?.<unknown>('subagents', true)
+    } catch {
+      service = undefined
+    }
+    const svc = service as { startActivation?: (spec: Record<string, unknown>) => Promise<{ name?: string }>; providers?: Map<string, unknown> } | undefined
+    if (svc === undefined || typeof svc.startActivation !== 'function') {
+      probe.spawn = 'subagents service missing'
+      return { ok: false, message: '宿主没有 subagents 服务' }
+    }
+    let names: string[] = []
+    try {
+      names = svc.providers !== undefined ? [...svc.providers.keys()] : []
+    } catch {
+      names = []
+    }
+    const provider = names.find((name) => /in-?process/i.test(name)) ?? names[0]
+    if (provider === undefined) {
+      probe.spawn = 'no provider'
+      return { ok: false, message: '宿主没有注册任何 subagent provider' }
+    }
+    try {
+      const started = await svc.startActivation({
+        provider,
+        label: task.label,
+        prompt: [{ type: 'text', text: task.prompt }],
+        parent: holder.agent,
+        ...(holder.signal === undefined ? {} : { signal: holder.signal }),
+        delivery: 'parent',
+      })
+      probe.spawn = 'via ' + provider
+      return { ok: true, name: started?.name }
+    } catch (error) {
+      const message = String((error as Error)?.message ?? error).slice(0, 160)
+      probe.spawn = 'failed: ' + message
+      return { ok: false, message }
+    }
+  }
+
   const deps: RequestToolDeps = {
     skillBody,
     readRef,
+    spawnSubagent,
     exists: (filePath: string) => {
       try {
         return existsSync(filePath)

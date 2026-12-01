@@ -111,7 +111,7 @@ export function apply(ctx: ClientContext): (() => void) | void {
    */
   let requestDockCleanup: (() => void) | undefined
   try {
-    requestDockCleanup = mountRequestDock(ctx, createElement)
+    requestDockCleanup = mountRequestDock(ctx, createElement, resolveCurrentSession(ctx))
   } catch (error) {
     swallow('写需求入口挂载抛错（已吞掉）', error)
   }

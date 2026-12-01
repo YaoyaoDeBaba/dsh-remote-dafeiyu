@@ -34,6 +34,11 @@ export interface RequestToolDeps {
   readRef?: (filePath: string) => string
   /** 参考物里的本地路径是否存在（selfloop 那条：refs 必须指向存在的文件）。 */
   exists?: (filePath: string) => boolean
+  /**
+   * 真的派一个子代理（设置页「执行者=子代理」时用）。
+   * 端口形状而不是直接调宿主：本文件不认 cordis，接线在 start.ts。
+   */
+  spawnSubagent?: (task: { label: string; prompt: string }, exec?: unknown) => Promise<{ ok: boolean; name?: string; message?: string }>
   /** 一次 plan 的结果留档，供同一会话的 compose 取引用（key = cwd + 需求原文）。 */
   remember?: (key: string, value: { citations: Array<{ title: string; url: string; snippet: string }>; gates: string; at: number }) => void
   recall?: (key: string) => { citations: Array<{ title: string; url: string; snippet: string }>; gates: string; at: number } | undefined
@@ -67,6 +72,37 @@ function stringList(value: unknown): string[] {
 function looksLocal(ref: string): boolean {
   if (/^[a-z]+:\/\//i.test(ref)) return false
   return /[\\/]/.test(ref) || /\.[a-z0-9]{1,6}$/i.test(ref)
+}
+
+/**
+ * 派给子代理的任务书。写死三件事：原话原样、引用原样、落盘走同一个工具。
+ * 不写「尽力写一份好文档」这种话——子代理会自由发挥，回不来。
+ */
+function subagentTask(
+  requirement: string,
+  refs: string[],
+  remembered?: { citations: Array<{ title: string; url: string; snippet: string }>; gates: string },
+): { label: string; prompt: string } {
+  const lines = [
+    '任务：把下面这条需求写成《专业需求书》，九节（s1..s9），写完调用 draft_requirement（mode=compose）落盘。',
+    '',
+    '用户原话（原样保留，不许 paraphrase）：',
+    requirement,
+  ]
+  if (refs.length > 0) {
+    lines.push('', '参考物：' + refs.join('、'))
+  }
+  if (remembered !== undefined && remembered.citations.length > 0) {
+    lines.push('', '调研引用（写进第 9 节，别自己另编）：')
+    for (const hit of remembered.citations.slice(0, 12)) lines.push('- ' + hit.url)
+    lines.push('', '段闸：' + remembered.gates)
+  }
+  lines.push(
+    '',
+    '硬规矩（服务端会校验，不过就 rejected）：九节齐全；非目标 ≤5 条；第 2 节必须有一条人判判据；第 9 节 ≥3 条 URL 或 文件:行。',
+    '做完只回一行：落盘路径 + 九节一句概述。',
+  )
+  return { label: '写需求书：' + requirement.trim().slice(0, 20), prompt: lines.join('\n') }
 }
 
 function answerMap(value: unknown): Record<string, string> {
@@ -263,6 +299,7 @@ export function buildRequestTools(deps: RequestToolDeps): Array<Record<string, u
       description:
         '肥鱼写需求：把口头/幼稚需求变成可施工、可验收的专业需求书（四段调研 + 九节）。\n' +
         'mode=plan（默认）：先查缺料，缺就返回 needs_input（≤3 问，每题带默认值）；' +
+        '**注意顺序**：needs_input 永远在最前面——想测「段闸 / blocked(terms)」，必须先把 questions 的答案放进 answers（success/frozen），否则一直停在缺料那一层，返回长得像旧版。' +
         '不缺就跑四段检索并返回段闸结果 + 九节骨架提示。**推荐先用 queries 自己造词检索**，' +
         '或直接交 research（你搜到的 findings/sources/corrects）让工具只验证据结构——工具替你拼 query 一定拼错。\n' +
         'mode=compose：交 sections（键 s1..s9 的 markdown）→ 服务端校验（九节齐全、非目标≤5、含人判判据、≥3 条 URL/文件:行）→ 落盘 _需求/，不过闸返回 rejected+violations。\n' +
@@ -290,7 +327,7 @@ export function buildRequestTools(deps: RequestToolDeps): Array<Record<string, u
       },
       output: OUT,
       timeoutMs: 180_000,
-      async execute(args: unknown): Promise<string> {
+      async execute(args: unknown, exec?: unknown): Promise<string> {
         const input = asRecord(args)
         const requirement = asString(input.requirement).trim()
         if (requirement === '') throw new Error('requirement 不能为空：要用户原话，别自己概括')
@@ -326,6 +363,41 @@ export function buildRequestTools(deps: RequestToolDeps): Array<Record<string, u
 
         const sections = asRecord(input.sections) as SectionMap
         if (Object.keys(sections).length === 0) {
+          /*
+           * 191 之前这里只会报错。192 起：设置页选了「派子代理跑」，就在这里真的派一个，
+           * 由它按 plan 的引用写九节、再回调 draft_requirement mode=compose 落盘。
+           * 派不出去（宿主没 subagents 服务 / 没有 provider / 拿不到调用方 agent）时，
+           * 必须给出**能照做的下一步**，而不是一句「要交 sections」。
+           */
+          const executor = deps.readConfig?.().executor
+          if (executor === 'subagent' && deps.spawnSubagent !== undefined) {
+            const remembered = deps.recall ? deps.recall(memoryKey(requirement)) : undefined
+            const task = subagentTask(requirement, refs, remembered)
+            const spawned = await deps.spawnSubagent(task, exec)
+            if (spawned.ok) {
+              deps.log('已派子代理写需求书', { child: spawned.name ?? '' })
+              return JSON.stringify(
+                {
+                  status: 'delegated',
+                  child: spawned.name ?? null,
+                  next: '子代理会按调研引用写九节，并自己调 draft_requirement mode=compose 落盘；本会话只负责验收。',
+                  task: task.label,
+                },
+                null,
+                2,
+              )
+            }
+            return JSON.stringify(
+              {
+                status: 'needs_delegation',
+                reason: spawned.message ?? '派子代理失败',
+                fallback: '宿主派不出去时：自己用 subagent 工具派一个，把它交回的子代理名告诉我，或直接交 sections 让我落盘。',
+                task,
+              },
+              null,
+              2,
+            )
+          }
           throw new Error('mode=compose 要交 sections：九节正文，键名固定 s1..s9')
         }
         const validation = validateSections(sections)

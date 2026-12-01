@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.192" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.193" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -43720,6 +43720,28 @@ function looksLocal(ref) {
   if (/^[a-z]+:\/\//i.test(ref)) return false;
   return /[\\/]/.test(ref) || /\.[a-z0-9]{1,6}$/i.test(ref);
 }
+function subagentTask(requirement, refs, remembered) {
+  const lines = [
+    "\u4EFB\u52A1\uFF1A\u628A\u4E0B\u9762\u8FD9\u6761\u9700\u6C42\u5199\u6210\u300A\u4E13\u4E1A\u9700\u6C42\u4E66\u300B\uFF0C\u4E5D\u8282\uFF08s1..s9\uFF09\uFF0C\u5199\u5B8C\u8C03\u7528 draft_requirement\uFF08mode=compose\uFF09\u843D\u76D8\u3002",
+    "",
+    "\u7528\u6237\u539F\u8BDD\uFF08\u539F\u6837\u4FDD\u7559\uFF0C\u4E0D\u8BB8 paraphrase\uFF09\uFF1A",
+    requirement
+  ];
+  if (refs.length > 0) {
+    lines.push("", "\u53C2\u8003\u7269\uFF1A" + refs.join("\u3001"));
+  }
+  if (remembered !== void 0 && remembered.citations.length > 0) {
+    lines.push("", "\u8C03\u7814\u5F15\u7528\uFF08\u5199\u8FDB\u7B2C 9 \u8282\uFF0C\u522B\u81EA\u5DF1\u53E6\u7F16\uFF09\uFF1A");
+    for (const hit of remembered.citations.slice(0, 12)) lines.push("- " + hit.url);
+    lines.push("", "\u6BB5\u95F8\uFF1A" + remembered.gates);
+  }
+  lines.push(
+    "",
+    "\u786C\u89C4\u77E9\uFF08\u670D\u52A1\u7AEF\u4F1A\u6821\u9A8C\uFF0C\u4E0D\u8FC7\u5C31 rejected\uFF09\uFF1A\u4E5D\u8282\u9F50\u5168\uFF1B\u975E\u76EE\u6807 \u22645 \u6761\uFF1B\u7B2C 2 \u8282\u5FC5\u987B\u6709\u4E00\u6761\u4EBA\u5224\u5224\u636E\uFF1B\u7B2C 9 \u8282 \u22653 \u6761 URL \u6216 \u6587\u4EF6:\u884C\u3002",
+    "\u505A\u5B8C\u53EA\u56DE\u4E00\u884C\uFF1A\u843D\u76D8\u8DEF\u5F84 + \u4E5D\u8282\u4E00\u53E5\u6982\u8FF0\u3002"
+  );
+  return { label: "\u5199\u9700\u6C42\u4E66\uFF1A" + requirement.trim().slice(0, 20), prompt: lines.join("\n") };
+}
 function answerMap(value) {
   const input2 = asRecord3(value);
   const out = {};
@@ -43874,7 +43896,7 @@ function buildRequestTools(deps) {
   return [
     {
       name: "draft_requirement",
-      description: "\u80A5\u9C7C\u5199\u9700\u6C42\uFF1A\u628A\u53E3\u5934/\u5E7C\u7A1A\u9700\u6C42\u53D8\u6210\u53EF\u65BD\u5DE5\u3001\u53EF\u9A8C\u6536\u7684\u4E13\u4E1A\u9700\u6C42\u4E66\uFF08\u56DB\u6BB5\u8C03\u7814 + \u4E5D\u8282\uFF09\u3002\nmode=plan\uFF08\u9ED8\u8BA4\uFF09\uFF1A\u5148\u67E5\u7F3A\u6599\uFF0C\u7F3A\u5C31\u8FD4\u56DE needs_input\uFF08\u22643 \u95EE\uFF0C\u6BCF\u9898\u5E26\u9ED8\u8BA4\u503C\uFF09\uFF1B\u4E0D\u7F3A\u5C31\u8DD1\u56DB\u6BB5\u68C0\u7D22\u5E76\u8FD4\u56DE\u6BB5\u95F8\u7ED3\u679C + \u4E5D\u8282\u9AA8\u67B6\u63D0\u793A\u3002**\u63A8\u8350\u5148\u7528 queries \u81EA\u5DF1\u9020\u8BCD\u68C0\u7D22**\uFF0C\u6216\u76F4\u63A5\u4EA4 research\uFF08\u4F60\u641C\u5230\u7684 findings/sources/corrects\uFF09\u8BA9\u5DE5\u5177\u53EA\u9A8C\u8BC1\u636E\u7ED3\u6784\u2014\u2014\u5DE5\u5177\u66FF\u4F60\u62FC query \u4E00\u5B9A\u62FC\u9519\u3002\nmode=compose\uFF1A\u4EA4 sections\uFF08\u952E s1..s9 \u7684 markdown\uFF09\u2192 \u670D\u52A1\u7AEF\u6821\u9A8C\uFF08\u4E5D\u8282\u9F50\u5168\u3001\u975E\u76EE\u6807\u22645\u3001\u542B\u4EBA\u5224\u5224\u636E\u3001\u22653 \u6761 URL/\u6587\u4EF6:\u884C\uFF09\u2192 \u843D\u76D8 _\u9700\u6C42/\uFF0C\u4E0D\u8FC7\u95F8\u8FD4\u56DE rejected+violations\u3002\ndraft=skeleton \u53E6\u51FA\u9AA8\u67B6\u6587\u4EF6\uFF1B\u9A8C\u6536\u7248\u6682\u4E0D\u63D0\u4F9B\uFF08\u522B\u62FF\u5B83\u5192\u5145\u9A8C\u6536\uFF09\u3002",
+      description: "\u80A5\u9C7C\u5199\u9700\u6C42\uFF1A\u628A\u53E3\u5934/\u5E7C\u7A1A\u9700\u6C42\u53D8\u6210\u53EF\u65BD\u5DE5\u3001\u53EF\u9A8C\u6536\u7684\u4E13\u4E1A\u9700\u6C42\u4E66\uFF08\u56DB\u6BB5\u8C03\u7814 + \u4E5D\u8282\uFF09\u3002\nmode=plan\uFF08\u9ED8\u8BA4\uFF09\uFF1A\u5148\u67E5\u7F3A\u6599\uFF0C\u7F3A\u5C31\u8FD4\u56DE needs_input\uFF08\u22643 \u95EE\uFF0C\u6BCF\u9898\u5E26\u9ED8\u8BA4\u503C\uFF09\uFF1B**\u6CE8\u610F\u987A\u5E8F**\uFF1Aneeds_input \u6C38\u8FDC\u5728\u6700\u524D\u9762\u2014\u2014\u60F3\u6D4B\u300C\u6BB5\u95F8 / blocked(terms)\u300D\uFF0C\u5FC5\u987B\u5148\u628A questions \u7684\u7B54\u6848\u653E\u8FDB answers\uFF08success/frozen\uFF09\uFF0C\u5426\u5219\u4E00\u76F4\u505C\u5728\u7F3A\u6599\u90A3\u4E00\u5C42\uFF0C\u8FD4\u56DE\u957F\u5F97\u50CF\u65E7\u7248\u3002\u4E0D\u7F3A\u5C31\u8DD1\u56DB\u6BB5\u68C0\u7D22\u5E76\u8FD4\u56DE\u6BB5\u95F8\u7ED3\u679C + \u4E5D\u8282\u9AA8\u67B6\u63D0\u793A\u3002**\u63A8\u8350\u5148\u7528 queries \u81EA\u5DF1\u9020\u8BCD\u68C0\u7D22**\uFF0C\u6216\u76F4\u63A5\u4EA4 research\uFF08\u4F60\u641C\u5230\u7684 findings/sources/corrects\uFF09\u8BA9\u5DE5\u5177\u53EA\u9A8C\u8BC1\u636E\u7ED3\u6784\u2014\u2014\u5DE5\u5177\u66FF\u4F60\u62FC query \u4E00\u5B9A\u62FC\u9519\u3002\nmode=compose\uFF1A\u4EA4 sections\uFF08\u952E s1..s9 \u7684 markdown\uFF09\u2192 \u670D\u52A1\u7AEF\u6821\u9A8C\uFF08\u4E5D\u8282\u9F50\u5168\u3001\u975E\u76EE\u6807\u22645\u3001\u542B\u4EBA\u5224\u5224\u636E\u3001\u22653 \u6761 URL/\u6587\u4EF6:\u884C\uFF09\u2192 \u843D\u76D8 _\u9700\u6C42/\uFF0C\u4E0D\u8FC7\u95F8\u8FD4\u56DE rejected+violations\u3002\ndraft=skeleton \u53E6\u51FA\u9AA8\u67B6\u6587\u4EF6\uFF1B\u9A8C\u6536\u7248\u6682\u4E0D\u63D0\u4F9B\uFF08\u522B\u62FF\u5B83\u5192\u5145\u9A8C\u6536\uFF09\u3002",
       parameters: {
         type: "object",
         properties: {
@@ -43896,7 +43918,7 @@ function buildRequestTools(deps) {
       },
       output: OUT6,
       timeoutMs: 18e4,
-      async execute(args) {
+      async execute(args, exec) {
         const input2 = asRecord3(args);
         const requirement = asString3(input2.requirement).trim();
         if (requirement === "") throw new Error("requirement \u4E0D\u80FD\u4E3A\u7A7A\uFF1A\u8981\u7528\u6237\u539F\u8BDD\uFF0C\u522B\u81EA\u5DF1\u6982\u62EC");
@@ -43928,6 +43950,35 @@ function buildRequestTools(deps) {
         }
         const sections = asRecord3(input2.sections);
         if (Object.keys(sections).length === 0) {
+          const executor = deps.readConfig?.().executor;
+          if (executor === "subagent" && deps.spawnSubagent !== void 0) {
+            const remembered2 = deps.recall ? deps.recall(memoryKey(requirement)) : void 0;
+            const task = subagentTask(requirement, refs, remembered2);
+            const spawned = await deps.spawnSubagent(task, exec);
+            if (spawned.ok) {
+              deps.log("\u5DF2\u6D3E\u5B50\u4EE3\u7406\u5199\u9700\u6C42\u4E66", { child: spawned.name ?? "" });
+              return JSON.stringify(
+                {
+                  status: "delegated",
+                  child: spawned.name ?? null,
+                  next: "\u5B50\u4EE3\u7406\u4F1A\u6309\u8C03\u7814\u5F15\u7528\u5199\u4E5D\u8282\uFF0C\u5E76\u81EA\u5DF1\u8C03 draft_requirement mode=compose \u843D\u76D8\uFF1B\u672C\u4F1A\u8BDD\u53EA\u8D1F\u8D23\u9A8C\u6536\u3002",
+                  task: task.label
+                },
+                null,
+                2
+              );
+            }
+            return JSON.stringify(
+              {
+                status: "needs_delegation",
+                reason: spawned.message ?? "\u6D3E\u5B50\u4EE3\u7406\u5931\u8D25",
+                fallback: "\u5BBF\u4E3B\u6D3E\u4E0D\u51FA\u53BB\u65F6\uFF1A\u81EA\u5DF1\u7528 subagent \u5DE5\u5177\u6D3E\u4E00\u4E2A\uFF0C\u628A\u5B83\u4EA4\u56DE\u7684\u5B50\u4EE3\u7406\u540D\u544A\u8BC9\u6211\uFF0C\u6216\u76F4\u63A5\u4EA4 sections \u8BA9\u6211\u843D\u76D8\u3002",
+                task
+              },
+              null,
+              2
+            );
+          }
           throw new Error("mode=compose \u8981\u4EA4 sections\uFF1A\u4E5D\u8282\u6B63\u6587\uFF0C\u952E\u540D\u56FA\u5B9A s1..s9");
         }
         const validation = validateSections(sections);
@@ -44200,9 +44251,52 @@ function startRequest(ctx, input2) {
     if (remembered.size > 64) remembered.clear();
     remembered.set(key, value);
   };
+  const spawnSubagent = async (task, exec) => {
+    const holder = exec ?? {};
+    if (holder.agent === void 0) return { ok: false, message: "\u62FF\u4E0D\u5230\u8C03\u7528\u65B9 agent\uFF0C\u65E0\u6CD5\u7EE7\u627F\u6A21\u578B\u8DEF\u7531\uFF08\u6362\u6210\u624B\u52A8 subagent \u5DE5\u5177\uFF09" };
+    let service;
+    try {
+      service = ctx.get?.("subagents", true);
+    } catch {
+      service = void 0;
+    }
+    const svc = service;
+    if (svc === void 0 || typeof svc.startActivation !== "function") {
+      probe.spawn = "subagents service missing";
+      return { ok: false, message: "\u5BBF\u4E3B\u6CA1\u6709 subagents \u670D\u52A1" };
+    }
+    let names = [];
+    try {
+      names = svc.providers !== void 0 ? [...svc.providers.keys()] : [];
+    } catch {
+      names = [];
+    }
+    const provider = names.find((name2) => /in-?process/i.test(name2)) ?? names[0];
+    if (provider === void 0) {
+      probe.spawn = "no provider";
+      return { ok: false, message: "\u5BBF\u4E3B\u6CA1\u6709\u6CE8\u518C\u4EFB\u4F55 subagent provider" };
+    }
+    try {
+      const started = await svc.startActivation({
+        provider,
+        label: task.label,
+        prompt: [{ type: "text", text: task.prompt }],
+        parent: holder.agent,
+        ...holder.signal === void 0 ? {} : { signal: holder.signal },
+        delivery: "parent"
+      });
+      probe.spawn = "via " + provider;
+      return { ok: true, name: started?.name };
+    } catch (error62) {
+      const message = String(error62?.message ?? error62).slice(0, 160);
+      probe.spawn = "failed: " + message;
+      return { ok: false, message };
+    }
+  };
   const deps = {
     skillBody,
     readRef,
+    spawnSubagent,
     exists: (filePath) => {
       try {
         return existsSync6(filePath);

@@ -1,3 +1,34 @@
+## 0.9.0-dafeiyu.194 —— 设置页「执行者=子代理」真的会派；对话框入口不再投错会话
+
+### 1. 执行者=子代理：从「只在 plan 里回显」变成真派
+
+以前 `budgetPlan.executor` 只是一句提示，写书还是本会话自己干。现在 `mode=compose` 不交
+`sections` 且设置页选了子代理时，工具真的派一个：
+
+- 端口 `spawnSubagent` 由 `start.ts` 接到宿主 `ctx.subagents.startActivation({provider,prompt,parent,signal,delivery:'parent'})`
+  （取证 `@deepseek-ai/dsh-tool-subagent/lib/index.js:469`）；
+- 逐项软探测：没有 `subagents` 服务 / 没有注册 provider / 拿不到调用方 agent —— 一律返回
+  `status:'needs_delegation'` + **能照做的下一步**（自己用 subagent 工具派，或直接交 sections），绝不抛；
+- 派成功返回 `status:'delegated'` + 子代理名；任务书里写死：原话原样、调研引用原样、写完回调
+  `draft_requirement mode=compose` 落盘、只回一行路径。
+
+### 2. 对话框「变成需求书」不再投错会话
+
+多会话同时在线时，槽位 props 不一定带 `sessionId`，服务端只能猜，于是报「有 N 个在线会话，
+没法确定投给哪一个」。现在 `mountRequestDock` 收第三个参数 `resolveSession`（main.ts 传
+`resolveCurrentSession(ctx)`，那套三条兜底：uiSession → sessions.list → 地址栏），槽位没给就用它。
+
+### 3. 文档：needs_input 有优先级
+
+想测「段闸 / blocked(terms)」必须先给 `answers`（success/frozen），否则永远停在缺料那一层，
+返回长得像旧版——Harness 8 复测时因此误判成「进程没重启」。工具描述与 skill 都写死了这句。
+
+### 判据
+
+- 新增 2 条：`执行者=子代理` 真派（断言 spawned 任务书含 draft_requirement 与原话）、派不出去给
+  `needs_delegation` + fallback 而不是抛错。
+- 单测 1158 项全绿（1141 pass / 0 fail / 17 skipped）。
+- 193 的 4 条复测由 Harness 8 全过（回执在 workspace）。
 ## 0.9.0-dafeiyu.193 —— 肥鱼写需求补完：检索交回 agent，工具只验证据结构
 
 192 之后继续修 2026-12-01 缺陷报告里没做完的「方案 A」，另加 e2e 跑出来的两个真 bug。
