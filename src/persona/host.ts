@@ -61,13 +61,9 @@ export const BRIDGE_PATH = BRIDGE_STATUS_PATH
 /** 人设正文长度上限（字符）。 */
 export const MAX_PERSONA_CHARS = 64_000
 
-/** 时间差段（`dafeiyu:clock`）：每分钟都在变，所以 order 取最大、排在所有段落之后。 */
-export const CLOCK_SECTION = 'dafeiyu:clock'
-export const CLOCK_ORDER = 10_350
-
 /**
- * 长期记忆段（0.9.0）。比人设本体易变（每记一条就变），所以排在 suffix 之后、
- * 时间差之前；改它只废掉缓存里最后那一小截。
+ * 长期记忆段（0.9.0）。比人设本体易变（每记一条就变），所以排在 suffix 之后；
+ * 改它只废掉缓存里最后那一小截。
  */
 export const MEMORY_SECTION = 'dafeiyu:memory'
 export const MEMORY_ORDER = 10_300
@@ -87,60 +83,11 @@ const MEMORY_HINT_TEXT = [
   '- 记忆和当前对话冲突时以当前对话为准，并顺手把记忆更新掉。',
 ].join('\n')
 
-/**
- * 判定「这是新的一轮对话」的间隔。
- *
- * 每轮组装都会重新求值这个段落。若每次都把 `lastSeen` 刷成 now，「距上次对话」永远显示 0 分钟；
- * 若永不刷新，隔三天回来还是那句「距上次对话 3 分钟」。所以只在这段间隔**之外**才认作新的一轮
- * ——间隔之内它是同一场对话，差值保持原样。
- */
-export const CLOCK_TOUCH_GAP_MS = 5 * 60 * 1000
-
-/** 写盘节流：`lastSeen` 每次组装都可能变，但磁盘不需要那么勤。 */
-export const CLOCK_WRITE_THROTTLE_MS = 60 * 1000
-
 /** 人设正文超过这个字数就在设置页标黄（不拦，只提示；要不要截断由开关决定）。 */
 export const CHARS_WARN_THRESHOLD = 8_000
 
 /** 「只注前 N 字」的默认 N。 */
 export const DEFAULT_TRUNCATE_MAX = 8_000
-
-const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
-
-/** 把「多久以前」说成人话。 */
-export function humanGap(ms) {
-  const minutes = Math.floor(ms / 60_000)
-  if (minutes < 60) return `${Math.max(1, minutes)} 分钟`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) {
-    const rest = minutes % 60
-    return rest === 0 ? `${hours} 小时` : `${hours} 小时 ${rest} 分钟`
-  }
-  const days = Math.floor(hours / 24)
-  const restHours = hours % 24
-  return restHours === 0 ? `${days} 天` : `${days} 天 ${restHours} 小时`
-}
-
-/**
- * 时间差段正文。纯函数，好测：`now` 与 `lastSeen` 都由调用方给。
- *
- * 不写「今天」「昨天」这类相对词——模型拿到的是「11 月 3 日 周一」这种绝对信息，
- * 配一句间隔就够它判断「刚聊过」还是「隔了两天」。
- */
-export function formatClock(now, lastSeen) {
-  const date = new Date(now)
-  const pad = (value) => String(value).padStart(2, '0')
-  const stamp = `${date.getMonth() + 1} 月 ${date.getDate()} 日 ${WEEKDAYS[date.getDay()]} ${pad(date.getHours())}:${pad(date.getMinutes())}`
-  let tail
-  if (!Number.isFinite(lastSeen) || lastSeen <= 0) {
-    tail = '这是你们的第一次对话'
-  } else if (now - lastSeen < 60_000) {
-    tail = '接着刚才的话'
-  } else {
-    tail = `距上次对话 ${humanGap(now - lastSeen)}`
-  }
-  return `【时间】现在是 ${stamp}；${tail}。`
-}
 
 /** 人设名字长度上限（字符）。 */
 export const MAX_PERSONA_NAME = 60
@@ -557,8 +504,6 @@ function emptyStore() {
     disabled: [],
     personas: [],
     workspaces: [],
-    // 时间差段：默认开（一句话的成本，观感立刻不一样）
-    clock: { enabled: true, lastSeen: 0 },
     // 体积守卫：默认关——截断是用户自己要的，不替他决定
     truncate: { enabled: false, max: DEFAULT_TRUNCATE_MAX },
   }
@@ -620,13 +565,8 @@ function normalizeStore(raw) {
   if (store.workspaces.length > MAX_WORKSPACE_PICKS) {
     store.workspaces = store.workspaces.slice(-MAX_WORKSPACE_PICKS)
   }
-  // 时间差段：旧库没有这个键 → 用默认值（开）。显式 false 才算关。
-  if (raw.clock && typeof raw.clock === 'object') {
-    store.clock.enabled = raw.clock.enabled !== false
-    if (Number.isFinite(raw.clock.lastSeen) && raw.clock.lastSeen > 0) {
-      store.clock.lastSeen = Math.floor(raw.clock.lastSeen)
-    }
-  }
+  // 时间差段已下线（0.9.0-dafeiyu.192）：旧库里的 `clock` 键读盘时直接忽略，
+  // 下次写盘自然消失。时间由内核 `time-context` 以 user 消息注入，见 CHANGELOG。
   // 体积守卫：max 必须在合理区间，荒谬值一律回落默认。
   if (raw.truncate && typeof raw.truncate === 'object') {
     store.truncate.enabled = raw.truncate.enabled === true
@@ -816,8 +756,6 @@ function snapshotOf(config, configPersona, store, order, runtime = {}) {
     // 主段落正文字数（保持原语义）
     chars: text.length,
     // 实际注入量 = 主段落 + suffix 段落；分量也各自给出，便于界面分列显示。
-    // （时间差段单独算在 clock.chars / totalInjectionChars 里：它每分钟都变，
-    //   跟「人设有多长」不是同一件事，混进去会让体积守卫的数字看着一直在跳。）
     totalChars: text.length + suffixChars,
     /** 体积守卫状态：超阈值只提示，截断与否看开关。 */
     guard: {
@@ -829,16 +767,9 @@ function snapshotOf(config, configPersona, store, order, runtime = {}) {
         applied: store.truncate.enabled === true && text.length > store.truncate.max,
       },
     },
-    /** 时间差段。`text` 只在这里给预览用，状态接口不返回它（避免每次 status 都推进 lastSeen）。 */
-    clock: {
-      section: CLOCK_SECTION,
-      order: CLOCK_ORDER,
-      enabled: configEnabled && store.clock.enabled !== false,
-      lastSeen: store.clock.lastSeen > 0 ? store.clock.lastSeen : null,
-      chars: configEnabled && store.clock.enabled !== false ? formatClock(Date.now(), store.clock.lastSeen).length : 0,
-    },
-    totalInjectionChars:
-      text.length + suffixChars + (configEnabled && store.clock.enabled !== false ? formatClock(Date.now(), store.clock.lastSeen).length : 0),
+    /** 时间差段已下线（192）：字段不再返回，界面按「无此段」处理。 */
+    clock: null,
+    totalInjectionChars: text.length + suffixChars,
     suffix: {
       configured: suffixConfigured,
       chars: suffixChars,
@@ -1033,10 +964,8 @@ export function mutatePersona(action, config, configPersona, store, sessions) {
       break
     }
     case 'set-clock': {
-      if (typeof payload.enabled !== 'boolean') return { ok: false, error: '缺少 enabled（true / false）' }
-      store.clock.enabled = payload.enabled
-      writeStore(store)
-      break
+      // 时间差段已下线（192）。保留一个明确的拒绝，别让老界面点了静默失败。
+      return { ok: false, error: '时间差段已下线：时间改由内核 time-context 以 user 消息注入' }
     }
     case 'set-truncate': {
       if (payload.enabled !== undefined && typeof payload.enabled !== 'boolean') {
@@ -1259,56 +1188,23 @@ export function apply(ctx, config, extra) {
     }
   }
 
-  /** 节流写盘：`lastSeen` 变了才写，且一分钟内最多写一次。 */
-  let lastClockWriteAt = 0
-  const persistClock = (now) => {
-    if (now - lastClockWriteAt < CLOCK_WRITE_THROTTLE_MS) return
-    lastClockWriteAt = now
-    try {
-      writeStore(store)
-    } catch (error) {
-      loggerOf(ctx)?.warn?.(`时间差段写盘失败（不影响本轮注入）：${error?.message ?? error}`)
-    }
-  }
-
-  /**
-   * 时间差段正文。`touch` = 这一次求值算不算「真的聊了一句」。
-   *
-   * 真实组装传 true（会推进 `lastSeen`），预览传 false（预览是只读的，
-   * 看一眼预览不该把「距上次对话」清零）。
-   */
-  const clockText = (touch) => {
-    if (resolved.enabled === false) return ''
-    if (store.clock.enabled === false) return ''
-    const now = Date.now()
-    const lastSeen = store.clock.lastSeen
-    const text = formatClock(now, lastSeen)
-    if (touch && (lastSeen <= 0 || now - lastSeen > CLOCK_TOUCH_GAP_MS)) {
-      store.clock.lastSeen = now
-      persistClock(now)
-    }
-    return text
-  }
-
   const suffix = typeof resolved.suffix === 'string' ? resolved.suffix : ''
 
   /**
    * **要注册的段落清单，也是预览的数据源**（0.7.5）。
    *
-   * 顺序按「稳定 → 易变」排：人设本体（切人设才变）→ 后缀；以后的时间差 / 记忆段
-   * 都排在它们后面。易变段放最末，改一段不会连带废掉前面几段的提示词缓存。
+   * 顺序按「稳定 → 易变」排：人设本体（切人设才变）→ 后缀 → 记忆。
+   * 易变段放最末，改一段不会连带废掉前面几段的提示词缓存。
+   *
+   * 时间差段（`dafeiyu:clock`）在 192 下线：它塞在系统提示末尾且每分钟变一次，
+   * 而系统提示是整段前缀——末行改一个字，网关那种严格前缀缓存就把后面全部作废，
+   * 实测命中率 99% 掉到 8%。时间由内核 `time-context` 以 user 消息注入，位置在末尾，不碰前缀。
    */
   const sectionDefs = [
     { name: PERSONA_SECTION, order, text: activeText },
     ...(suffix.trim().length > 0
       ? [{ name: PERSONA_SUFFIX_SECTION, order: suffixOrder, text: suffix }]
       : []),
-    // 最易变的一段放最后：改它不会连带废掉前面几段的提示词缓存。
-    // 插件总开关关掉时**不注册**（上游判据就是这么规定的）；时间差自己的开关则是动态的：
-    // 段落挂着、内容返回空串，等于没注入，不需要重挂。
-    ...(resolved.enabled === false
-      ? []
-      : [{ name: CLOCK_SECTION, order: CLOCK_ORDER, text: () => clockText(true), preview: () => clockText(false) }]),
     // 长期记忆的使用说明（0.9.0-dafeiyu.3）：接入了记忆库就常驻，空库时也告诉模型「可以记」。
     // 人设**总开关**关掉时一个字都不注入（不然「关掉人设」还留着记忆段，就是漏）。
     ...(resolved.enabled !== false && extra && extra.memory

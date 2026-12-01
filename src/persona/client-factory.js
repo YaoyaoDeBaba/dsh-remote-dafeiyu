@@ -130,12 +130,6 @@ export default function personaClientFactory(require) {
 			suffixOn: "已配置",
 			suffixOff: "未配置",
 			totalChars: "合计注入",
-			clockTitle: "时间差段",
-			clockHint: "每轮注入一句「现在是几号、周几、几点，距上次对话多久」，排在所有段落之后（order 10350），所以它变不会连带废掉前面几段的缓存。",
-			clockOn: "开",
-			clockOff: "关",
-			clockLastSeen: "上次对话",
-			clockNever: "还没记过",
 			guardTitle: "体积守门",
 			guardWarn: "超过 8000 字：每轮都在按这个长度烧 token",
 			guardOk: "长度正常",
@@ -250,12 +244,6 @@ export default function personaClientFactory(require) {
 			suffixOn: "Configured",
 			suffixOff: "Not set",
 			totalChars: "Total injected",
-			clockTitle: "Time diff",
-			clockHint: "Injects one line per turn: today's date / weekday / time, plus how long since the last conversation. It sits after every other section (order 10350), so changing it never invalidates their cache.",
-			clockOn: "On",
-			clockOff: "Off",
-			clockLastSeen: "Last talk",
-			clockNever: "never",
 			guardTitle: "Size guard",
 			guardWarn: "over 8000 chars: that is what every turn costs now",
 			guardOk: "length ok",
@@ -1187,29 +1175,10 @@ export default function personaClientFactory(require) {
 					}, `scope-${option}`)),
 				}, "scope-actions"));
 
-				// ── 时间差段与体积守门 ──────────────────────────────────────
-				// 这两块都在「设置 → 大肥鱼」里：一个决定要不要告诉模型现在几点，一个管人设太长时怎么办。
-				const clockInfo = value.clock === undefined ? undefined : value.clock;
-				body.push(jsxRuntime.jsx("h4", { style: styles.subHeading, children: t("clockTitle") }, "clock-title"));
-				body.push(jsxRuntime.jsx("p", { style: styles.hint, children: t("clockHint") }, "clock-hint"));
-				body.push(jsxRuntime.jsxs("div", {
-					style: styles.actions,
-					children: [
-						jsxRuntime.jsx("button", {
-							type: "button",
-							style: clockInfo !== undefined && clockInfo.enabled ? styles.primaryButton : styles.button,
-							className: clockInfo !== undefined && clockInfo.enabled ? `${CLS}-primary` : `${CLS}-btn`,
-							disabled: busy,
-							onClick: () => run({ action: "set-clock", enabled: !(clockInfo !== undefined && clockInfo.enabled) }),
-							children: clockInfo !== undefined && clockInfo.enabled ? t("clockOn") : t("clockOff"),
-						}, "clock-toggle"),
-						clockInfo === undefined ? null : jsxRuntime.jsx("span", {
-							style: styles.hint,
-							children: `${t("clockLastSeen")}：${clockInfo.lastSeen ? new Date(clockInfo.lastSeen).toLocaleString() : t("clockNever")}`,
-						}, "clock-last"),
-					],
-				}, "clock-row"));
-
+				// ── 体积守门 ──────────────────────────────────────────────
+				// 时间差段（clock）在 192 下线：它塞在系统提示末尾且每次变，会把网关的
+				// 严格前缀缓存整段作废（实测命中率 99% → 8%）。时间由内核 time-context
+				// 以 user 消息注入，位置在末尾，不碰前缀。
 				const guardInfo = value.guard === undefined ? undefined : value.guard;
 				body.push(jsxRuntime.jsx("h4", { style: styles.subHeading, children: t("guardTitle") }, "guard-title"));
 				body.push(jsxRuntime.jsxs("div", {

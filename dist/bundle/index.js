@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.190" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.191" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -35345,8 +35345,6 @@ var BRIDGE_MUTATE_PATH = "/api/dsh-persona-dafeiyu/mutate";
 var BRIDGE_PERSONA_PATH = "/api/dsh-persona-dafeiyu/persona";
 var BRIDGE_PREVIEW_PATH = "/api/dsh-persona-dafeiyu/preview";
 var MAX_PERSONA_CHARS = 64e3;
-var CLOCK_SECTION = "dafeiyu:clock";
-var CLOCK_ORDER = 10350;
 var MEMORY_SECTION = "dafeiyu:memory";
 var MEMORY_ORDER = 10300;
 var MEMORY_HINT_SECTION = "dafeiyu:memory-hint";
@@ -35359,37 +35357,8 @@ var MEMORY_HINT_TEXT = [
   "- \u7528\u6237\u660E\u786E\u8BF4\u300C\u5FD8\u6389\u8FD9\u4E2A\u300D\u2192 \u7528 `forget_memory` \u5220\u5BF9\u5E94\u90A3\u6761\u3002",
   "- \u8BB0\u5FC6\u548C\u5F53\u524D\u5BF9\u8BDD\u51B2\u7A81\u65F6\u4EE5\u5F53\u524D\u5BF9\u8BDD\u4E3A\u51C6\uFF0C\u5E76\u987A\u624B\u628A\u8BB0\u5FC6\u66F4\u65B0\u6389\u3002"
 ].join("\n");
-var CLOCK_TOUCH_GAP_MS = 5 * 60 * 1e3;
-var CLOCK_WRITE_THROTTLE_MS = 60 * 1e3;
 var CHARS_WARN_THRESHOLD = 8e3;
 var DEFAULT_TRUNCATE_MAX = 8e3;
-var WEEKDAYS = ["\u5468\u65E5", "\u5468\u4E00", "\u5468\u4E8C", "\u5468\u4E09", "\u5468\u56DB", "\u5468\u4E94", "\u5468\u516D"];
-function humanGap(ms) {
-  const minutes = Math.floor(ms / 6e4);
-  if (minutes < 60) return `${Math.max(1, minutes)} \u5206\u949F`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) {
-    const rest = minutes % 60;
-    return rest === 0 ? `${hours} \u5C0F\u65F6` : `${hours} \u5C0F\u65F6 ${rest} \u5206\u949F`;
-  }
-  const days = Math.floor(hours / 24);
-  const restHours = hours % 24;
-  return restHours === 0 ? `${days} \u5929` : `${days} \u5929 ${restHours} \u5C0F\u65F6`;
-}
-function formatClock(now, lastSeen) {
-  const date5 = new Date(now);
-  const pad = (value) => String(value).padStart(2, "0");
-  const stamp = `${date5.getMonth() + 1} \u6708 ${date5.getDate()} \u65E5 ${WEEKDAYS[date5.getDay()]} ${pad(date5.getHours())}:${pad(date5.getMinutes())}`;
-  let tail;
-  if (!Number.isFinite(lastSeen) || lastSeen <= 0) {
-    tail = "\u8FD9\u662F\u4F60\u4EEC\u7684\u7B2C\u4E00\u6B21\u5BF9\u8BDD";
-  } else if (now - lastSeen < 6e4) {
-    tail = "\u63A5\u7740\u521A\u624D\u7684\u8BDD";
-  } else {
-    tail = `\u8DDD\u4E0A\u6B21\u5BF9\u8BDD ${humanGap(now - lastSeen)}`;
-  }
-  return `\u3010\u65F6\u95F4\u3011\u73B0\u5728\u662F ${stamp}\uFF1B${tail}\u3002`;
-}
 var MAX_PERSONA_NAME = 60;
 var RESERVED_IDS = ["dafeiyu", "acha", "tinglan", "config"];
 var BUNDLED_DAFEIYU = `# \u4EBA\u8BBE\uFF1A\u5927\u80A5\u9C7C
@@ -35637,8 +35606,6 @@ function emptyStore() {
     disabled: [],
     personas: [],
     workspaces: [],
-    // 时间差段：默认开（一句话的成本，观感立刻不一样）
-    clock: { enabled: true, lastSeen: 0 },
     // 体积守卫：默认关——截断是用户自己要的，不替他决定
     truncate: { enabled: false, max: DEFAULT_TRUNCATE_MAX }
   };
@@ -35681,12 +35648,6 @@ function normalizeStore(raw) {
   }
   if (store.workspaces.length > MAX_WORKSPACE_PICKS) {
     store.workspaces = store.workspaces.slice(-MAX_WORKSPACE_PICKS);
-  }
-  if (raw.clock && typeof raw.clock === "object") {
-    store.clock.enabled = raw.clock.enabled !== false;
-    if (Number.isFinite(raw.clock.lastSeen) && raw.clock.lastSeen > 0) {
-      store.clock.lastSeen = Math.floor(raw.clock.lastSeen);
-    }
   }
   if (raw.truncate && typeof raw.truncate === "object") {
     store.truncate.enabled = raw.truncate.enabled === true;
@@ -35834,8 +35795,6 @@ function snapshotOf(config2, configPersona, store, order, runtime = {}) {
     // 主段落正文字数（保持原语义）
     chars: text.length,
     // 实际注入量 = 主段落 + suffix 段落；分量也各自给出，便于界面分列显示。
-    // （时间差段单独算在 clock.chars / totalInjectionChars 里：它每分钟都变，
-    //   跟「人设有多长」不是同一件事，混进去会让体积守卫的数字看着一直在跳。）
     totalChars: text.length + suffixChars,
     /** 体积守卫状态：超阈值只提示，截断与否看开关。 */
     guard: {
@@ -35847,15 +35806,9 @@ function snapshotOf(config2, configPersona, store, order, runtime = {}) {
         applied: store.truncate.enabled === true && text.length > store.truncate.max
       }
     },
-    /** 时间差段。`text` 只在这里给预览用，状态接口不返回它（避免每次 status 都推进 lastSeen）。 */
-    clock: {
-      section: CLOCK_SECTION,
-      order: CLOCK_ORDER,
-      enabled: configEnabled && store.clock.enabled !== false,
-      lastSeen: store.clock.lastSeen > 0 ? store.clock.lastSeen : null,
-      chars: configEnabled && store.clock.enabled !== false ? formatClock(Date.now(), store.clock.lastSeen).length : 0
-    },
-    totalInjectionChars: text.length + suffixChars + (configEnabled && store.clock.enabled !== false ? formatClock(Date.now(), store.clock.lastSeen).length : 0),
+    /** 时间差段已下线（192）：字段不再返回，界面按「无此段」处理。 */
+    clock: null,
+    totalInjectionChars: text.length + suffixChars,
     suffix: {
       configured: suffixConfigured,
       chars: suffixChars,
@@ -36020,10 +35973,7 @@ function mutatePersona(action, config2, configPersona, store, sessions) {
       break;
     }
     case "set-clock": {
-      if (typeof payload.enabled !== "boolean") return { ok: false, error: "\u7F3A\u5C11 enabled\uFF08true / false\uFF09" };
-      store.clock.enabled = payload.enabled;
-      writeStore(store);
-      break;
+      return { ok: false, error: "\u65F6\u95F4\u5DEE\u6BB5\u5DF2\u4E0B\u7EBF\uFF1A\u65F6\u95F4\u6539\u7531\u5185\u6838 time-context \u4EE5 user \u6D88\u606F\u6CE8\u5165" };
     }
     case "set-truncate": {
       if (payload.enabled !== void 0 && typeof payload.enabled !== "boolean") {
@@ -36183,36 +36133,10 @@ function apply(ctx, config2, extra) {
       return "";
     }
   };
-  let lastClockWriteAt = 0;
-  const persistClock = (now) => {
-    if (now - lastClockWriteAt < CLOCK_WRITE_THROTTLE_MS) return;
-    lastClockWriteAt = now;
-    try {
-      writeStore(store);
-    } catch (error62) {
-      loggerOf(ctx)?.warn?.(`\u65F6\u95F4\u5DEE\u6BB5\u5199\u76D8\u5931\u8D25\uFF08\u4E0D\u5F71\u54CD\u672C\u8F6E\u6CE8\u5165\uFF09\uFF1A${error62?.message ?? error62}`);
-    }
-  };
-  const clockText = (touch) => {
-    if (resolved.enabled === false) return "";
-    if (store.clock.enabled === false) return "";
-    const now = Date.now();
-    const lastSeen = store.clock.lastSeen;
-    const text = formatClock(now, lastSeen);
-    if (touch && (lastSeen <= 0 || now - lastSeen > CLOCK_TOUCH_GAP_MS)) {
-      store.clock.lastSeen = now;
-      persistClock(now);
-    }
-    return text;
-  };
   const suffix = typeof resolved.suffix === "string" ? resolved.suffix : "";
   const sectionDefs = [
     { name: PERSONA_SECTION, order, text: activeText },
     ...suffix.trim().length > 0 ? [{ name: PERSONA_SUFFIX_SECTION, order: suffixOrder, text: suffix }] : [],
-    // 最易变的一段放最后：改它不会连带废掉前面几段的提示词缓存。
-    // 插件总开关关掉时**不注册**（上游判据就是这么规定的）；时间差自己的开关则是动态的：
-    // 段落挂着、内容返回空串，等于没注入，不需要重挂。
-    ...resolved.enabled === false ? [] : [{ name: CLOCK_SECTION, order: CLOCK_ORDER, text: () => clockText(true), preview: () => clockText(false) }],
     // 长期记忆的使用说明（0.9.0-dafeiyu.3）：接入了记忆库就常驻，空库时也告诉模型「可以记」。
     // 人设**总开关**关掉时一个字都不注入（不然「关掉人设」还留着记忆段，就是漏）。
     ...resolved.enabled !== false && extra && extra.memory ? [{ name: MEMORY_HINT_SECTION, order: MEMORY_HINT_ORDER, text: MEMORY_HINT_TEXT }] : [],
@@ -48935,8 +48859,6 @@ function applyInner(ctx, injected, clock) {
 }
 export {
   BRIDGE_PERSONA_PATH,
-  CLOCK_ORDER,
-  CLOCK_SECTION,
   DEFAULT_CONFIG,
   BRIDGE_MUTATE_PATH as PERSONA_MUTATE_PATH,
   BRIDGE_PREVIEW_PATH as PERSONA_PREVIEW_PATH,

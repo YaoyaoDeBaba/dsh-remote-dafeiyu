@@ -102,10 +102,12 @@ test('成品 bundle：路由 / 段落 / 工具 / provide 在宿主形状的 ctx 
     assert.ok(section('dafeiyu:memory'), '记忆段要挂上')
     // `dafeiyu:vision` 提示段随识图包走了：本包不该再挂它（原来这里钉"必须挂上"）。
     assert.equal(section('dafeiyu:vision'), undefined, `识图提示段已随包迁出（现有段落：${sectionNames}）`)
+    // 时间差段 192 下线：塞在系统提示末尾且每次变，会把网关的严格前缀缓存整段作废。
+    // 这里钉住"不许再挂回来"——挂回来表现就是缓存命中率二值化，没人会立刻发现。
+    assert.equal(section('dafeiyu:clock'), undefined, `时间差段已下线（现有段落：${sectionNames}）`)
     const hintOrder = section('dafeiyu:memory-hint')?.order ?? -1
     const memoryOrder = section('dafeiyu:memory')?.order ?? -1
-    const clockOrder = section('dafeiyu:clock')?.order ?? -1
-    assert.ok(hintOrder < memoryOrder && memoryOrder < clockOrder, `段落顺序不对：${hintOrder} / ${memoryOrder} / ${clockOrder}`)
+    assert.ok(hintOrder < memoryOrder, `段落顺序不对：${hintOrder} / ${memoryOrder}`)
     assert.equal(typeof section('dafeiyu:memory')?.text, 'function', '记忆段必须是动态函数（按会话解析人设）')
 
     // 三个记忆工具必须在；`recognize_image` 随包走了（原来它在这个集合里）。

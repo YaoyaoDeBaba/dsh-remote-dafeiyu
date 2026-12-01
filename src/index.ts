@@ -2157,8 +2157,6 @@ export { mountPersona, hasSystemPrompt, probeSystemPrompt } from './persona/moun
 export {
   PERSONA_SECTION,
   PERSONA_SUFFIX_SECTION,
-  CLOCK_SECTION,
-  CLOCK_ORDER,
   BRIDGE_STATUS_PATH as PERSONA_STATUS_PATH,
   BRIDGE_MUTATE_PATH as PERSONA_MUTATE_PATH,
   BRIDGE_PERSONA_PATH,
