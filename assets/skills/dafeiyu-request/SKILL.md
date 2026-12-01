@@ -21,13 +21,34 @@ description: 用 draft_requirement 把「幼稚需求」（一句话、口头、
 | `refs[]` | 参考物：图路径、链接、现成产品名、现状截图、`文件:行` |
 | `depth` | 2 / 3 / 4，默认 4 = 四段全跑 |
 | `answers` | 上一轮 `questions` 的作答（有就带，没就空） |
+| `queries[]` | **你自己造的检索词**（每段 ≤2 条）。强烈建议给——工具替你从原话里抽词一定抽歪 |
+| `research[]` | **推荐路径**：你自己搜完把证据交回来，工具只验结构（见下） |
 
-返回两种：
+返回三种：
 
-- `{status:'needs_input', questions:[{id,q,default,why}]}` —— 缺料，先去问人。
+- `{status:'needs_input', questions:[{id,q,def,why}]}` —— 缺料，先去问人。
+- `{status:'rejected', violations:['参考物不存在：…']}` —— `refs` 里的本地路径不存在。参考物必须是真东西。
 - `{status:'plan', stages:[{id,title,queries,hits,gate}], citations:[{title,url}], budget:{used,max}, skeleton:{s1..s9}}` —— 有料了。
+- `{status:'blocked', violations:[…], questions:[…]}` —— 段闸没过（任一段一手来源 0）。**这时候不许往下写需求书**，补术语/补材料重跑。
 
-工具已经在服务端把四段检索跑完了（每段 ≤2 条 query、总量 ≤20 次，用光就会标 `degraded`）：`queries` 是实际搜过的词，`hits` 是命中项，`gate` 是段闸结论（来源 ≥3 且 ≥1 条一手）。**结论和 action 还得你写**——工具只给料，不给判断。
+**关于「谁检索」**（2026-12-01 实测教训）：工具替你拼 query 时拿的是**整句原话**，搜回来是
+「帮」字百度百科释义和东昌府天气预报。所以：
+
+- 想省事：至少传 `queries[]`，用**术语**（`battle HUD layout` / `mobile 460px overflow`），别整句。
+- 想靠谱：自己搜，然后交 `research[]`：
+
+```jsonc
+[{ "stage": "reality",
+   "findings": [{ "claim": "…", "evidence": "L1_BattleLevel.ts:120 或 https://…", "action": "因此改做…" }],
+   "sources": ["L1_BattleLevel.ts:120", "https://github.com/…", "https://…"],
+   "corrects": [] }]        // 没有修正就显式写 []，缺这个字段等于没检查过上一段
+```
+
+硬规矩（不过就 `blocked`）：每段 `findings` ≥3 条且每条 **claim / evidence / action 三样都非空**；
+`sources` ≥3 条且 ≥1 条一手（arXiv / 官方文档 / 源码 / `文件:行`；掘金 CSDN 知乎可以凑数但不算一手）；
+`corrects` 必须存在且是数组。**evidence 空着不算调研过**——评审时代码回查不到就是空口断言。
+
+工具自己也跑检索（每段 ≤2 条 query、总量 ≤20 次，用光标 `degraded`），返回的 `gate` 是段闸结论。**结论和 action 还得你写**——工具只给料，不给判断。
 `skeleton.sN` 是每节的填空提示，照它写、别自己发明新节。
 
 **第二步 mode=compose**

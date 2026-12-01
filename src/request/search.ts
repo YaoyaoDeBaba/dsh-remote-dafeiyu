@@ -73,12 +73,18 @@ export async function runStage(
   const ran: string[] = []
   let degraded = ''
   for (const query of queries) {
-    if (deps.seen.has(query)) continue
+    /*
+     * 去重放在**段内**，不是跨段。
+     * 跨段去重会让显式 queries 被第一段吃光：agent 传 2 条词，reality 用完就把它们记进
+     * seen，domain / frontier 拿到空数组 → 一条来源都搜不到 → 整份 plan 直接 blocked。
+     * 2026-12-01 用真实需求跑 e2e 时就是这么炸的。
+     */
+    if (ran.includes(query)) continue
     if (deps.budget.used >= deps.budget.max) {
       degraded = '检索预算用光（≤' + deps.budget.max + ' 次），这一段没跑完'
       break
     }
-    deps.seen.add(query)
+    deps.seen.add(query) // 只记账（日志/诊断用），不拿它跨段拦截：显式 queries 必须每段都能用
     deps.budget.used += 1
     ran.push(query)
     try {

@@ -2345,7 +2345,7 @@ var init_mock_kernel = __esm({
         const found = this.sessions.find((session) => session.id === sessionId);
         return { running: this.running.has(sessionId), state: found?.state ?? "idle" };
       }
-      async sendPrompt(sessionId, text) {
+      async sendPrompt(sessionId, text2) {
         const found = this.sessions.find((session) => session.id === sessionId);
         if (!found) return { ok: false, message: `\u4F1A\u8BDD\u4E0D\u5B58\u5728\uFF1A${sessionId}` };
         if (found.state === "archived") return { ok: false, message: "\u4F1A\u8BDD\u5DF2\u5F52\u6863\uFF0C\u9700\u5148\u6062\u590D" };
@@ -2388,7 +2388,7 @@ var init_mock_kernel = __esm({
         }
         if (this.options.autoReply !== false) {
           const messageId2 = `msg_${++this.sequence}`;
-          for (const chunk of [`\u6536\u5230\uFF1A`, text.slice(0, 40)]) {
+          for (const chunk of [`\u6536\u5230\uFF1A`, text2.slice(0, 40)]) {
             this.emit({ kind: "delta", sessionId, messageId: messageId2, text: chunk, done: false });
           }
           this.emit({ kind: "delta", sessionId, messageId: messageId2, text: "", done: true });
@@ -2574,13 +2574,13 @@ var require_buffer_util = __commonJS({
     "use strict";
     var { EMPTY_BUFFER } = require_constants();
     var FastBuffer = Buffer[Symbol.species];
-    function concat2(list, totalLength) {
-      if (list.length === 0) return EMPTY_BUFFER;
-      if (list.length === 1) return list[0];
+    function concat2(list2, totalLength) {
+      if (list2.length === 0) return EMPTY_BUFFER;
+      if (list2.length === 1) return list2[0];
       const target = Buffer.allocUnsafe(totalLength);
       let offset = 0;
-      for (let i = 0; i < list.length; i++) {
-        const buf = list[i];
+      for (let i = 0; i < list2.length; i++) {
+        const buf = list2[i];
         target.set(buf, offset);
         offset += buf.length;
       }
@@ -4366,14 +4366,14 @@ var require_sender = __commonJS({
        * @param {Function} [cb] Callback
        * @private
        */
-      sendFrame(list, cb) {
-        if (list.length === 2) {
+      sendFrame(list2, cb) {
+        if (list2.length === 2) {
           this._socket.cork();
-          this._socket.write(list[0]);
-          this._socket.write(list[1], cb);
+          this._socket.write(list2[0]);
+          this._socket.write(list2[1], cb);
           this._socket.uncork();
         } else {
-          this._socket.write(list[0], cb);
+          this._socket.write(list2[0], cb);
         }
       }
     };
@@ -6256,8 +6256,8 @@ function buildLogRecord(message, fields, now) {
 import { Buffer as Buffer2 } from "node:buffer";
 var encoder = new TextEncoder();
 var decoder = new TextDecoder("utf-8", { fatal: false });
-function utf8(text) {
-  return encoder.encode(text);
+function utf8(text2) {
+  return encoder.encode(text2);
 }
 function fromUtf8(bytes) {
   return decoder.decode(bytes);
@@ -6265,8 +6265,8 @@ function fromUtf8(bytes) {
 function toBase64(bytes) {
   return Buffer2.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("base64");
 }
-function fromBase64(text) {
-  return new Uint8Array(Buffer2.from(text, "base64"));
+function fromBase64(text2) {
+  return new Uint8Array(Buffer2.from(text2, "base64"));
 }
 function concat(parts) {
   const total = parts.reduce((n, p) => n + p.length, 0);
@@ -6325,11 +6325,11 @@ function seal(key, payload, nonce = randomNonce()) {
     throw new Error(`\u4F1A\u8BDD\u5BC6\u94A5\u5FC5\u987B\u662F ${KEY_BYTES} \u5B57\u8282`);
   if (nonce.length !== NONCE_BYTES)
     throw new Error(`nonce \u5FC5\u987B\u662F ${NONCE_BYTES} \u5B57\u8282`);
-  const text = JSON.stringify(payload);
-  if (text === void 0) {
+  const text2 = JSON.stringify(payload);
+  if (text2 === void 0) {
     throw new Error("\u8F7D\u8377\u65E0\u6CD5 JSON \u5E8F\u5217\u5316\uFF08undefined / \u51FD\u6570 / Symbol\uFF09");
   }
-  const box = import_tweetnacl.default.secretbox(utf8(text), nonce, key);
+  const box = import_tweetnacl.default.secretbox(utf8(text2), nonce, key);
   return { ciphertext: toBase64(concat([nonce, box])) };
 }
 function open(key, record2) {
@@ -15761,8 +15761,8 @@ function ko_default() {
 }
 
 // node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/locales/lt.js
-var capitalizeFirstCharacter = (text) => {
-  return text.charAt(0).toUpperCase() + text.slice(1);
+var capitalizeFirstCharacter = (text2) => {
+  return text2.charAt(0).toUpperCase() + text2.slice(1);
 };
 function getUnitTypeFromNumber(number4) {
   const abs = Math.abs(number4);
@@ -22616,8 +22616,8 @@ var contributors = {
 function aggregateChecks(schema) {
   const agg = {};
   const def = schema._zod.def;
-  const list = schema._zod.traits.has("$ZodCheck") ? [schema, ...def.checks ?? []] : def.checks ?? [];
-  for (const ch of list)
+  const list2 = schema._zod.traits.has("$ZodCheck") ? [schema, ...def.checks ?? []] : def.checks ?? [];
+  for (const ch of list2)
     contributors[ch._zod.def.check]?.(agg, ch._zod.def);
   const bag = schema._zod.bag;
   if (bag.minimum !== void 0)
@@ -27597,14 +27597,14 @@ function decodeBase64(data) {
   const buf = Buffer.from(data, "base64");
   return buf.length > 0 ? buf : null;
 }
-function appendFileNote(text, saved) {
-  if (saved.length === 0) return text;
+function appendFileNote(text2, saved) {
+  if (saved.length === 0) return text2;
   const lines = saved.map((f, i) => f.mediaType ? `${i + 1}. ${f.path}\uFF08${f.mediaType}\uFF09` : `${i + 1}. ${f.path}`);
   const note = `
 
 [\u6587\u4EF6\u9644\u4EF6 ${saved.length} \u4E2A\uFF0C\u5DF2\u5B58\u5230\u672C\u673A]
 ${lines.join("\n")}`;
-  const head = String(text || "");
+  const head = String(text2 || "");
   return head === "" ? note.replace(/^\n\n/, "") : head + note;
 }
 function saveFileAttachments(options) {
@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.191" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.192" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -27794,7 +27794,7 @@ var DeltaWindow = class {
    * 收到一段文本。同一 `messageId` 会继续累加；换了 messageId 就先把上一条冲掉，
    * 保证"一条消息的所有 delta 先于下一条出现"。
    */
-  push(sessionId, messageId2, text, role) {
+  push(sessionId, messageId2, text2, role) {
     const current = this.entries.get(sessionId);
     if (current && current.messageId !== messageId2) {
       if (!current.done) this.complete(sessionId, current.messageId);
@@ -27815,7 +27815,7 @@ var DeltaWindow = class {
       this.entries.set(sessionId, entry);
       entry.timer = this.clock.setTimeout(() => this.flushSession(sessionId), this.options.windowMs);
     }
-    entry.text += text;
+    entry.text += text2;
     if (role) entry.role = role;
     if (entry.text.length >= this.options.maxCharsPerFrame) this.flushSession(sessionId);
   }
@@ -27896,17 +27896,17 @@ var DeltaWindow = class {
    * 修法是让这一片**多带 1 个码元**，把低位代理并进前一片。上界因此变成 `cap + 1`，
    * 仍然远低于中继的帧预算，不影响"上限是为了别顶爆帧"这件事。
    */
-  splitToCap(text) {
+  splitToCap(text2) {
     const cap = this.options.maxCharsPerFrame;
-    if (!Number.isFinite(cap) || cap <= 0 || text.length <= cap) return text.length === 0 ? [] : [text];
+    if (!Number.isFinite(cap) || cap <= 0 || text2.length <= cap) return text2.length === 0 ? [] : [text2];
     const parts = [];
     let at = 0;
-    while (at < text.length) {
-      let end = Math.min(at + cap, text.length);
-      if (end < text.length && isLowSurrogate(text.charCodeAt(end)) && isHighSurrogate(text.charCodeAt(end - 1))) {
+    while (at < text2.length) {
+      let end = Math.min(at + cap, text2.length);
+      if (end < text2.length && isLowSurrogate(text2.charCodeAt(end)) && isHighSurrogate(text2.charCodeAt(end - 1))) {
         end += 1;
       }
-      parts.push(text.slice(at, end));
+      parts.push(text2.slice(at, end));
       at = end;
     }
     return parts;
@@ -27928,13 +27928,13 @@ var DeltaWindow = class {
     this.partCursor.delete(sessionId);
     this.emit({ t: "ev.message_delta", sessionId, messageId: messageId2, delta: "", part, done: true, ...role ? { role } : {} });
   }
-  emitFrame(entry, text, done) {
+  emitFrame(entry, text2, done) {
     this.flushed += 1;
     this.emit({
       t: "ev.message_delta",
       sessionId: entry.sessionId,
       messageId: entry.messageId,
-      delta: text,
+      delta: text2,
       part: entry.part++,
       ...entry.role ? { role: entry.role } : {},
       ...done ? { done } : {}
@@ -28808,10 +28808,10 @@ var HostRuntime = class {
               return;
             }
           }
-          let text = cmd.text;
-          if (text.length > MAX_TEXT_CHARS) {
+          let text2 = cmd.text;
+          if (text2.length > MAX_TEXT_CHARS) {
             reply(false, {
-              message: `\u8FD9\u6761\u6D88\u606F\u592A\u957F\u4E86\uFF08${text.length} \u5B57\uFF0C\u4E0A\u9650 ${MAX_TEXT_CHARS} \u5B57\uFF09\uFF0C\u8BF7\u5206\u51E0\u6761\u53D1`
+              message: `\u8FD9\u6761\u6D88\u606F\u592A\u957F\u4E86\uFF08${text2.length} \u5B57\uFF0C\u4E0A\u9650 ${MAX_TEXT_CHARS} \u5B57\uFF09\uFF0C\u8BF7\u5206\u51E0\u6761\u53D1`
             });
             return;
           }
@@ -28847,10 +28847,10 @@ var HostRuntime = class {
               bytes: savedFiles.saved.reduce((sum, f) => sum + f.bytes, 0),
               dir: savedFiles.dir
             });
-            text = appendFileNote(text, savedFiles.saved);
+            text2 = appendFileNote(text2, savedFiles.saved);
           }
           try {
-            const sent = await this.kernel.sendPrompt(cmd.sessionId, text, imageBlocks);
+            const sent = await this.kernel.sendPrompt(cmd.sessionId, text2, imageBlocks);
             if (!sent.ok) {
               reply(false, { message: sent.message ?? "\u53D1\u9001\u5931\u8D25" });
               return;
@@ -28986,8 +28986,8 @@ var HostRuntime = class {
           return;
         }
         case "cmd.list_subagents": {
-          const list = this.kernel.listSubagents;
-          if (!list) {
+          const list2 = this.kernel.listSubagents;
+          if (!list2) {
             reply(false, { message: "\u4E3B\u673A\u8FD9\u4E00\u4EE3\u4E0D\u652F\u6301\u5B50\u4EE3\u7406\u5217\u8868\uFF08\u5185\u6838\u7AEF\u53E3\u6CA1\u6709 listSubagents \u80FD\u529B\uFF09" });
             return;
           }
@@ -28998,7 +28998,7 @@ var HostRuntime = class {
               return;
             }
           }
-          const items = await list.call(this.kernel, cmd.sessionId, { descendants: cmd.descendants === true });
+          const items = await list2.call(this.kernel, cmd.sessionId, { descendants: cmd.descendants === true });
           if (cmd.lite === true) {
             reply(true, {
               data: { lite: true, count: items.length, running: items.filter((row) => row.status === "running").length }
@@ -29289,7 +29289,7 @@ var HostRuntime = class {
   interactions;
   kernelEvents = createKernelEventHandler({
     window: {
-      push: (sessionId, messageId2, text, role) => this.window.push(sessionId, messageId2, text, role),
+      push: (sessionId, messageId2, text2, role) => this.window.push(sessionId, messageId2, text2, role),
       complete: (sessionId, messageId2, role) => this.window.complete(sessionId, messageId2, role),
       flushSession: (sessionId) => this.window.flushSession(sessionId)
     },
@@ -31296,10 +31296,10 @@ var RelayClient = class {
       return false;
     }
   }
-  onFrame(text) {
-    const frame = parseRelayFrameText(text);
+  onFrame(text2) {
+    const frame = parseRelayFrameText(text2);
     if (!frame) {
-      this.options.log("relay frame rejected", { bytes: text.length });
+      this.options.log("relay frame rejected", { bytes: text2.length });
       return;
     }
     switch (frame.t) {
@@ -31829,10 +31829,10 @@ function createServicesKernel(services, options) {
     }
   }
   function firstLiveAgent() {
-    const list = fn(services.agents, "list");
-    if (list) {
+    const list2 = fn(services.agents, "list");
+    if (list2) {
       try {
-        const all = list.call(services.agents);
+        const all = list2.call(services.agents);
         if (Array.isArray(all) && all.length) return all[0];
       } catch {
       }
@@ -32019,8 +32019,8 @@ function createServicesKernel(services, options) {
       "user.question/request": "\u7B49\u5F85\u56DE\u7B54",
       "user-questions/request": "\u7B49\u5F85\u56DE\u7B54"
     };
-    const text = known[type];
-    if (text) subagentActivity.set(sessionId, { text, at: now });
+    const text2 = known[type];
+    if (text2) subagentActivity.set(sessionId, { text: text2, at: now });
   }
   async function avatarManifest() {
     const dir = options.avatarDir;
@@ -32071,10 +32071,10 @@ function createServicesKernel(services, options) {
       const data = event?.data ?? {};
       const content = Array.isArray(data.content) ? data.content : [];
       for (const block of content) {
-        const text = block && typeof block === "object" && typeof block.text === "string" ? String(block.text).trim() : "";
-        if (text === "") continue;
-        if (TASK_NOISE.some((pattern) => pattern.test(text))) continue;
-        return text.replace(/\s+/g, " ").slice(0, 160);
+        const text2 = block && typeof block === "object" && typeof block.text === "string" ? String(block.text).trim() : "";
+        if (text2 === "") continue;
+        if (TASK_NOISE.some((pattern) => pattern.test(text2))) continue;
+        return text2.replace(/\s+/g, " ").slice(0, 160);
       }
     }
     return void 0;
@@ -32160,12 +32160,12 @@ function createServicesKernel(services, options) {
       lastError = messageOf(error62).slice(0, 120);
     }
     const read = async (name2, directOnly = false) => {
-      const list = call(name2);
-      if (!list) {
+      const list2 = call(name2);
+      if (!list2) {
         lastError = lastError ?? `${name2} \u4E0D\u5728 subagents \u670D\u52A1\u4E0A`;
         return false;
       }
-      const raw = await withTimeout(Promise.resolve(list.call(service, parentSessionId)), 4e3);
+      const raw = await withTimeout(Promise.resolve(list2.call(service, parentSessionId)), 4e3);
       const rows = asRows(raw);
       if (rows === void 0) {
         lastError = lastError ?? `${name2} \u8FD4\u56DE\u7684\u5F62\u72B6\u4E0D\u8BA4\u8BC6\uFF1A${Object.keys(raw ?? {}).slice(0, 8).join(",") || typeof raw}`;
@@ -32206,9 +32206,9 @@ function createServicesKernel(services, options) {
     const call = (name2) => fn(service, name2);
     try {
       if (descendants) {
-        const list2 = call("listDescendants");
-        if (list2) {
-          const rows = await withTimeout(Promise.resolve(list2.call(service, parentSessionId)), 8e3);
+        const list3 = call("listDescendants");
+        if (list3) {
+          const rows = await withTimeout(Promise.resolve(list3.call(service, parentSessionId)), 8e3);
           for (const row of rows ?? []) {
             if (typeof row?.id === "string" && typeof row.label === "string" && row.label.trim() !== "") {
               labels.set(row.id, row.label.trim());
@@ -32217,9 +32217,9 @@ function createServicesKernel(services, options) {
           if (labels.size > 0) return labels;
         }
       }
-      const list = call("listChildren");
-      if (list) {
-        const rows = await withTimeout(Promise.resolve(list.call(service, parentSessionId)), 8e3);
+      const list2 = call("listChildren");
+      if (list2) {
+        const rows = await withTimeout(Promise.resolve(list2.call(service, parentSessionId)), 8e3);
         for (const row of rows ?? []) {
           if (typeof row?.id === "string" && typeof row.label === "string" && row.label.trim() !== "") {
             labels.set(row.id, row.label.trim());
@@ -32328,9 +32328,9 @@ function createServicesKernel(services, options) {
     for (const row of records) {
       const parent = typeof row.header?.parentSession === "string" ? row.header.parentSession : void 0;
       if (!parent) continue;
-      const list = childrenOf.get(parent) ?? [];
-      list.push(row);
-      childrenOf.set(parent, list);
+      const list2 = childrenOf.get(parent) ?? [];
+      list2.push(row);
+      childrenOf.set(parent, list2);
     }
     const targets = [];
     const collect = (id) => {
@@ -32660,9 +32660,9 @@ function createServicesKernel(services, options) {
       const decoded = decodeImageBase64(one?.data);
       if (!decoded) return { ok: false, message: `\u7B2C ${index + 1} \u5F20\u56FE\u7247\u7684\u6570\u636E\u4E0D\u662F\u5408\u6CD5\u7684 base64` };
       const mime = sniffImageMediaType(decoded.bytes) ?? normalizeMediaType(one?.mimeType) ?? "image/png";
-      let text = "";
+      let text2 = "";
       try {
-        text = String(
+        text2 = String(
           await withTimeout(
             Promise.resolve(recognize.call(vision, { base64: decoded.data, mime })),
             RECOGNIZE_TIMEOUT_DEFAULT
@@ -32671,16 +32671,16 @@ function createServicesKernel(services, options) {
       } catch (error62) {
         return { ok: false, message: `\u7B2C ${index + 1} \u5F20\u8BC6\u56FE\u5931\u8D25\uFF1A${messageOf(error62)}` };
       }
-      if (text.trim() === "") return { ok: false, message: `\u7B2C ${index + 1} \u5F20\u8BC6\u56FE\u8FD4\u56DE\u4E86\u7A7A\u6587\u672C` };
+      if (text2.trim() === "") return { ok: false, message: `\u7B2C ${index + 1} \u5F20\u8BC6\u56FE\u8FD4\u56DE\u4E86\u7A7A\u6587\u672C` };
       parts.push(
         attachments.length > 1 ? `\u3010\u56FE\u7247\u8BC6\u522B\xB7\u7B2C${index + 1}\u5F20\u3011
-${text.trim()}` : `\u3010\u56FE\u7247\u8BC6\u522B\u3011
-${text.trim()}`
+${text2.trim()}` : `\u3010\u56FE\u7247\u8BC6\u522B\u3011
+${text2.trim()}`
       );
     }
     return { ok: true, text: parts.join("\n\n") };
   }
-  async function sendPrompt(sessionId, text, attachments = []) {
+  async function sendPrompt(sessionId, text2, attachments = []) {
     const agent = liveAgent(sessionId);
     if (!agent) return { ok: false, message: `\u4F1A\u8BDD\u6CA1\u6709\u6D3B\u7684 agent\uFF08agents.get(${sessionId}) \u4E3A\u7A7A\uFF0C\u8BF7\u5148\u6062\u590D\u4F1A\u8BDD\uFF09` };
     if (!currentSelection()) {
@@ -32691,7 +32691,7 @@ ${text.trim()}`
     if (!followup && !steer) {
       return { ok: false, message: `agent \u65E2\u6CA1\u6709 followup \u4E5F\u6CA1\u6709 steer\uFF08keys=[${shapeOf(agent)}]\uFF09` };
     }
-    const head = String(text || "").trim();
+    const head = String(text2 || "").trim();
     const content = [];
     if (head !== "") content.push({ type: "text", text: head });
     if (attachments.length === 0) {
@@ -32864,11 +32864,11 @@ ${head}`;
       }
       return { ok: true };
     } catch (error62) {
-      const text = messageOf(error62);
-      if (/WorkspaceActiveSessionError|active session/i.test(text)) {
+      const text2 = messageOf(error62);
+      if (/WorkspaceActiveSessionError|active session/i.test(text2)) {
         return { ok: false, message: "\u4F1A\u8BDD\u6B63\u5728\u8FD0\u884C\uFF0C\u4E0D\u80FD\u5F52\u6863\u3002\u8BF7\u5148\u5728\u7535\u8111\u4E0A\u8BA9\u5B83\u8DD1\u5B8C" };
       }
-      return { ok: false, message: `${archived ? "\u5F52\u6863" : "\u53D6\u6D88\u5F52\u6863"}\u4F1A\u8BDD\u5931\u8D25\uFF1A${text}` };
+      return { ok: false, message: `${archived ? "\u5F52\u6863" : "\u53D6\u6D88\u5F52\u6863"}\u4F1A\u8BDD\u5931\u8D25\uFF1A${text2}` };
     }
   }
   async function renameSession(sessionId, title) {
@@ -33391,7 +33391,7 @@ ${head}`;
   const OPTION_TEXT_KEYS = ["label", "text", "title", "value", "name"];
   function mapQuestion(item, index) {
     const rawOptions = Array.isArray(item.options) ? item.options : [];
-    const text = firstText(item, QUESTION_TEXT_KEYS) || "\u7B2C " + String(index + 1) + " \u9898";
+    const text2 = firstText(item, QUESTION_TEXT_KEYS) || "\u7B2C " + String(index + 1) + " \u9898";
     const options2 = rawOptions.map((option, optionIndex) => ({
       // 平台选项只有 label(没有 id),所以 id 由这里稳定生成:
       // 手机上回传 id,我们再映射回 label 交给平台(见 core/runtime.ts)。
@@ -33403,7 +33403,7 @@ ${head}`;
       // 否则**整帧** question_request 会被 zod 拒掉并静默丢弃 —— 手机上永远不弹这张卡，
       // 而主机这边记着 questionsCalls=1 / no-answer，两头对不上账（题面那两处同理，见 firstText）。
       id: firstText(item, ["id"]) || "q" + String(index + 1),
-      question: text,
+      question: text2,
       ...item.multiSelect === true ? { multi: true } : {},
       // 没有可选项就不带这个键:手机把空数组渲染成一张只有输入框的卡,
       // 与'有选项但都不可选'在用户眼里一模一样。
@@ -33596,13 +33596,13 @@ function sessionEventKernelEvents(input2) {
     case "turn/start":
       return [{ kind: "run-state", sessionId, state: "running" }];
     case "assistant/message": {
-      const text = stripToolCallXml(textOf(data));
+      const text2 = stripToolCallXml(textOf(data));
       return [
         {
           kind: "delta",
           sessionId,
           messageId: messageIdOf(data, input2.seq),
-          text,
+          text: text2,
           role: "assistant",
           done: true
         }
@@ -33924,15 +33924,15 @@ function messageIdOf(data, seq) {
 }
 var TOOL_CALL_BLOCK = /<tool_call>\s*<function=[\s\S]*?<\/tool_call>/g;
 var TOOL_CALL_UNCLOSED = /<tool_call>\s*<function=[\s\S]*$/;
-function stripToolCallXml(text) {
-  const stripped = text.replace(TOOL_CALL_BLOCK, "").replace(TOOL_CALL_UNCLOSED, "");
+function stripToolCallXml(text2) {
+  const stripped = text2.replace(TOOL_CALL_BLOCK, "").replace(TOOL_CALL_UNCLOSED, "");
   return stripped.trim() === "" ? "" : stripped;
 }
 var KERNEL_IMAGE_MEDIA_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 function normalizeMediaType(raw) {
-  const text = String(raw ?? "").trim().toLowerCase().split(";")[0].trim();
-  if (text === "image/jpg") return "image/jpeg";
-  return KERNEL_IMAGE_MEDIA_TYPES.includes(text) ? text : void 0;
+  const text2 = String(raw ?? "").trim().toLowerCase().split(";")[0].trim();
+  if (text2 === "image/jpg") return "image/jpeg";
+  return KERNEL_IMAGE_MEDIA_TYPES.includes(text2) ? text2 : void 0;
 }
 function sniffImageMediaType(bytes) {
   if (bytes.length >= 8 && bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71) {
@@ -33946,16 +33946,16 @@ function sniffImageMediaType(bytes) {
   return void 0;
 }
 function decodeImageBase64(raw) {
-  let text = String(raw ?? "").trim();
-  if (/^data:/i.test(text)) {
-    const comma = text.indexOf(",");
+  let text2 = String(raw ?? "").trim();
+  if (/^data:/i.test(text2)) {
+    const comma = text2.indexOf(",");
     if (comma < 0) return void 0;
-    text = text.slice(comma + 1);
+    text2 = text2.slice(comma + 1);
   }
-  text = text.replace(/\s+/g, "");
-  if (text === "" || !/^[A-Za-z0-9+/]+={0,2}$/.test(text)) return void 0;
-  const bytes = Buffer.from(text, "base64");
-  if (bytes.length === 0 || bytes.toString("base64") !== text) return void 0;
+  text2 = text2.replace(/\s+/g, "");
+  if (text2 === "" || !/^[A-Za-z0-9+/]+={0,2}$/.test(text2)) return void 0;
+  const bytes = Buffer.from(text2, "base64");
+  if (bytes.length === 0 || bytes.toString("base64") !== text2) return void 0;
   return { data: bytes.toString("base64"), bytes };
 }
 function prepareImageParts(attachments) {
@@ -34005,8 +34005,8 @@ function tryParseJson(value) {
     return void 0;
   }
 }
-function oneLine(text) {
-  const flat = text.replace(/\s+/g, " ").trim();
+function oneLine(text2) {
+  const flat = text2.replace(/\s+/g, " ").trim();
   return flat.length > 120 ? `${flat.slice(0, 120)}\u2026` : flat;
 }
 function readableText(value) {
@@ -34030,9 +34030,9 @@ function readableText(value) {
   return safeJson(value);
 }
 function previewOf(value) {
-  const text = readableText(value);
-  if (!text) return void 0;
-  return text.length > 200 ? `${text.slice(0, 200)}\u2026` : text;
+  const text2 = readableText(value);
+  if (!text2) return void 0;
+  return text2.length > 200 ? `${text2.slice(0, 200)}\u2026` : text2;
 }
 function safeJson(value) {
   try {
@@ -34715,8 +34715,8 @@ async function readJsonBody(request) {
     });
     request.on("end", () => {
       try {
-        const text = Buffer.concat(chunks).toString("utf8").trim();
-        finish(text === "" ? {} : JSON.parse(text));
+        const text2 = Buffer.concat(chunks).toString("utf8").trim();
+        finish(text2 === "" ? {} : JSON.parse(text2));
       } catch {
         finish(void 0);
       }
@@ -34813,8 +34813,8 @@ function readJson(request) {
     });
     request.on("end", () => {
       try {
-        const text = Buffer.concat(chunks).toString("utf8").trim();
-        finish(text === "" ? {} : JSON.parse(text));
+        const text2 = Buffer.concat(chunks).toString("utf8").trim();
+        finish(text2 === "" ? {} : JSON.parse(text2));
       } catch {
         finish(void 0);
       }
@@ -35675,8 +35675,8 @@ function writeStore(store) {
 function readPersonaFile(ctx, file2) {
   const target = path12.resolve(file2);
   try {
-    const text = fs4.readFileSync(target, "utf8").trim();
-    return text.length > 0 ? text : void 0;
+    const text2 = fs4.readFileSync(target, "utf8").trim();
+    return text2.length > 0 ? text2 : void 0;
   } catch (error62) {
     loggerOf(ctx)?.warn?.(`\u4EBA\u8BBE\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25\uFF1A${target}\uFF08${error62?.message ?? error62}\uFF09`);
     return void 0;
@@ -35689,10 +35689,10 @@ function configPersonaOf(ctx, config2) {
   }
   const file2 = typeof config2.personaFile === "string" ? config2.personaFile.trim() : "";
   if (file2.length > 0) {
-    const text = readPersonaFile(ctx, file2);
-    if (text !== void 0) {
+    const text2 = readPersonaFile(ctx, file2);
+    if (text2 !== void 0) {
       const base = path12.basename(path12.resolve(file2));
-      return { id: "config", name: base.replace(/\.(md|markdown|txt)$/i, ""), source: "config", text, file: path12.resolve(file2) };
+      return { id: "config", name: base.replace(/\.(md|markdown|txt)$/i, ""), source: "config", text: text2, file: path12.resolve(file2) };
     }
   }
   return void 0;
@@ -35748,7 +35748,7 @@ function snapshotOf(config2, configPersona, store, order, runtime = {}) {
   const mode = modeOf(store);
   const configEnabled = config2.enabled !== false;
   const active = configEnabled && current !== void 0 && current.enabled;
-  const text = active ? current.text : "";
+  const text2 = active ? current.text : "";
   const suffixText = typeof config2.suffix === "string" ? config2.suffix : "";
   const suffixConfigured = suffixText.trim().length > 0;
   const suffixChars = configEnabled ? suffixText.length : 0;
@@ -35793,22 +35793,22 @@ function snapshotOf(config2, configPersona, store, order, runtime = {}) {
     section: PERSONA_SECTION,
     order,
     // 主段落正文字数（保持原语义）
-    chars: text.length,
+    chars: text2.length,
     // 实际注入量 = 主段落 + suffix 段落；分量也各自给出，便于界面分列显示。
-    totalChars: text.length + suffixChars,
+    totalChars: text2.length + suffixChars,
     /** 体积守卫状态：超阈值只提示，截断与否看开关。 */
     guard: {
       threshold: CHARS_WARN_THRESHOLD,
-      warn: text.length > CHARS_WARN_THRESHOLD,
+      warn: text2.length > CHARS_WARN_THRESHOLD,
       truncate: {
         enabled: store.truncate.enabled === true,
         max: store.truncate.max,
-        applied: store.truncate.enabled === true && text.length > store.truncate.max
+        applied: store.truncate.enabled === true && text2.length > store.truncate.max
       }
     },
     /** 时间差段已下线（192）：字段不再返回，界面按「无此段」处理。 */
     clock: null,
-    totalInjectionChars: text.length + suffixChars,
+    totalInjectionChars: text2.length + suffixChars,
     suffix: {
       configured: suffixConfigured,
       chars: suffixChars,
@@ -35889,15 +35889,15 @@ function mutatePersona(action, config2, configPersona, store, sessions) {
       break;
     }
     case "import": {
-      const text = typeof payload.text === "string" ? payload.text.trim() : "";
-      if (text.length === 0) return { ok: false, error: "\u4EBA\u8BBE\u6B63\u6587\u4E0D\u80FD\u4E3A\u7A7A" };
-      if (text.length > MAX_PERSONA_CHARS) return { ok: false, error: `\u4EBA\u8BBE\u6B63\u6587\u4E0D\u80FD\u8D85\u8FC7 ${MAX_PERSONA_CHARS} \u4E2A\u5B57\u7B26` };
+      const text2 = typeof payload.text === "string" ? payload.text.trim() : "";
+      if (text2.length === 0) return { ok: false, error: "\u4EBA\u8BBE\u6B63\u6587\u4E0D\u80FD\u4E3A\u7A7A" };
+      if (text2.length > MAX_PERSONA_CHARS) return { ok: false, error: `\u4EBA\u8BBE\u6B63\u6587\u4E0D\u80FD\u8D85\u8FC7 ${MAX_PERSONA_CHARS} \u4E2A\u5B57\u7B26` };
       const named = validateName(payload.name, catalog);
       if (named.error) return { ok: false, error: named.error };
       store.personas.push({
         id: nextImportedId(store),
         name: named.name,
-        text,
+        text: text2,
         createdAt: (/* @__PURE__ */ new Date()).toISOString()
       });
       break;
@@ -36107,11 +36107,11 @@ function apply(ctx, config2, extra) {
     });
     return { catalog, persona: hit.persona, source: hit.source };
   };
-  const applyTruncate = (text) => {
+  const applyTruncate = (text2) => {
     const limit = store.truncate;
-    if (!limit || limit.enabled !== true) return text;
+    if (!limit || limit.enabled !== true) return text2;
     const max = Math.floor(Number(limit.max));
-    return Number.isFinite(max) && max > 0 && text.length > max ? text.slice(0, max) : text;
+    return Number.isFinite(max) && max > 0 && text2.length > max ? text2.slice(0, max) : text2;
   };
   const lastPersonaRef = { id: null };
   const notePersona = (persona) => {
@@ -36316,8 +36316,8 @@ function apply(ctx, config2, extra) {
             const { persona, source } = resolveFor(view);
             const on = resolved.enabled !== false;
             const sections = sectionDefs.map((def) => {
-              const text = def.name === PERSONA_SECTION ? on && persona && persona.enabled ? applyTruncate(persona.text) : "" : def.preview ? def.preview(persona) : String(def.text);
-              return { name: def.name, order: def.order, chars: text.length, text };
+              const text2 = def.name === PERSONA_SECTION ? on && persona && persona.enabled ? applyTruncate(persona.text) : "" : def.preview ? def.preview(persona) : String(def.text);
+              return { name: def.name, order: def.order, chars: text2.length, text: text2 };
             });
             writeJson(response, 200, {
               ok: true,
@@ -36560,9 +36560,9 @@ function subagentsArchiveHandler(deps) {
       const doneIds = results.filter((row) => row.ok).map((row) => row.sessionId);
       const parent = typeof body.sessionId === "string" ? body.sessionId.trim() : "";
       if (archived && body.auto === true && doneIds.length > 0 && parent !== "") {
-        const text = "\u3010\u6D3E\u6D3B\u52A9\u624B\xB7\u81EA\u52A8\u5F52\u6863\u3011\u9762\u677F\u521A\u81EA\u52A8\u5F52\u6863\u4E86 " + String(doneIds.length) + " \u4E2A\u300C\u771F\u7684\u95F2\u7F6E\u8D85\u8FC7\u9608\u503C\u300D\u7684\u5B50\u4EE3\u7406\uFF1A" + doneIds.slice(0, 12).join("\u3001") + (doneIds.length > 12 ? "\u2026 \u7B49 " + String(doneIds.length) + " \u4E2A" : "") + "\u3002\u5B83\u4EEC\u5DF2\u7ECF\u4E0D\u5728 list_agents \u7684\u6B63\u5E38\u5217\u8868\u91CC\u4E86\u2014\u2014\u8981\u63A5\u7740\u7528\uFF0C\u5148 subagent_archive({ ids: [...], unarchive: true }) \u653E\u56DE\u6765\u518D\u6D3E\u6D3B\uFF0C\u522B\u5BF9\u7740\u540D\u5B57\u4E00\u76F4 send_message\uFF08\u53D1\u51FA\u53BB\u6CA1\u4EBA\u8DD1\uFF09\u3002";
+        const text2 = "\u3010\u6D3E\u6D3B\u52A9\u624B\xB7\u81EA\u52A8\u5F52\u6863\u3011\u9762\u677F\u521A\u81EA\u52A8\u5F52\u6863\u4E86 " + String(doneIds.length) + " \u4E2A\u300C\u771F\u7684\u95F2\u7F6E\u8D85\u8FC7\u9608\u503C\u300D\u7684\u5B50\u4EE3\u7406\uFF1A" + doneIds.slice(0, 12).join("\u3001") + (doneIds.length > 12 ? "\u2026 \u7B49 " + String(doneIds.length) + " \u4E2A" : "") + "\u3002\u5B83\u4EEC\u5DF2\u7ECF\u4E0D\u5728 list_agents \u7684\u6B63\u5E38\u5217\u8868\u91CC\u4E86\u2014\u2014\u8981\u63A5\u7740\u7528\uFF0C\u5148 subagent_archive({ ids: [...], unarchive: true }) \u653E\u56DE\u6765\u518D\u6D3E\u6D3B\uFF0C\u522B\u5BF9\u7740\u540D\u5B57\u4E00\u76F4 send_message\uFF08\u53D1\u51FA\u53BB\u6CA1\u4EBA\u8DD1\uFF09\u3002";
         try {
-          if (deps.notify) await Promise.resolve(deps.notify(parent, text));
+          if (deps.notify) await Promise.resolve(deps.notify(parent, text2));
           else deps.log("\u81EA\u52A8\u5F52\u6863\uFF1A\u8FD9\u53F0\u4E3B\u673A\u6CA1\u6709 notify \u901A\u9053\uFF0C\u56DE\u6267\u6CA1\u9001\u5230\u7236\u4F1A\u8BDD", { count: doneIds.length });
         } catch (error62) {
           deps.log("\u81EA\u52A8\u5F52\u6863\u56DE\u6267\u6295\u9012\u5931\u8D25\uFF08\u5F52\u6863\u672C\u8EAB\u5DF2\u751F\u6548\uFF09", {
@@ -36735,8 +36735,8 @@ function writeFileOf(file2, entries) {
     return false;
   }
 }
-function escapeLine(text) {
-  return String(text).replace(/\s+/g, " ").trim();
+function escapeLine(text2) {
+  return String(text2).replace(/\s+/g, " ").trim();
 }
 function formatEntryLine(entry, withDate) {
   const level = entry.importance === 3 ? "[\u5173\u952E]" : entry.importance === 2 ? "[\u91CD\u8981]" : "[\u666E\u901A]";
@@ -36771,8 +36771,8 @@ function createMemoryService(dshHome, budget = DEFAULT_MEMORY_BUDGET) {
     list(personaId) {
       return sortEntries(readFileOf(memoryFile(dir, personaId)).entries);
     },
-    add(personaId, text, options) {
-      const value = escapeLine(text).slice(0, MAX_ENTRY_CHARS);
+    add(personaId, text2, options) {
+      const value = escapeLine(text2).slice(0, MAX_ENTRY_CHARS);
       if (value === "") return { ok: false, error: "\u8BB0\u5FC6\u5185\u5BB9\u4E0D\u80FD\u4E3A\u7A7A" };
       const file2 = memoryFile(dir, personaId);
       const entries = readFileOf(file2).entries;
@@ -36855,8 +36855,8 @@ function normalizeSubagentsConfig(raw) {
 }
 function readSubagentsConfig(file2) {
   try {
-    const text = fs6.readFileSync(file2, "utf8");
-    return normalizeSubagentsConfig(JSON.parse(text));
+    const text2 = fs6.readFileSync(file2, "utf8");
+    return normalizeSubagentsConfig(JSON.parse(text2));
   } catch {
     return { ...DEFAULT_CONFIG2 };
   }
@@ -36876,15 +36876,15 @@ function writeSubagentsConfig(file2, patch) {
 
 // src/subagents/pusher.ts
 function createGuidancePusher(getAgents) {
-  return async function push(text, summary2, onlyId) {
+  return async function push(text2, summary2, onlyId) {
     const result2 = { total: 0, pushed: 0, failed: 0, errors: [] };
     const service = getAgents();
-    const list = service && typeof service.list === "function" ? service.list() ?? [] : [];
-    const all = Array.isArray(list) ? list : [];
+    const list2 = service && typeof service.list === "function" ? service.list() ?? [] : [];
+    const all = Array.isArray(list2) ? list2 : [];
     const agents = onlyId !== void 0 && onlyId !== "" ? all.filter((agent) => typeof agent?.id === "string" && agent.id === onlyId) : all;
     result2.total = agents.length;
     const body = `\u3010\u7CFB\u7EDF\u63A8\u9001\xB7\u5927\u80A5\u9C7C\u63D2\u4EF6\u3011${summary2}
-${text}
+${text2}
 \uFF08\u4EE5\u4E0A\u89C4\u8303\u7531\u63D2\u4EF6\u63A8\u9001\u5230\u672C\u4F1A\u8BDD\uFF0C\u540E\u7EED\u8BF7\u9075\u5B88\uFF1B\u8FD9\u662F\u7CFB\u7EDF\u63A8\u9001\uFF0C\u4E0D\u662F\u7528\u6237\u53D1\u8A00\u3002\uFF09`;
     for (const agent of agents) {
       if (!agent || typeof agent.inject !== "function") {
@@ -37074,16 +37074,16 @@ function startSubagents(ctx, input2) {
       return void 0;
     }
   });
-  const notifySession = async (sessionId, text) => {
-    if (sessionId === "" || text === "") return;
+  const notifySession = async (sessionId, text2) => {
+    if (sessionId === "" || text2 === "") return;
     let service;
     try {
       service = ctx.get?.("agents", true);
     } catch {
       service = void 0;
     }
-    const list = service && typeof service.list === "function" ? service.list() ?? [] : [];
-    const agent = (Array.isArray(list) ? list : []).find(
+    const list2 = service && typeof service.list === "function" ? service.list() ?? [] : [];
+    const agent = (Array.isArray(list2) ? list2 : []).find(
       (one) => typeof one?.id === "string" && one.id === sessionId
     );
     if (!agent || typeof agent.inject !== "function") {
@@ -37094,7 +37094,7 @@ function startSubagents(ctx, input2) {
     agent.inject({
       id: globalThis.crypto?.randomUUID?.() ?? `msg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`,
       role: "user",
-      content: [{ type: "text", text }],
+      content: [{ type: "text", text: text2 }],
       source: { kind: "user" }
     });
     probe.notify = "injected";
@@ -37117,9 +37117,9 @@ function startSubagents(ctx, input2) {
       const merged = { total: 0, pushed: 0, failed: 0, errors: [] };
       const targets = which === "both" ? ["subagent", "xyq"] : [which];
       for (const target of targets) {
-        const text = target === "subagent" && mode !== void 0 ? subagentGuidance(mode) : guidanceTexts[target];
+        const text2 = target === "subagent" && mode !== void 0 ? subagentGuidance(mode) : guidanceTexts[target];
         const one = await pusher(
-          text,
+          text2,
           target === "subagent" ? "\u6D3E\u6D3B\u89C4\u8303\uFF08\u5B50\u4EE3\u7406\u76D1\u89C6\u5668\uFF09" : "\u5C0F\u4E91\u96C0\u5DE5\u5177\u4F7F\u7528\u8BF4\u660E",
           sessionId
         );
@@ -37759,10 +37759,10 @@ var BRANCH_SECTIONS = [
 ];
 var NEEDS_ENTRY = ["\u672A\u5B8C\u6210 / \u4E0B\u4E00\u6B65", "\u672A\u5B8C\u6210"];
 var VAGUE = ["\u89C1\u4E4B\u524D\u5BF9\u8BDD", "\u540E\u9762\u518D\u770B", "\u89C6\u60C5\u51B5", "\u8DD1\u901A\u5373\u53EF", "\u5927\u6982\u5DEE\u4E0D\u591A", "\u7EC6\u8282\u89C1\u4E0A\u6587"];
-function splitSections(text) {
+function splitSections(text2) {
   const out = [];
   let current;
-  for (const rawLine of text.split(/\r?\n/)) {
+  for (const rawLine of text2.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (line.startsWith("## ")) {
       const title = line.slice(3).trim();
@@ -37792,9 +37792,9 @@ function hasEntry(line) {
 function bulletLines(body) {
   return body.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^([-*+]|\d+[.)])\s+/.test(line)).map((line) => line.replace(/^([-*+]|\d+[.)])\s+/, ""));
 }
-function checkHandoffDoc(text, kind) {
+function checkHandoffDoc(text2, kind) {
   const problems = [];
-  const sections = splitSections(text);
+  const sections = splitSections(text2);
   if (sections.length === 0) {
     problems.push("\u6574\u7BC7\u6CA1\u6709 Markdown \u5C0F\u8282\uFF08\u5FC5\u987B\u662F `## \u5C0F\u8282\u540D` \u5F00\u5934\u7684\u7ED3\u6784\uFF09\u3002");
     return { ok: false, problems };
@@ -37837,7 +37837,7 @@ function checkHandoffDoc(text, kind) {
     }
   }
   for (const word of VAGUE) {
-    if (text.includes(word)) problems.push("\u51FA\u73B0\u542B\u7CCA\u8BDD\u300C" + word + "\u300D\uFF1A\u6362\u6210\u5177\u4F53\u5224\u636E\uFF08\u8DD1\u4EC0\u4E48\u547D\u4EE4\u3001\u8F93\u51FA\u8BE5\u662F\u4EC0\u4E48\uFF09\u3002");
+    if (text2.includes(word)) problems.push("\u51FA\u73B0\u542B\u7CCA\u8BDD\u300C" + word + "\u300D\uFF1A\u6362\u6210\u5177\u4F53\u5224\u636E\uFF08\u8DD1\u4EC0\u4E48\u547D\u4EE4\u3001\u8F93\u51FA\u8BE5\u662F\u4EC0\u4E48\uFF09\u3002");
   }
   return { ok: problems.length === 0, problems: problems.slice(0, 8) };
 }
@@ -38002,14 +38002,14 @@ function imagesDirRoot() {
   return imagesRoot;
 }
 function saveImages(groupId, images) {
-  const list = (images ?? []).filter((one) => typeof one === "string" && one.trim() !== "");
-  if (list.length === 0) return { ok: true, paths: [], images: [] };
-  if (list.length > 3) return { ok: false, message: "\u4E00\u6761\u6D88\u606F\u6700\u591A\u5E26 3 \u5F20\u56FE\u3002" };
+  const list2 = (images ?? []).filter((one) => typeof one === "string" && one.trim() !== "");
+  if (list2.length === 0) return { ok: true, paths: [], images: [] };
+  if (list2.length > 3) return { ok: false, message: "\u4E00\u6761\u6D88\u606F\u6700\u591A\u5E26 3 \u5F20\u56FE\u3002" };
   const dir = path18.join(imagesDirRoot(), groupId);
   ensureDir2(dir);
   const paths = [];
   const out = [];
-  for (const [index, raw] of list.entries()) {
+  for (const [index, raw] of list2.entries()) {
     const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=\s]+)$/.exec(String(raw).trim());
     if (match === null) return { ok: false, message: "\u7B2C " + (index + 1) + " \u5F20\u4E0D\u662F png/jpeg/webp \u7684 data URL" };
     const mimeType = match[1];
@@ -38091,8 +38091,8 @@ function rosterLine(group, titleOf) {
     return crown + name2 + role;
   }).join("\u3001");
 }
-function normalizeAnnouncement(text) {
-  const raw = typeof text === "string" ? text : "";
+function normalizeAnnouncement(text2) {
+  const raw = typeof text2 === "string" ? text2 : "";
   const trimmed = raw.replace(/\r\n/g, "\n").trim();
   if (trimmed === "") return "";
   return trimmed.length > MAX_ANNOUNCEMENT_CHARS ? trimmed.slice(0, MAX_ANNOUNCEMENT_CHARS) : trimmed;
@@ -38103,8 +38103,8 @@ function announcementBlock(group, brief = false) {
   if (brief !== true || body.length <= ANNOUNCEMENT_BRIEF_CHARS) return "\u3010\u7FA4\u516C\u544A\u3011" + body;
   return "\u3010\u7FA4\u516C\u544A\u3011" + body.slice(0, ANNOUNCEMENT_BRIEF_CHARS) + ANNOUNCEMENT_BRIEF_HINT;
 }
-function summarize(text) {
-  const raw = String(text ?? "");
+function summarize(text2) {
+  const raw = String(text2 ?? "");
   const firstLine2 = raw.split(/\r?\n/).map((line) => line.trim()).find((line) => line !== "") ?? "";
   const matched = /^(?:摘要|summary)\s*[:：]\s*(.+)$/i.exec(firstLine2);
   if (matched !== null) {
@@ -38114,7 +38114,7 @@ function summarize(text) {
   const flat = raw.replace(/\s+/g, " ").trim();
   return flat.slice(0, 25);
 }
-function deliveryText(group, from, text, others, titleOf, recipient, brief, sectionReady) {
+function deliveryText(group, from, text2, others, titleOf, recipient, brief, sectionReady) {
   const peers = others.filter((sessionId) => sessionId !== from && sessionId !== recipient).map((sessionId) => titleOf?.(sessionId)?.trim() || shortId2(sessionId));
   const ownerLabel = group.ownerSessionId === void 0 ? "" : titleOf?.(group.ownerSessionId)?.trim() || shortId2(group.ownerSessionId);
   const isBriefTail = brief === true || sectionReady === true;
@@ -38123,7 +38123,7 @@ function deliveryText(group, from, text, others, titleOf, recipient, brief, sect
   if (isBriefTail) {
     return [
       "\u3010\u7FA4 " + group.name + " \xB7 \u6765\u81EA " + (from === "user" ? "\u7528\u6237" : shortId2(from)) + "\u3011",
-      text.trim(),
+      text2.trim(),
       "\u6210\u5458\uFF1A" + rosterLine(group, titleOf) + (ownerLabel === "" ? "" : "\uFF5C\u7FA4\u4E3B " + ownerLabel),
       ...announcementLines,
       ECHO_DISCIPLINE_BRIEF
@@ -38131,7 +38131,7 @@ function deliveryText(group, from, text, others, titleOf, recipient, brief, sect
   }
   return [
     "\u3010\u7FA4 " + group.name + " \xB7 " + group.id + " \xB7 \u6765\u81EA " + (from === "user" ? "\u7528\u6237" : shortId2(from)) + "\u3011",
-    text.trim(),
+    text2.trim(),
     "",
     "\u7FA4\u6210\u5458\uFF1A" + rosterLine(group, titleOf) + (ownerLabel === "" ? "" : "\uFF5C\u7FA4\u4E3B " + ownerLabel),
     ...announcementLines,
@@ -38184,7 +38184,7 @@ function memberNotice(group, subject, action, titleOf) {
     "\u73B0\u5728\u7684\u6210\u5458\uFF1A" + rosterLine(group, titleOf)
   ].join("\n");
 }
-function dispatchText(group, asked, text, titleOf) {
+function dispatchText(group, asked, text2, titleOf) {
   const names = asked.map((id) => {
     const title = titleOf?.(id)?.trim();
     return title !== void 0 && title !== "" ? title : shortId2(id);
@@ -38193,7 +38193,7 @@ function dispatchText(group, asked, text, titleOf) {
     "\u3010\u5206\u5DE5\u8BF7\u6C42 \xB7 " + group.name + " \xB7 " + group.id + "\u3011",
     "\u7528\u6237 @ \u4E86\uFF1A" + names.join("\u3001"),
     "",
-    "\u539F\u8BDD\uFF1A" + text.trim(),
+    "\u539F\u8BDD\uFF1A" + text2.trim(),
     "",
     "\u4F60\u6765\u5B89\u6392\u5206\u5DE5\uFF1A\u7528 group_post(groupId=" + group.id + "\uFF0Ctext=...\uFF0Cto=[...]) \u6D3E\u6D3B\uFF08\u4E00\u8F6E\u6700\u591A 5 \u4E2A\uFF09\u3002",
     "\u6D3E\u5B8C\u5728\u7FA4\u91CC\u56DE\u4E00\u6761\u6458\u8981\uFF08\u9996\u884C\u300C\u6458\u8981\uFF1A\u2026\u300D\uFF09\u3002",
@@ -38231,7 +38231,7 @@ function createGroups(deps) {
     const uuid3 = globalThis.crypto?.randomUUID?.();
     return "g-" + (uuid3 ?? String(at) + Math.random().toString(36).slice(2, 8)).replace(/-/g, "").slice(0, 10);
   };
-  const deliverEach = async (group, from, text, targets, raw = false, images) => {
+  const deliverEach = async (group, from, text2, targets, raw = false, images) => {
     const sectionReady = deps.sectionReady?.() === true;
     const out = [];
     for (const target of targets) {
@@ -38242,7 +38242,7 @@ function createGroups(deps) {
       const last = lastDeliveryAt.get(key);
       const remaining = ownerInvolved || last === void 0 ? 0 : Math.max(0, cooldownMs - (now() - last));
       const brief = group.briefed?.[target] !== void 0;
-      const body = raw ? text : deliveryText(group, from, text, targets, titleOf, target, brief, sectionReady);
+      const body = raw ? text2 : deliveryText(group, from, text2, targets, titleOf, target, brief, sectionReady);
       const wait4 = Math.max(remaining, batchMs);
       if (wait4 > 0) {
         enqueueDelivery({ key, groupId: group.id, target, body, images, wait: wait4 });
@@ -38293,10 +38293,10 @@ function createGroups(deps) {
       } catch {
       }
     }
-    const text = bucket.items.map((item) => item.body).join("\n\n");
+    const text2 = bucket.items.map((item) => item.body).join("\n\n");
     const images = bucket.items.flatMap((item) => item.images ?? []);
     lastDeliveryAt.set(key, now());
-    const result2 = await deps.deliver(bucket.target, text, images.length > 0 ? images : void 0).catch(
+    const result2 = await deps.deliver(bucket.target, text2, images.length > 0 ? images : void 0).catch(
       (error62) => ({ ok: false, message: String(error62?.message ?? error62) })
     );
     if (result2.ok !== true) {
@@ -38335,7 +38335,7 @@ function createGroups(deps) {
     }
     pendingDispatch.delete(id);
   };
-  const armDispatch = (group, targets, text) => {
+  const armDispatch = (group, targets, text2) => {
     cancelDispatch(group.id);
     const timer = setTimeout(() => {
       pendingDispatch.delete(group.id);
@@ -38343,7 +38343,7 @@ function createGroups(deps) {
         const fresh = readGroup(deps.dir, group.id);
         if (fresh === void 0 || fresh.dissolvedAt !== void 0) return;
         append(fresh.id, { at: now(), kind: "system", from: "system", text: "\u7FA4\u4E3B\u672A\u5206\u5DE5\uFF0C\u672C\u8F6E\u5E76\u884C\u5904\u7406" });
-        const results = await deliverEach(fresh, "user", text, targets);
+        const results = await deliverEach(fresh, "user", text2, targets);
         deps.log("\u7FA4\u4E3B\u672A\u5206\u5DE5\uFF0C\u964D\u7EA7\u76F4\u6295", {
           id: fresh.id,
           targets: targets.length,
@@ -38358,11 +38358,11 @@ function createGroups(deps) {
     }
     pendingDispatch.set(group.id, timer);
   };
-  const notifyAll = async (group, subject, text) => {
+  const notifyAll = async (group, subject, text2) => {
     const results = [];
     for (const member of group.members) {
       if (member.sessionId === subject) continue;
-      const result2 = await deps.deliver(member.sessionId, text).catch((error62) => ({
+      const result2 = await deps.deliver(member.sessionId, text2).catch((error62) => ({
         ok: false,
         message: String(error62?.message ?? error62)
       }));
@@ -38697,9 +38697,9 @@ function createGroups(deps) {
       const group = alive.group;
       const rawText = String(input2.text ?? "").trim();
       const hasImages = Array.isArray(input2.images) && input2.images.length > 0;
-      const text = rawText === "" && hasImages ? "\uFF08\u56FE\u7247\uFF09" : rawText;
-      if (text === "") return { ok: false, message: "\u6D88\u606F\u4E0D\u80FD\u662F\u7A7A\u7684\u3002" };
-      if (text.length > MAX_MESSAGE_CHARS) return { ok: false, message: "\u5355\u6761\u6700\u591A " + MAX_MESSAGE_CHARS + " \u5B57\uFF0C\u62C6\u5F00\u53D1\u3002" };
+      const text2 = rawText === "" && hasImages ? "\uFF08\u56FE\u7247\uFF09" : rawText;
+      if (text2 === "") return { ok: false, message: "\u6D88\u606F\u4E0D\u80FD\u662F\u7A7A\u7684\u3002" };
+      if (text2.length > MAX_MESSAGE_CHARS) return { ok: false, message: "\u5355\u6761\u6700\u591A " + MAX_MESSAGE_CHARS + " \u5B57\uFF0C\u62C6\u5F00\u53D1\u3002" };
       const kind = input2.kind === "user" ? "user" : input2.kind === "system" ? "system" : "agent";
       const from = String(input2.from ?? "").trim();
       if (kind === "agent" && !group.members.some((member) => member.sessionId === from)) {
@@ -38709,10 +38709,10 @@ function createGroups(deps) {
       const owner = group.ownerSessionId;
       const isDispatch = kind === "user" && owner !== void 0 && asked.length >= 2;
       let targets = asked;
-      let body = text;
+      let body = text2;
       if (isDispatch) {
         targets = [owner];
-        body = dispatchText(group, asked, text, titleOf);
+        body = dispatchText(group, asked, text2, titleOf);
       } else if (kind === "agent" && asked.length === 0 && owner !== void 0 && owner !== from) {
         targets = [owner];
       }
@@ -38725,14 +38725,14 @@ function createGroups(deps) {
         from,
         // 记录里写用户真正 @ 的人（群里要能看出 @全体），投递才用 owner-only 的 targets
         ...asked.length > 0 ? { targets: asked } : {},
-        text,
-        ...kind === "agent" ? { summary: summarize(text) } : {}
+        text: text2,
+        ...kind === "agent" ? { summary: summarize(text2) } : {}
       };
       append(group.id, entry);
       group.updatedAt = now();
       save(group);
       if (kind === "agent" && from === owner && targets.length > 0) cancelDispatch(group.id);
-      if (isDispatch) armDispatch(group, asked, text);
+      if (isDispatch) armDispatch(group, asked, text2);
       if (targets.length === 0) return { ok: true, entry };
       const saved = saveImages(group.id, input2.images);
       if (saved.ok !== true) return { ok: false, message: saved.message };
@@ -39084,11 +39084,11 @@ function createHandoffService(deps) {
     if (!invitedOk) {
       const childPin = (title ?? childId) + "\uFF08" + childId.replace(/^session-/, "").slice(0, 8) + "\uFF09";
       const why = String(notes.find((note) => note.startsWith("\u62C9\u7FA4")) ?? "\u539F\u56E0\u672A\u77E5");
-      const text = peerActivityNotice([
+      const text2 = peerActivityNotice([
         isBranch ? "\u3010\u5206\u8EAB\u6CA1\u8FDB\u7FA4 \xB7 " + spot.groupName + "\u3011\n\u5206\u8EAB\u5DF2\u7ECF\u5EFA\u597D\u4E86\uFF0C\u4F46**\u6CA1\u80FD\u628A TA \u62C9\u8FDB\u7FA4**\uFF08" + why + "\uFF09\u3002\n\u672C\u4F53\u8FD9\u8FB9\u7167\u5E38\u5E72\u6D3B\uFF1B\u7B49\u7FA4\u91CC\u6709\u7A7A\u4F4D\u4E86\u4F1A\u518D\u62C9\u4E00\u6B21\uFF1A" + childPin + "\u3002" : "\u3010\u4EA4\u63A5\u672A\u5B8C\u6210 \xB7 " + spot.groupName + "\u3011\n\u8F6C\u4E16\u5DF2\u7ECF\u5EFA\u597D\u4E86\uFF0C\u4F46**\u6CA1\u80FD\u628A TA \u62C9\u8FDB\u7FA4**\uFF08" + why + "\uFF09\u3002\n\u524D\u4E16\u5148\u7559\u5728\u7FA4\u91CC\u7EE7\u7EED\u9876\uFF1B\u7B49\u7FA4\u91CC\u6709\u7A7A\u4F4D\u4E86\uFF08\u9700\u8981\u7528\u6237\u817E\uFF09\u4F1A\u518D\u62C9\u4E00\u6B21\uFF1A" + childPin + "\u3002"
       ]);
       try {
-        await h.post(spot.groupId, job.sessionId, text, spot.recipients);
+        await h.post(spot.groupId, job.sessionId, text2, spot.recipients);
       } catch {
       }
       return notes.join("\uFF1B");
@@ -39192,20 +39192,20 @@ function createHandoffService(deps) {
         if (stopped) return;
         const state = probeFile(job.filePath);
         if (state === "ok") {
-          let text = "";
+          let text2 = "";
           try {
-            text = readFileSync7(job.filePath, "utf8");
+            text2 = readFileSync7(job.filePath, "utf8");
           } catch {
-            text = "";
+            text2 = "";
           }
-          if (awaitingFix && text === lastChecked) {
+          if (awaitingFix && text2 === lastChecked) {
             tick();
             return;
           }
-          if (text !== "" && text !== lastChecked) {
-            lastChecked = text;
+          if (text2 !== "" && text2 !== lastChecked) {
+            lastChecked = text2;
             awaitingFix = false;
-            const verdict = checkHandoffDoc(text, plan.kind);
+            const verdict = checkHandoffDoc(text2, plan.kind);
             if (!verdict.ok) {
               if (fixRounds < MAX_FIX_ROUNDS) {
                 fixRounds += 1;
@@ -39392,7 +39392,7 @@ function startHandoff(ctx, input2) {
   });
   const inbox = createInbox({
     dir: `${input2.handoffDir ?? resolveHandoffDir()}\\inbox`,
-    deliver: async (sessionId, text) => input2.sendPrompt(sessionId, text),
+    deliver: async (sessionId, text2) => input2.sendPrompt(sessionId, text2),
     log: input2.log
   });
   const deps = {
@@ -40009,8 +40009,8 @@ function writeRoute(handler) {
     }
     let body;
     try {
-      const text = await readBody3(request);
-      const parsed = JSON.parse(text === "" ? "{}" : text);
+      const text2 = await readBody3(request);
+      const parsed = JSON.parse(text2 === "" ? "{}" : text2);
       body = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
     } catch (error62) {
       json7(response, 400, { ok: false, message: "\u8BF7\u6C42\u4F53\u4E0D\u662F\u5408\u6CD5 JSON\uFF1A" + String(error62?.message ?? error62).slice(0, 120) });
@@ -40246,8 +40246,8 @@ function readGroupsSkillBody(skillDir) {
   try {
     const file2 = path20.join(skillDir, "SKILL.md");
     if (existsSync3(file2)) {
-      const text = readFileSync8(file2, "utf8");
-      if (text.trim() !== "") return text;
+      const text2 = readFileSync8(file2, "utf8");
+      if (text2.trim() !== "") return text2;
     }
   } catch {
   }
@@ -40267,7 +40267,7 @@ function startGroups(ctx, input2) {
     dir: path21.join(input2.dshHome, "storages", "dsh-remote-dafeiyu", "groups"),
     // 合批窗口 400ms：连发几条只唤醒一次（省唤醒、省 token，也和缓存更友好）
     batchMs: 400,
-    deliver: async (sessionId, text) => input2.deliver(sessionId, text),
+    deliver: async (sessionId, text2) => input2.deliver(sessionId, text2),
     ...input2.titleOf === void 0 ? {} : { titleOf: input2.titleOf },
     ...input2.sectionReady === void 0 ? {} : { sectionReady: input2.sectionReady },
     log: input2.log
@@ -40572,13 +40572,13 @@ function parseKesenIndex(html, baseUrl = KESEN_INDEX_URL) {
   for (const match of html.matchAll(/<a\s[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]{0,240}?)<\/a>/gi)) {
     const href = decodeEntities((match[1] ?? "").trim());
     if (!/\.html?($|[?#])/i.test(href)) continue;
-    const text = textOf2(match[2] ?? "");
-    const yearInText = /((?:19|20)\d{2})/.exec(text);
+    const text2 = textOf2(match[2] ?? "");
+    const yearInText = /((?:19|20)\d{2})/.exec(text2);
     const yearInHref = /((?:19|20)\d{2})\.html?($|[?#])/i.exec(href);
     const yearText = yearInText === null ? yearInHref === null ? void 0 : yearInHref[1] : yearInText[1];
     if (yearText === void 0 || yearText === null) continue;
     const year = Number.parseInt(yearText, 10);
-    let conf = text.replace(/(?:19|20)\d{2}/g, " ").replace(/[^A-Za-z]+/g, " ").trim().toUpperCase();
+    let conf = text2.replace(/(?:19|20)\d{2}/g, " ").replace(/[^A-Za-z]+/g, " ").trim().toUpperCase();
     if (conf === "") {
       conf = fileStem(href).replace(/[^A-Za-z]+/g, " ").replace(/\b(?:19|20)\d{2}\b/g, "").trim().toUpperCase();
     }
@@ -41134,19 +41134,19 @@ function decodeEntities2(input2) {
 }
 function htmlToText(html) {
   if (html === "") return "";
-  let text = html.replace(/<!--[\s\S]*?-->/g, " ");
-  text = text.replace(
+  let text2 = html.replace(/<!--[\s\S]*?-->/g, " ");
+  text2 = text2.replace(
     /<(script|style|noscript|template|svg|iframe|head|object)\b[^>]*>[\s\S]*?<\/[a-zA-Z][a-zA-Z0-9]*\s*>/gi,
     " "
   );
-  text = text.replace(/<br\s*\/?>/gi, "\n");
-  text = text.replace(/<\/(p|div|li|tr|h[1-6]|section|article|blockquote|pre|table|ul|ol)\s*>/gi, "\n");
-  text = text.replace(/<[^>]*>/g, " ");
-  text = decodeEntities2(text);
-  text = text.replace(/[ \t\f\v\u00a0]+/g, " ");
-  text = text.replace(/ *\n */g, "\n");
-  text = text.replace(/\n{3,}/g, "\n\n");
-  return text.trim();
+  text2 = text2.replace(/<br\s*\/?>/gi, "\n");
+  text2 = text2.replace(/<\/(p|div|li|tr|h[1-6]|section|article|blockquote|pre|table|ul|ol)\s*>/gi, "\n");
+  text2 = text2.replace(/<[^>]*>/g, " ");
+  text2 = decodeEntities2(text2);
+  text2 = text2.replace(/[ \t\f\v\u00a0]+/g, " ");
+  text2 = text2.replace(/ *\n */g, "\n");
+  text2 = text2.replace(/\n{3,}/g, "\n\n");
+  return text2.trim();
 }
 function inlineText(html) {
   return decodeEntities2(html.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
@@ -41172,10 +41172,10 @@ function absoluteUrl(href, base) {
     return raw;
   }
 }
-function truncateText(text, maxChars) {
-  const total = text.length;
-  if (total <= maxChars) return { text, total, truncated: false };
-  return { text: text.slice(0, maxChars), total, truncated: true };
+function truncateText(text2, maxChars) {
+  const total = text2.length;
+  if (total <= maxChars) return { text: text2, total, truncated: false };
+  return { text: text2.slice(0, maxChars), total, truncated: true };
 }
 function createTtlCache(ttlMs, maxEntries = 64, now = Date.now) {
   const store = /* @__PURE__ */ new Map();
@@ -41284,8 +41284,8 @@ function headingAnchor(block) {
   const scope = heading === null ? block : heading[1] ?? "";
   return firstAnchor(scope);
 }
-function clip(text, max) {
-  const clean = text.replace(/\s+/g, " ").trim();
+function clip(text2, max) {
+  const clean = text2.replace(/\s+/g, " ").trim();
   return clean.length > max ? clean.slice(0, max) + "\u2026" : clean;
 }
 function resolveBingLink(href) {
@@ -41353,8 +41353,8 @@ function parseSogou(html) {
 }
 function looksBlocked(html) {
   if (html === "") return false;
-  const text = htmlToText(html).slice(0, 5e3);
-  return /(安全验证|人机验证|请输入验证码|滑动验证|访问异常|captcha|unusual traffic|are you a robot|请完成下列验证)/i.test(text);
+  const text2 = htmlToText(html).slice(0, 5e3);
+  return /(安全验证|人机验证|请输入验证码|滑动验证|访问异常|captcha|unusual traffic|are you a robot|请完成下列验证)/i.test(text2);
 }
 function judgeSearchPage(label, result2, parse3) {
   if (!result2.ok) return { ok: false, hits: [], reason: label + " " + describeFailure(result2) };
@@ -41601,14 +41601,14 @@ function buildWebsearchTools(deps) {
         );
       }
       const result2 = await brain.search(query, { timeoutMs: 9e4 });
-      const text = formatWebAi(query, result2, count);
-      cache.set(key, text);
+      const text2 = formatWebAi(query, result2, count);
+      cache.set(key, text2);
       deps.log("\u8054\u7F51\u641C\u7D22\uFF08\u8C46\u5305\u7F51\u9875\u7248\uFF09", {
         elapsedMs: result2.elapsedMs,
         citations: result2.citations.length,
         partial: result2.partial
       });
-      return text;
+      return text2;
     }
     const order = engine === "auto" ? ["bing", "sogou"] : [engine];
     const failures = [];
@@ -41617,10 +41617,10 @@ function buildWebsearchTools(deps) {
       if (attempt.ok) {
         const label = name2 === "bing" ? "Bing" : "Sogou";
         const fallbackNote = failures.length > 0 ? "\n\uFF08" + failures.join("\uFF1B") + "\uFF0C\u5DF2\u6539\u7528 Sogou\uFF09" : "";
-        const text = formatSearch(query, fallbackNote === "" ? label : label + "\uFF08\u56DE\u9000\uFF09", attempt.hits.slice(0, count)) + fallbackNote;
-        cache.set(key, text);
+        const text2 = formatSearch(query, fallbackNote === "" ? label : label + "\uFF08\u56DE\u9000\uFF09", attempt.hits.slice(0, count)) + fallbackNote;
+        cache.set(key, text2);
         deps.log("\u8054\u7F51\u641C\u7D22", { engine: name2, hits: attempt.hits.length });
-        return text;
+        return text2;
       }
       failures.push(attempt.reason);
     }
@@ -41718,9 +41718,9 @@ function buildWebsearchTools(deps) {
     if (/pdf/i.test(contentType) || /^%PDF-/.test(body.slice(0, 8))) {
       throw new Error("\u8FD9\u4E2A\u94FE\u63A5\u662F PDF\uFF0C\u6293\u4E0D\u51FA\u6B63\u6587\uFF1BarXiv \u7684\u94FE\u63A5\u4F1A\u81EA\u52A8\u8D70 ar5iv\uFF0C\u5176\u5B83 PDF \u8BF7\u627E HTML \u7248");
     }
-    const text = htmlToText(body);
-    if (text === "") throw new Error("\u9875\u9762\u6293\u4E0B\u6765\u6CA1\u6709\u6B63\u6587\uFF08\u53EF\u80FD\u8981\u767B\u5F55\uFF0C\u6216\u5185\u5BB9\u5168\u5728\u811A\u672C\u91CC\uFF09");
-    const cut = truncateText(text, maxChars);
+    const text2 = htmlToText(body);
+    if (text2 === "") throw new Error("\u9875\u9762\u6293\u4E0B\u6765\u6CA1\u6709\u6B63\u6587\uFF08\u53EF\u80FD\u8981\u767B\u5F55\uFF0C\u6216\u5185\u5BB9\u5168\u5728\u811A\u672C\u91CC\uFF09");
+    const cut = truncateText(text2, maxChars);
     lines.push("\u6765\u6E90\uFF1A" + finalUrl);
     lines.push("");
     lines.push(cut.text);
@@ -42138,8 +42138,8 @@ async function launchWebAiBrowser(options) {
   const isUsablePage = (row) => row.type === "page" && typeof row.webSocketDebuggerUrl === "string" && (row.url === "about:blank" || /^https?:/i.test(row.url ?? ""));
   while (Date.now() < deadline) {
     try {
-      const list = await getJson("http://127.0.0.1:" + port + "/json/list");
-      const rows = Array.isArray(list) ? list : [];
+      const list2 = await getJson("http://127.0.0.1:" + port + "/json/list");
+      const rows = Array.isArray(list2) ? list2 : [];
       target = rows.find(isUsablePage);
       if (target) break;
       if (Date.now() > deadline - readyTimeout / 2) {
@@ -42348,9 +42348,9 @@ function chooseAnswer(probes, exclude = "") {
   for (const probe of probes) {
     if (!probe || !Array.isArray(probe.texts)) continue;
     for (let i = probe.texts.length - 1; i >= 0; i -= 1) {
-      const text = String(probe.texts[i] ?? "").trim();
-      if (text === "" || skip !== "" && text === skip) continue;
-      return { text, html: String(probe.htmls[i] ?? ""), selector: probe.selector, index: i };
+      const text2 = String(probe.texts[i] ?? "").trim();
+      if (text2 === "" || skip !== "" && text2 === skip) continue;
+      return { text: text2, html: String(probe.htmls[i] ?? ""), selector: probe.selector, index: i };
     }
   }
   return { text: "", html: "", selector: "", index: -1 };
@@ -42363,22 +42363,22 @@ function initialCompletion(now) {
 function stepCompletion(previous, sample, now, rules = {}) {
   const minStableMs = typeof rules.minStableMs === "number" && rules.minStableMs >= 0 ? rules.minStableMs : DEFAULT_MIN_STABLE_MS;
   const minStableSamples = typeof rules.minStableSamples === "number" && rules.minStableSamples >= 1 ? Math.floor(rules.minStableSamples) : DEFAULT_MIN_STABLE_SAMPLES;
-  const text = String(sample.text ?? "").trim();
+  const text2 = String(sample.text ?? "").trim();
   let state;
-  if (text === "") {
+  if (text2 === "") {
     state = { text: "", stableSince: now, stableSamples: 0 };
-  } else if (text !== previous.text) {
-    state = { text, stableSince: now, stableSamples: 1 };
+  } else if (text2 !== previous.text) {
+    state = { text: text2, stableSince: now, stableSamples: 1 };
   } else {
-    state = { text, stableSince: previous.stableSince, stableSamples: previous.stableSamples + 1 };
+    state = { text: text2, stableSince: previous.stableSince, stableSamples: previous.stableSamples + 1 };
   }
   const busy = sample.busy === true;
-  const done = text !== "" && !busy && state.stableSamples >= minStableSamples && now - state.stableSince >= minStableMs;
+  const done = text2 !== "" && !busy && state.stableSamples >= minStableSamples && now - state.stableSince >= minStableMs;
   return { state, done, busy };
 }
 var ENTITY_RE = /&(?:amp|lt|gt|quot|apos|nbsp|#\d+|#x[0-9a-f]+);/gi;
-function decodeHtmlText(text) {
-  return String(text ?? "").replace(ENTITY_RE, (entity) => {
+function decodeHtmlText(text2) {
+  return String(text2 ?? "").replace(ENTITY_RE, (entity) => {
     const lower = entity.toLowerCase();
     if (lower === "&amp;") return "&";
     if (lower === "&lt;") return "<";
@@ -42416,8 +42416,8 @@ function normalizeCitationUrl(raw) {
   }
   if (url2.protocol !== "http:" && url2.protocol !== "https:") return void 0;
   url2.hash = "";
-  const text = url2.toString();
-  return text.endsWith("/") ? text.slice(0, -1) : text;
+  const text2 = url2.toString();
+  return text2.endsWith("/") ? text2.slice(0, -1) : text2;
 }
 function isInternalHost(host, internalHosts) {
   const target = String(host ?? "").toLowerCase();
@@ -42472,9 +42472,9 @@ function collectCitations(input2, spec = DOUBAO_WEB_AI) {
   return out;
 }
 var DEFAULT_MAX_CHARS = 12e3;
-function clipText(text, maxChars) {
+function clipText(text2, maxChars) {
   const limit = typeof maxChars === "number" && Number.isFinite(maxChars) && maxChars > 0 ? Math.floor(maxChars) : DEFAULT_MAX_CHARS;
-  const value = String(text ?? "");
+  const value = String(text2 ?? "");
   if (value.length <= limit) return { text: value, truncated: false };
   return { text: value.slice(0, limit), truncated: true };
 }
@@ -42519,12 +42519,12 @@ async function isLoggedIn(client, spec) {
   await wait2(1500);
   return client.evaluate(spec.loginProbe).catch(() => false);
 }
-async function typeInto(client, selector, text) {
+async function typeInto(client, selector, text2) {
   return client.evaluate(`(() => {
       const el = document.querySelector(${JSON.stringify(selector)});
       if (!el) return false;
       el.focus();
-      const ok = document.execCommand('insertText', false, ${JSON.stringify(text)});
+      const ok = document.execCommand('insertText', false, ${JSON.stringify(text2)});
       return ok !== false;
     })()`).catch(() => false);
 }
@@ -42821,8 +42821,8 @@ function readWebsearchSkillBody(skillDir) {
   try {
     const file2 = path24.join(skillDir, "SKILL.md");
     if (existsSync5(file2)) {
-      const text = readFileSync9(file2, "utf8");
-      if (text.trim() !== "") return text;
+      const text2 = readFileSync9(file2, "utf8");
+      if (text2.trim() !== "") return text2;
     }
   } catch {
   }
@@ -42844,8 +42844,8 @@ var PROBE_SUMMARY_MAX = 120;
 function isProbeKind(value) {
   return typeof value === "string" && WEBSEARCH_PROBE_KINDS.includes(value);
 }
-function firstLine(text, max = PROBE_SUMMARY_MAX) {
-  const raw = typeof text === "string" ? text : String(text ?? "");
+function firstLine(text2, max = PROBE_SUMMARY_MAX) {
+  const raw = typeof text2 === "string" ? text2 : String(text2 ?? "");
   const line = raw.split("\n").map((piece) => piece.trim()).find((piece) => piece !== "") ?? "";
   return line.length > max ? line.slice(0, max) + "\u2026" : line;
 }
@@ -42940,8 +42940,8 @@ function readJsonBody3(request) {
     });
     request.on("end", () => {
       try {
-        const text = Buffer.concat(chunks).toString("utf8").trim();
-        finish(text === "" ? {} : JSON.parse(text));
+        const text2 = Buffer.concat(chunks).toString("utf8").trim();
+        finish(text2 === "" ? {} : JSON.parse(text2));
       } catch {
         finish(void 0);
       }
@@ -43294,7 +43294,7 @@ function startWebsearch(ctx, input2) {
 }
 
 // src/request/start.ts
-import { mkdirSync as mkdirSync10, readFileSync as readFileSync12, writeFileSync as writeFileSync7 } from "node:fs";
+import { existsSync as existsSync6, mkdirSync as mkdirSync10, readFileSync as readFileSync12, writeFileSync as writeFileSync7 } from "node:fs";
 import path28 from "node:path";
 
 // src/request/merge.ts
@@ -43432,7 +43432,7 @@ function isNoiseUrl(url2) {
 }
 function questionsFor(requirement, refs, answers) {
   const answered = (id) => String(answers?.[id] ?? "").trim() !== "";
-  const text = requirement.trim();
+  const text2 = requirement.trim();
   const questions = [];
   if (refs.length === 0 && !answered("refs")) {
     questions.push({
@@ -43442,7 +43442,7 @@ function questionsFor(requirement, refs, answers) {
       why: '\u53C2\u8003\u7269\u53E3\u5934\u5316\u662F\u5934\u53F7\u5931\u8D25\u6A21\u5F0F\uFF08"\u9ED1\u70DF""\u9AD8\u7EA7\u611F"\u76F4\u63A5\u8FDB\u9700\u6C42\u4E66\uFF0C\u6700\u540E\u6CA1\u6CD5\u9A8C\u6536\uFF09'
     });
   }
-  const measurable = /(\d|毫秒|ms\b|秒|帧|fps|像素|px|%|通过|不报错|不崩|降到|提升)/i.test(text);
+  const measurable = /(\d|毫秒|ms\b|秒|帧|fps|像素|px|%|通过|不报错|不崩|降到|提升)/i.test(text2);
   if (!measurable && !answered("success")) {
     questions.push({
       id: "success",
@@ -43451,7 +43451,7 @@ function questionsFor(requirement, refs, answers) {
       why: "\u6CA1\u6709\u53EF\u5224\u5B9A\u6807\u51C6\uFF0C\u5199\u51FA\u6765\u7684\u5224\u636E\u53EA\u80FD\u9760\u4EBA\u7B7E\u8BA4\uFF0C\u9A8C\u6536\u65F6\u4F1A\u53D8\u6210\u626F\u76AE"
     });
   }
-  const frozen = /(不能动|不许动|冻结|不改|保持|预算|几天|本周|离线|不联网)/.test(text);
+  const frozen = /(不能动|不许动|冻结|不改|保持|预算|几天|本周|离线|不联网)/.test(text2);
   if (!frozen && !answered("frozen")) {
     questions.push({
       id: "frozen",
@@ -43498,8 +43498,8 @@ var MAX_SEARCHES = 20;
 function createBudget(max = MAX_SEARCHES) {
   return { used: 0, max };
 }
-function parseSearchText(text) {
-  const lines = String(text ?? "").split(/\r?\n/);
+function parseSearchText(text2) {
+  const lines = String(text2 ?? "").split(/\r?\n/);
   const hits = [];
   let previous = "";
   for (const raw of lines) {
@@ -43525,7 +43525,7 @@ async function runStage(stage, requirement, refs, deps, explicit) {
   const ran = [];
   let degraded = "";
   for (const query of queries) {
-    if (deps.seen.has(query)) continue;
+    if (ran.includes(query)) continue;
     if (deps.budget.used >= deps.budget.max) {
       degraded = "\u68C0\u7D22\u9884\u7B97\u7528\u5149\uFF08\u2264" + deps.budget.max + " \u6B21\uFF09\uFF0C\u8FD9\u4E00\u6BB5\u6CA1\u8DD1\u5B8C";
       break;
@@ -43534,8 +43534,8 @@ async function runStage(stage, requirement, refs, deps, explicit) {
     deps.budget.used += 1;
     ran.push(query);
     try {
-      const text = await deps.search(query);
-      const parsed = parseSearchText(text);
+      const text2 = await deps.search(query);
+      const parsed = parseSearchText(text2);
       for (const hit of parsed) {
         if (isNoiseUrl(hit.url)) continue;
         if (hits.some((existing) => existing.url === hit.url)) continue;
@@ -43594,6 +43594,53 @@ function skeletonTemplate(requirement, sections) {
   }
   lines.push("");
   return lines.join("\n");
+}
+
+// src/request/research.ts
+var STAGE_IDS = ["reality", "domain", "frontier", "env"];
+var LOCAL_REF = /^[^\s]+:\d+(?:-\d+)?$/;
+function text(value) {
+  return typeof value === "string" ? value.trim() : "";
+}
+function list(value) {
+  return Array.isArray(value) ? value : [];
+}
+function isPrimaryEvidence(source) {
+  return LOCAL_REF.test(source) || isPrimarySource(source);
+}
+function checkStageResearch(raw) {
+  const input2 = raw ?? {};
+  const violations = [];
+  const findings = list(input2.findings);
+  const sources = list(input2.sources).map(text).filter((item) => item !== "");
+  const primary = sources.filter(isPrimaryEvidence).length;
+  if (findings.length < 3) violations.push("findings \u53EA\u6709 " + findings.length + " \u6761\uFF0C\u81F3\u5C11\u8981 3 \u6761");
+  findings.forEach((item, index) => {
+    const finding = item ?? {};
+    const claim2 = text(finding.claim);
+    const evidence = text(finding.evidence);
+    const action = text(finding.action);
+    if (claim2 === "") violations.push("findings[" + index + "] \u7F3A claim\uFF08\u7ED3\u8BBA\u662F\u4EC0\u4E48\uFF09");
+    if (evidence === "") violations.push("findings[" + index + "] \u7F3A evidence\uFF08URL \u6216 \u6587\u4EF6:\u884C\uFF0C\u7A7A\u53E3\u65AD\u8A00\u4E0D\u7B97\u8BC1\u636E\uFF09");
+    if (action === "") violations.push("findings[" + index + "] \u7F3A action\uFF08\u8FD9\u6761\u7ED3\u8BBA\u8BA9\u505A\u6CD5\u6539\u4E86\u4EC0\u4E48\uFF1B\u6CA1\u6709\u5C31\u5199\u300C\u65E0\u9700\u6539\u53D8\u300D\uFF09");
+  });
+  if (sources.length < 3) violations.push("sources \u53EA\u6709 " + sources.length + " \u6761\uFF0C\u81F3\u5C11\u8981 3 \u6761");
+  if (primary < 1) violations.push("sources \u91CC\u6CA1\u6709\u4E00\u624B\u6765\u6E90\uFF08\u8BBA\u6587/\u5B98\u65B9\u6587\u6863/\u6E90\u7801/\u6587\u4EF6:\u884C\uFF09");
+  if (!Array.isArray(input2.corrects)) violations.push("\u7F3A corrects\uFF1A\u4FEE\u6B63\u4E86\u4E0A\u4E00\u6BB5\u54EA\u4E9B\u5224\u65AD\uFF1B\u6CA1\u6709\u5C31\u663E\u5F0F\u5199 []");
+  return { ok: violations.length === 0, violations, sources: sources.length, primary };
+}
+function checkResearch(raw) {
+  const stages = list(raw);
+  const byStage = stages.map((item, index) => {
+    const stage = item ?? {};
+    const id = text(stage.stage);
+    const check2 = checkStageResearch(stage);
+    if (id === "" || !STAGE_IDS.includes(id)) {
+      return { stage: id === "" ? "#" + index : id, violations: [...check2.violations, "stage \u5FC5\u987B\u662F reality/domain/frontier/env \u4E4B\u4E00"], sources: check2.sources, primary: check2.primary };
+    }
+    return { stage: id, violations: check2.violations, sources: check2.sources, primary: check2.primary };
+  });
+  return { ok: byStage.length > 0 && byStage.every((item) => item.violations.length === 0), byStage };
 }
 
 // src/request/store.ts
@@ -43669,12 +43716,16 @@ function stringList(value) {
   if (!Array.isArray(value)) return [];
   return value.map((item) => asString3(item).trim()).filter((item) => item !== "");
 }
+function looksLocal(ref) {
+  if (/^[a-z]+:\/\//i.test(ref)) return false;
+  return /[\\/]/.test(ref) || /\.[a-z0-9]{1,6}$/i.test(ref);
+}
 function answerMap(value) {
   const input2 = asRecord3(value);
   const out = {};
   for (const [key, raw] of Object.entries(input2)) {
-    const text = asString3(raw).trim();
-    if (text !== "") out[key] = text;
+    const text2 = asString3(raw).trim();
+    if (text2 !== "") out[key] = text2;
   }
   return out;
 }
@@ -43707,6 +43758,60 @@ function planPayload(stages, budget, config2, refsPreview) {
 }
 function buildRequestTools(deps) {
   const now = deps.now ?? Date.now;
+  function planFromResearch(requirement, research, refsPreview) {
+    const check2 = checkResearch(research);
+    const stages = (Array.isArray(research) ? research : []).map((item) => {
+      const stage = item ?? {};
+      const id = String(stage.stage ?? "");
+      const mine = check2.byStage.find((entry) => entry.stage === String(stage.stage ?? ""));
+      const sources = Number(mine?.sources ?? 0);
+      const primary = Number(mine?.primary ?? 0);
+      return {
+        id,
+        title: STAGES.find((def) => def.id === id)?.title ?? String(stage.stage ?? ""),
+        queries: [],
+        hits: Array.isArray(stage.sources) ? stage.sources.map((url2) => ({ title: String(url2), url: String(url2), snippet: "\uFF08\u8C03\u7528\u65B9\u63D0\u4F9B\uFF09" })) : [],
+        gate: {
+          ok: sources >= 3 && primary >= 1,
+          sources,
+          primary,
+          reason: sources >= 3 && primary >= 1 ? "" : "\u6765\u6E90\u4E0D\u8DB3\u6216\u6CA1\u6709\u4E00\u624B\u6765\u6E90"
+        },
+        source: "agent"
+      };
+    });
+    if (!check2.ok) {
+      return JSON.stringify(
+        {
+          status: "blocked",
+          reason: "\u4EA4\u56DE\u7684\u8C03\u7814\u8BC1\u636E\u7ED3\u6784\u4E0D\u5408\u683C\uFF08\u5DE5\u5177\u53EA\u9A8C\u7ED3\u6784\uFF0C\u4E0D\u66FF\u4F60\u641C\uFF09",
+          violations: check2.byStage.filter((item) => item.violations.length > 0),
+          questions: [
+            {
+              id: "evidence",
+              q: "\u6BCF\u6761 findings \u90FD\u8981 claim + evidence\uFF08URL \u6216 \u6587\u4EF6:\u884C\uFF09+ action\uFF1B\u6BCF\u6BB5 sources \u22653 \u4E14 \u22651 \u4E00\u624B\uFF1Bcorrects \u663E\u5F0F\u7ED9\uFF08\u6CA1\u6709\u5C31 []\uFF09",
+              def: "\u7167 selfloop \u7684 validateResearch \u53E3\u5F84\uFF1A\u7F3A evidence \u7B49\u4E8E\u6CA1\u8C03\u67E5\u8FC7",
+              why: "\u7A7A\u53E3\u65AD\u8A00\u8FDB\u9700\u6C42\u4E66\uFF0C\u8BC4\u5BA1\u65F6\u65E0\u6CD5\u56DE\u67E5\uFF0C\u7B49\u4E8E\u628A\u566A\u58F0\u6D17\u6210\u4E86\u7ED3\u8BBA"
+            }
+          ]
+        },
+        null,
+        2
+      );
+    }
+    const budget = { used: 0, max: deps.maxSearches ?? MAX_SEARCHES };
+    const payload = planPayload(stages, budget, deps.readConfig?.(), refsPreview);
+    queueRemember(requirement, stages, payload.gates);
+    return JSON.stringify(payload, null, 2);
+  }
+  function queueRemember(requirement, stages, gates) {
+    if (!deps.remember) return;
+    const citations = collectCitations2(stages).map((hit) => ({ title: hit.title, url: hit.url, snippet: hit.snippet }));
+    deps.remember(memoryKey(requirement), { citations, gates, at: now() });
+  }
+  function memoryKey(requirement) {
+    return deps.cwd() + "\0" + requirement.trim();
+  }
   async function runPlan(requirement, refs, depth, explicit, refsPreview) {
     const stages = [];
     if (deps.search === void 0) {
@@ -43763,18 +43868,24 @@ function buildRequestTools(deps) {
       );
     }
     const payload = planPayload(stages, budget, deps.readConfig?.(), refsPreview);
+    queueRemember(requirement, stages, payload.gates);
     return JSON.stringify(payload, null, 2);
   }
   return [
     {
       name: "draft_requirement",
-      description: "\u80A5\u9C7C\u5199\u9700\u6C42\uFF1A\u628A\u53E3\u5934/\u5E7C\u7A1A\u9700\u6C42\u53D8\u6210\u53EF\u65BD\u5DE5\u3001\u53EF\u9A8C\u6536\u7684\u4E13\u4E1A\u9700\u6C42\u4E66\uFF08\u56DB\u6BB5\u8C03\u7814 + \u4E5D\u8282\uFF09\u3002\nmode=plan\uFF08\u9ED8\u8BA4\uFF09\uFF1A\u5148\u67E5\u7F3A\u6599\uFF0C\u7F3A\u5C31\u8FD4\u56DE needs_input\uFF08\u22643 \u95EE\uFF0C\u6BCF\u9898\u5E26\u9ED8\u8BA4\u503C\uFF09\uFF1B\u4E0D\u7F3A\u5C31\u8DD1\u56DB\u6BB5\u68C0\u7D22\u5E76\u8FD4\u56DE\u6BB5\u95F8\u7ED3\u679C + \u4E5D\u8282\u9AA8\u67B6\u63D0\u793A\u3002\nmode=compose\uFF1A\u4EA4 sections\uFF08\u952E s1..s9 \u7684 markdown\uFF09\u2192 \u670D\u52A1\u7AEF\u6821\u9A8C\uFF08\u4E5D\u8282\u9F50\u5168\u3001\u975E\u76EE\u6807\u22645\u3001\u542B\u4EBA\u5224\u5224\u636E\u3001\u22653 \u6761 URL/\u6587\u4EF6:\u884C\uFF09\u2192 \u843D\u76D8 _\u9700\u6C42/\uFF0C\u4E0D\u8FC7\u95F8\u8FD4\u56DE rejected+violations\u3002\ndraft=skeleton \u53E6\u51FA\u9AA8\u67B6\u6587\u4EF6\uFF1B\u9A8C\u6536\u7248\u6682\u4E0D\u63D0\u4F9B\uFF08\u522B\u62FF\u5B83\u5192\u5145\u9A8C\u6536\uFF09\u3002",
+      description: "\u80A5\u9C7C\u5199\u9700\u6C42\uFF1A\u628A\u53E3\u5934/\u5E7C\u7A1A\u9700\u6C42\u53D8\u6210\u53EF\u65BD\u5DE5\u3001\u53EF\u9A8C\u6536\u7684\u4E13\u4E1A\u9700\u6C42\u4E66\uFF08\u56DB\u6BB5\u8C03\u7814 + \u4E5D\u8282\uFF09\u3002\nmode=plan\uFF08\u9ED8\u8BA4\uFF09\uFF1A\u5148\u67E5\u7F3A\u6599\uFF0C\u7F3A\u5C31\u8FD4\u56DE needs_input\uFF08\u22643 \u95EE\uFF0C\u6BCF\u9898\u5E26\u9ED8\u8BA4\u503C\uFF09\uFF1B\u4E0D\u7F3A\u5C31\u8DD1\u56DB\u6BB5\u68C0\u7D22\u5E76\u8FD4\u56DE\u6BB5\u95F8\u7ED3\u679C + \u4E5D\u8282\u9AA8\u67B6\u63D0\u793A\u3002**\u63A8\u8350\u5148\u7528 queries \u81EA\u5DF1\u9020\u8BCD\u68C0\u7D22**\uFF0C\u6216\u76F4\u63A5\u4EA4 research\uFF08\u4F60\u641C\u5230\u7684 findings/sources/corrects\uFF09\u8BA9\u5DE5\u5177\u53EA\u9A8C\u8BC1\u636E\u7ED3\u6784\u2014\u2014\u5DE5\u5177\u66FF\u4F60\u62FC query \u4E00\u5B9A\u62FC\u9519\u3002\nmode=compose\uFF1A\u4EA4 sections\uFF08\u952E s1..s9 \u7684 markdown\uFF09\u2192 \u670D\u52A1\u7AEF\u6821\u9A8C\uFF08\u4E5D\u8282\u9F50\u5168\u3001\u975E\u76EE\u6807\u22645\u3001\u542B\u4EBA\u5224\u5224\u636E\u3001\u22653 \u6761 URL/\u6587\u4EF6:\u884C\uFF09\u2192 \u843D\u76D8 _\u9700\u6C42/\uFF0C\u4E0D\u8FC7\u95F8\u8FD4\u56DE rejected+violations\u3002\ndraft=skeleton \u53E6\u51FA\u9AA8\u67B6\u6587\u4EF6\uFF1B\u9A8C\u6536\u7248\u6682\u4E0D\u63D0\u4F9B\uFF08\u522B\u62FF\u5B83\u5192\u5145\u9A8C\u6536\uFF09\u3002",
       parameters: {
         type: "object",
         properties: {
           requirement: { type: "string", description: "\u7528\u6237\u539F\u8BDD\uFF0C\u539F\u6837\u4FDD\u7559\uFF08\u4E0D\u8BB8 paraphrase \u6389\u8BED\u6C14\uFF09\u3002" },
           refs: { type: "array", items: { type: "string" }, description: "\u53C2\u8003\u7269\uFF1A\u56FE\u7247\u8DEF\u5F84/\u94FE\u63A5/\u4EA7\u54C1\u540D/\u73B0\u6709\u4EE3\u7801\u8DEF\u5F84/\u62A5\u9519\u539F\u6587\u3002\u4F20\u672C\u5730\u6587\u4EF6\u4F1A\u8BFB\u524D 120 \u884C\u4F5C\u4E3A\u73B0\u72B6\u3002" },
           queries: { type: "array", items: { type: "string" }, description: "\u81EA\u5DF1\u9020\u7684\u68C0\u7D22\u8BCD\uFF08\u6BCF\u6BB5\u6700\u591A 2 \u6761\uFF09\u3002\u4E0D\u4F20\u65F6\u5DE5\u5177\u7528\u672F\u8BED\u5316\u7ED3\u679C\uFF0C\u6574\u53E5\u539F\u8BDD\u4F1A\u88AB\u780D\u6210\u540D\u8BCD\u77ED\u8BED\u3002" },
+          research: {
+            type: "array",
+            description: "\u4F60\u81EA\u5DF1\u68C0\u7D22\u540E\u4EA4\u56DE\u7684\u8C03\u7814\uFF08\u63A8\u8350\u8DEF\u5F84\uFF09\uFF1A[{stage, findings:[{claim,evidence,action}], sources:[url \u6216 \u6587\u4EF6:\u884C], corrects:[...]}]\u3002\u7ED9\u4E86\u5B83\u5C31\u4E0D\u8DD1\u670D\u52A1\u7AEF\u68C0\u7D22\uFF0C\u5DE5\u5177\u53EA\u9A8C\u8BC1\u636E\u7ED3\u6784\uFF1B\u6BCF\u6BB5 findings\u22653\u3001sources\u22653 \u4E14\u22651 \u4E00\u624B\u3001corrects \u5FC5\u586B\uFF08\u6CA1\u6709\u5C31 []\uFF09\u3002",
+            items: { type: "object" }
+          },
           depth: { type: "integer", minimum: 2, maximum: 4, description: "\u8DD1\u51E0\u6BB5\uFF1A2=\u73B0\u5B9E+\u4E13\u4E1A\uFF0C3=\u52A0\u524D\u6CBF\uFF0C4=\u52A0\u73AF\u5883\uFF08\u9ED8\u8BA4 4\uFF09\u3002" },
           answers: { type: "object", description: "\u4E0A\u8F6E needs_input \u7684\u56DE\u7B54\uFF0C\u952E\u7528\u95EE\u9898\u7684 id\uFF08refs/success/frozen\uFF09\u3002" },
           mode: { type: "string", enum: ["plan", "compose"], description: "plan\uFF08\u9ED8\u8BA4\uFF0C\u8C03\u7814\uFF09\u6216 compose\uFF08\u4EA4\u4E5D\u8282\u843D\u76D8\uFF09\u3002" },
@@ -43797,7 +43908,22 @@ function buildRequestTools(deps) {
           const answers = answerMap(input2.answers);
           const questions = questionsFor(requirement, refs, answers);
           if (questions.length > 0) return JSON.stringify({ status: "needs_input", questions }, null, 2);
+          const missing = refs.filter((ref) => looksLocal(ref) && deps.exists !== void 0 && !deps.exists(ref));
+          if (missing.length > 0) {
+            return JSON.stringify(
+              {
+                status: "rejected",
+                violations: missing.map((ref) => "\u53C2\u8003\u7269\u4E0D\u5B58\u5728\uFF1A" + ref),
+                hint: "\u672C\u5730\u8DEF\u5F84\u8981\u4E48\u5199\u5BF9\uFF0C\u8981\u4E48\u6362\u6210\u56FE\u7247/\u94FE\u63A5/\u4EA7\u54C1\u540D\u8FD9\u7C7B\u975E\u8DEF\u5F84\u53C2\u8003\u7269"
+              },
+              null,
+              2
+            );
+          }
           const refsPreview = refs.map((p) => ({ path: p, head: deps.readRef ? deps.readRef(p) : "" }));
+          if (Array.isArray(input2.research) && input2.research.length > 0) {
+            return planFromResearch(requirement, input2.research, refsPreview);
+          }
           return runPlan(requirement, refs, depth, stringList(input2.queries), refsPreview);
         }
         const sections = asRecord3(input2.sections);
@@ -43810,8 +43936,17 @@ function buildRequestTools(deps) {
         }
         const at = now();
         const filePath = archiveFilePath(deps.cwd(), requirement, at);
-        const citations = collectCitations2([]);
-        const book = renderBook({ requirement, refs, sections, citations, createdAt: at });
+        const remembered = deps.recall ? deps.recall(memoryKey(requirement)) : void 0;
+        const fresh = remembered !== void 0 && at - remembered.at < 6 * 60 * 60 * 1e3;
+        const citations = fresh ? remembered.citations : [];
+        const book = renderBook({
+          requirement,
+          refs,
+          sections,
+          citations,
+          createdAt: at,
+          gateNote: fresh ? remembered.gates : void 0
+        });
         deps.save(filePath, book);
         deps.log("\u9700\u6C42\u4E66\u5DF2\u843D\u76D8", { path: filePath, chars: book.length });
         const payload = { status: "ok", path: filePath, sections: SECTIONS.length };
@@ -43851,8 +43986,8 @@ var FALLBACK = [
 function readRequestSkillBody(packageRoot2) {
   try {
     const file2 = path27.join(packageRoot2, "assets", "skills", SKILL_DIR_NAME, "SKILL.md");
-    const text = readFileSync11(file2, "utf8").trim();
-    return text === "" ? FALLBACK : text;
+    const text2 = readFileSync11(file2, "utf8").trim();
+    return text2 === "" ? FALLBACK : text2;
   } catch {
     return FALLBACK;
   }
@@ -44054,15 +44189,29 @@ function startRequest(ctx, input2) {
   };
   const readRef = (filePath) => {
     try {
-      const text = readFileSync12(filePath, "utf8");
-      return text.split(/\r?\n/).slice(0, 120).join("\n").slice(0, 4e3);
+      const text2 = readFileSync12(filePath, "utf8");
+      return text2.split(/\r?\n/).slice(0, 120).join("\n").slice(0, 4e3);
     } catch (error62) {
       return "\uFF08\u8BFB\u4E0D\u5230\uFF1A" + String(error62?.message ?? error62).slice(0, 80) + "\uFF09";
     }
   };
+  const remembered = /* @__PURE__ */ new Map();
+  const remember = (key, value) => {
+    if (remembered.size > 64) remembered.clear();
+    remembered.set(key, value);
+  };
   const deps = {
     skillBody,
     readRef,
+    exists: (filePath) => {
+      try {
+        return existsSync6(filePath);
+      } catch {
+        return false;
+      }
+    },
+    remember,
+    recall: (key) => remembered.get(key),
     log: input2.log,
     cwd: input2.cwd ?? (() => process.cwd()),
     save,
@@ -44129,8 +44278,8 @@ function startRequest(ctx, input2) {
     let agents = [];
     try {
       const service = ctx.get?.("agents", true);
-      const list = service && typeof service.list === "function" ? service.list() : [];
-      agents = Array.isArray(list) ? list : [];
+      const list2 = service && typeof service.list === "function" ? service.list() : [];
+      agents = Array.isArray(list2) ? list2 : [];
     } catch (error62) {
       return { ok: false, message: "\u8BFB\u4E0D\u5230\u4F1A\u8BDD\u5217\u8868\uFF1A" + String(error62?.message ?? error62).slice(0, 120) };
     }
@@ -44259,9 +44408,9 @@ function answerWith(status) {
 }
 function chineseReason2(error62, fallback) {
   const raw = error62 instanceof Error ? error62.message : String(error62 ?? "");
-  const text = raw.trim().slice(0, 300);
-  if (text === "") return fallback;
-  return /[\u4e00-\u9fa5]/.test(text) ? text : fallback + "\uFF1A" + text;
+  const text2 = raw.trim().slice(0, 300);
+  if (text2 === "") return fallback;
+  return /[\u4e00-\u9fa5]/.test(text2) ? text2 : fallback + "\uFF1A" + text2;
 }
 function readJsonBody4(request) {
   return new Promise((resolve) => {
@@ -44283,8 +44432,8 @@ function readJsonBody4(request) {
     });
     request.on("end", () => {
       try {
-        const text = Buffer.concat(chunks).toString("utf8").trim();
-        finish(text === "" ? {} : JSON.parse(text));
+        const text2 = Buffer.concat(chunks).toString("utf8").trim();
+        finish(text2 === "" ? {} : JSON.parse(text2));
       } catch {
         finish(void 0);
       }
@@ -44417,7 +44566,7 @@ function relayhostHandlers(deps) {
 // src/relayhost/service.ts
 import { createHash as createHash5, randomBytes as randomBytes5 } from "node:crypto";
 import { spawn as spawn3 } from "node:child_process";
-import { existsSync as existsSync6, mkdirSync as mkdirSync11, readFileSync as readFileSync13, renameSync as renameSync2, rmSync, statSync as statSync3, writeFileSync as writeFileSync8 } from "node:fs";
+import { existsSync as existsSync7, mkdirSync as mkdirSync11, readFileSync as readFileSync13, renameSync as renameSync2, rmSync, statSync as statSync3, writeFileSync as writeFileSync8 } from "node:fs";
 import { request as httpRequest } from "node:http";
 import os5 from "node:os";
 import path29 from "node:path";
@@ -44435,8 +44584,8 @@ function sha256Hex(bytes) {
 }
 function reasonText(error62) {
   const raw = error62 instanceof Error ? error62.message : String(error62 ?? "");
-  const text = raw.trim();
-  return text === "" ? "\u672A\u77E5\u539F\u56E0" : text.slice(0, 200);
+  const text2 = raw.trim();
+  return text2 === "" ? "\u672A\u77E5\u539F\u56E0" : text2.slice(0, 200);
 }
 function sleep2(ms) {
   return new Promise((resolve) => {
@@ -44449,11 +44598,11 @@ function numberOrUndefined(value) {
 function stringOrUndefined(value) {
   return typeof value === "string" && value.trim() !== "" ? value : void 0;
 }
-function readHealth(statusCode, text) {
+function readHealth(statusCode, text2) {
   if (statusCode !== 200) return void 0;
   let parsed;
   try {
-    parsed = JSON.parse(text);
+    parsed = JSON.parse(text2);
   } catch {
     return void 0;
   }
@@ -44562,8 +44711,8 @@ function detectLanAddress() {
   try {
     const interfaces = os5.networkInterfaces();
     const candidates = [];
-    for (const list of Object.values(interfaces)) {
-      for (const info of list ?? []) {
+    for (const list2 of Object.values(interfaces)) {
+      for (const info of list2 ?? []) {
         if (info.internal) continue;
         if (info.family !== "IPv4") continue;
         if (info.address.trim() === "") continue;
@@ -44649,7 +44798,7 @@ function createRelayHost(deps) {
   }
   function bundleInstalled() {
     try {
-      if (!existsSync6(bundleFile)) return false;
+      if (!existsSync7(bundleFile)) return false;
       const size = statSync3(bundleFile).size;
       if (size === 0) return false;
       const marker = readMarker();
@@ -45036,7 +45185,7 @@ function startRelayHost(ctx, input2) {
 }
 
 // src/skills/install.ts
-import { cpSync, existsSync as existsSync7, mkdirSync as mkdirSync13, readFileSync as readFileSync15, readdirSync as readdirSync4, rmSync as rmSync2, statSync as statSync4, writeFileSync as writeFileSync10 } from "node:fs";
+import { cpSync, existsSync as existsSync8, mkdirSync as mkdirSync13, readFileSync as readFileSync15, readdirSync as readdirSync4, rmSync as rmSync2, statSync as statSync4, writeFileSync as writeFileSync10 } from "node:fs";
 import path31 from "node:path";
 import { fileURLToPath } from "node:url";
 var SKILL_VERSION_FILE = ".dafeiyu-skill-version";
@@ -45044,7 +45193,7 @@ function packageRoot() {
   try {
     let candidate = path31.dirname(fileURLToPath(import.meta.url));
     for (let depth = 0; depth < 5; depth += 1) {
-      if (existsSync7(path31.join(candidate, "package.json")) && existsSync7(path31.join(candidate, "assets", "skills"))) {
+      if (existsSync8(path31.join(candidate, "package.json")) && existsSync8(path31.join(candidate, "assets", "skills"))) {
         return candidate;
       }
       const parent = path31.dirname(candidate);
@@ -45091,7 +45240,7 @@ function fingerprint(dir) {
 function installBundledSkills(deps) {
   let entries;
   try {
-    entries = readdirSync4(deps.assetsRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => ({ name: entry.name, dir: path31.join(deps.assetsRoot, entry.name) })).filter((entry) => existsSync7(path31.join(entry.dir, "SKILL.md")));
+    entries = readdirSync4(deps.assetsRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => ({ name: entry.name, dir: path31.join(deps.assetsRoot, entry.name) })).filter((entry) => existsSync8(path31.join(entry.dir, "SKILL.md")));
   } catch (error62) {
     return { ok: false, installed: [], reason: `missing-asset: ${String(error62?.message ?? error62)}` };
   }
@@ -45101,9 +45250,9 @@ function installBundledSkills(deps) {
     const target = path31.join(deps.dshHome, "skills", entry.name);
     const stamp = path31.join(target, SKILL_VERSION_FILE);
     try {
-      if (existsSync7(stamp) && fingerprint(entry.dir) === fingerprint(target)) continue;
+      if (existsSync8(stamp) && fingerprint(entry.dir) === fingerprint(target)) continue;
       mkdirSync13(path31.dirname(target), { recursive: true });
-      if (existsSync7(target)) rmSync2(target, { recursive: true, force: true });
+      if (existsSync8(target)) rmSync2(target, { recursive: true, force: true });
       cpSync(entry.dir, target, { recursive: true });
       writeFileSync10(stamp, `${deps.version}
 `, "utf8");
@@ -45134,7 +45283,7 @@ function installPackagedSkills(deps) {
 
 // src/extensions/service.ts
 import { spawn as spawn4 } from "node:child_process";
-import { existsSync as existsSync8, readFileSync as readFileSync16, renameSync as renameSync3, unlinkSync as unlinkSync2, writeFileSync as writeFileSync11 } from "node:fs";
+import { existsSync as existsSync9, readFileSync as readFileSync16, renameSync as renameSync3, unlinkSync as unlinkSync2, writeFileSync as writeFileSync11 } from "node:fs";
 import path32 from "node:path";
 
 // src/extensions/registry.ts
@@ -45176,8 +45325,8 @@ function dependencyOf(spec) {
 // src/compat/index.ts
 function parseVersion(input2) {
   if (typeof input2 !== "string") return void 0;
-  const text = input2.trim().replace(/^v/i, "");
-  const match = /^(\d+)\.(\d+)\.(\d+)(?:-([A-Za-z]+)\.?(\d+)?)?/.exec(text);
+  const text2 = input2.trim().replace(/^v/i, "");
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:-([A-Za-z]+)\.?(\d+)?)?/.exec(text2);
   if (match === null) return void 0;
   const parsed = {
     major: Number(match[1]),
@@ -45301,7 +45450,7 @@ function isExtensionAction(value) {
   return typeof value === "string" && EXTENSION_ACTIONS.includes(value);
 }
 var nodeFs = {
-  existsSync: (file2) => existsSync8(file2),
+  existsSync: (file2) => existsSync9(file2),
   // 包一层而不是直接传引用：node 的 readFileSync 是重载，直接传会被 TS 判成 Buffer 那个签名。
   readFileSync: (file2, encoding) => readFileSync16(file2, encoding),
   writeFileSync: (file2, data, encoding) => writeFileSync11(file2, data, encoding),
@@ -45317,18 +45466,18 @@ function asRecord4(value) {
 function readProfilePackage(profileDir, fs9 = nodeFs) {
   const file2 = profilePackageFile(profileDir);
   if (!fs9.existsSync(file2)) return { kind: "missing", file: file2 };
-  let text;
+  let text2;
   try {
-    text = fs9.readFileSync(file2, "utf8");
+    text2 = fs9.readFileSync(file2, "utf8");
   } catch (error62) {
     return { kind: "broken", file: file2, message: `\u8BFB\u4E0D\u51FA\u6765\uFF1A${String(error62?.message ?? error62).slice(0, 160)}` };
   }
   try {
-    const parsed = JSON.parse(text);
+    const parsed = JSON.parse(text2);
     if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
       return { kind: "broken", file: file2, message: "\u5185\u5BB9\u4E0D\u662F JSON \u5BF9\u8C61" };
     }
-    return { kind: "ok", file: file2, text, doc: parsed };
+    return { kind: "ok", file: file2, text: text2, doc: parsed };
   } catch (error62) {
     return { kind: "broken", file: file2, message: `\u4E0D\u662F\u5408\u6CD5 JSON\uFF1A${String(error62?.message ?? error62).slice(0, 160)}` };
   }
@@ -45459,7 +45608,7 @@ function restoreFile(file2, originalText, fs9) {
   }
 }
 function writeProfilePackage(file2, nextDoc, originalText, writes, spec, fs9 = nodeFs) {
-  const text = `${JSON.stringify(nextDoc, null, 2)}
+  const text2 = `${JSON.stringify(nextDoc, null, 2)}
 `;
   const tmp = `${file2}.dafeiyu-${Date.now()}.tmp`;
   try {
@@ -45468,7 +45617,7 @@ function writeProfilePackage(file2, nextDoc, originalText, writes, spec, fs9 = n
     } catch (error62) {
       return { ok: false, message: `\u5907\u4EFD\u5931\u8D25\uFF0C\u6CA1\u6709\u52A8 profile\uFF1A${String(error62?.message ?? error62).slice(0, 160)}` };
     }
-    fs9.writeFileSync(tmp, text, "utf8");
+    fs9.writeFileSync(tmp, text2, "utf8");
     fs9.renameSync(tmp, file2);
     let parsed;
     try {
@@ -45513,7 +45662,7 @@ function pnpmInstallArgs(pnpmScript) {
   return [pnpmScript, "install"];
 }
 function resolveRuntimeDir(env = process.env, options = {}) {
-  const exists = options.exists ?? existsSync8;
+  const exists = options.exists ?? existsSync9;
   const hasPnpm = (dir) => exists(path32.join(dir, "dependencies", "pnpm", "bin", "pnpm.mjs"));
   const candidates = [];
   const explicit = (env.DSH_RUNTIME_DIR ?? "").trim();
@@ -45537,7 +45686,7 @@ function resolveRuntimeDir(env = process.env, options = {}) {
   return void 0;
 }
 function summarizePnpmFailure(options) {
-  const tail = (text) => String(text ?? "").split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "").slice(-12).join(" / ").slice(-600);
+  const tail = (text2) => String(text2 ?? "").split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "").slice(-12).join(" / ").slice(-600);
   const detail = tail(options.stderr) || tail(options.stdout) || "\uFF08pnpm \u6CA1\u8F93\u51FA\u4EFB\u4F55\u4E1C\u897F\uFF09";
   if (options.timedOut === true) {
     return `pnpm \u8D85\u65F6\uFF08${Math.round((options.timeoutMs ?? PNPM_TIMEOUT_MS) / 1e3)}s\uFF09\uFF1A${detail}`;
@@ -45552,7 +45701,7 @@ function runPnpmInstall(input2) {
   }
   const pnpmScript = path32.join(runtimeDir, "dependencies", "pnpm", "bin", "pnpm.mjs");
   const nodeExe = path32.join(runtimeDir, "dependencies", "node", "bin", process.platform === "win32" ? "node.exe" : "node");
-  const useBundledNode = existsSync8(nodeExe);
+  const useBundledNode = existsSync9(nodeExe);
   const command = useBundledNode ? nodeExe : process.execPath;
   const env = useBundledNode ? { ...process.env } : { ...process.env, ELECTRON_RUN_AS_NODE: "1" };
   return new Promise((resolve) => {
@@ -45794,8 +45943,8 @@ function extensionsActionHandler(deps) {
     }
     let body;
     try {
-      const text = await readBody5(request);
-      const parsed = JSON.parse(text === "" ? "{}" : text);
+      const text2 = await readBody5(request);
+      const parsed = JSON.parse(text2 === "" ? "{}" : text2);
       if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("\u8BF7\u6C42\u4F53\u4E0D\u662F JSON \u5BF9\u8C61");
       body = parsed;
     } catch (error62) {
@@ -46036,8 +46185,8 @@ function memoryHandler(deps) {
     }
     const action = typeof parsed.action === "string" ? parsed.action : "add";
     if (action === "add") {
-      const text = typeof parsed.text === "string" ? parsed.text : "";
-      const result2 = deps.service.add(persona, text, { importance: parsed.importance, source: "manual" });
+      const text2 = typeof parsed.text === "string" ? parsed.text : "";
+      const result2 = deps.service.add(persona, text2, { importance: parsed.importance, source: "manual" });
       if (!result2.ok) {
         json12(response, 400, { ok: false, error: result2.error });
         return;
@@ -46297,11 +46446,11 @@ function startMemory(ctx, deps) {
 }
 
 // src/backup/service.ts
-import { existsSync as existsSync11, mkdirSync as mkdirSync15, readdirSync as readdirSync6, readFileSync as readFileSync19, renameSync as renameSync4, rmSync as rmSync4, statSync as statSync6, writeFileSync as writeFileSync13 } from "node:fs";
+import { existsSync as existsSync12, mkdirSync as mkdirSync15, readdirSync as readdirSync6, readFileSync as readFileSync19, renameSync as renameSync4, rmSync as rmSync4, statSync as statSync6, writeFileSync as writeFileSync13 } from "node:fs";
 import path35 from "node:path";
 
 // src/backup/config.ts
-import { existsSync as existsSync9, readFileSync as readFileSync17 } from "node:fs";
+import { existsSync as existsSync10, readFileSync as readFileSync17 } from "node:fs";
 import path33 from "node:path";
 var DEFAULT_BACKUP_CONFIG = {
   enabled: false,
@@ -46330,7 +46479,7 @@ function workDir(dshHome) {
 }
 function readBackupConfig(dshHome) {
   const file2 = configFile(dshHome);
-  if (!existsSync9(file2)) return { config: { ...DEFAULT_BACKUP_CONFIG } };
+  if (!existsSync10(file2)) return { config: { ...DEFAULT_BACKUP_CONFIG } };
   let parsed;
   try {
     parsed = JSON.parse(readFileSync17(file2, "utf8"));
@@ -46446,7 +46595,7 @@ function writeBackupConfig(dshHome, config2) {
 }
 function readToken(dshHome) {
   const file2 = credentialFile(dshHome);
-  if (!existsSync9(file2)) return "";
+  if (!existsSync10(file2)) return "";
   try {
     const parsed = JSON.parse(readFileSync17(file2, "utf8"));
     return typeof parsed.token === "string" ? parsed.token.trim() : "";
@@ -46560,7 +46709,7 @@ function runGitAsync(args, options) {
 
 // src/backup/pack.ts
 import { createHash as createHash6 } from "node:crypto";
-import { existsSync as existsSync10, readdirSync as readdirSync5, readFileSync as readFileSync18, statSync as statSync5 } from "node:fs";
+import { existsSync as existsSync11, readdirSync as readdirSync5, readFileSync as readFileSync18, statSync as statSync5 } from "node:fs";
 import { chmod, copyFile, mkdir, readFile, readdir, rename, rm, stat as stat2, writeFile } from "node:fs/promises";
 import { hostname as hostname3 } from "node:os";
 import path34 from "node:path";
@@ -46652,7 +46801,7 @@ async function buildHotTree(input2) {
     const target = path34.join(staging, "profiles", path34.basename(input2.profileDir));
     for (const name2 of ["package.json", "cordis.patch.yml", "cordis.yml", "pnpm-workspace.yaml"]) {
       const source = path34.join(input2.profileDir, name2);
-      if (!existsSync10(source)) continue;
+      if (!existsSync11(source)) continue;
       await copyFileFresh(source, path34.join(target, name2));
       profiles.push(name2);
     }
@@ -46686,7 +46835,7 @@ async function buildArchiveTree(stagingDir, cooling) {
   const keys = [];
   for (const entry of cooling) {
     const target = path34.join(root, entry.relPath);
-    if (existsSync10(target)) continue;
+    if (existsSync11(target)) continue;
     await copyFileFresh(entry.file, target);
     written += 1;
     bytes += entry.size;
@@ -46699,7 +46848,7 @@ async function resetDir(dir) {
   await mkdir(dir, { recursive: true });
 }
 async function removeDir(dir) {
-  if (!existsSync10(dir)) return;
+  if (!existsSync11(dir)) return;
   const options = { recursive: true, force: true, maxRetries: 5, retryDelay: 120 };
   try {
     await rm(dir, options);
@@ -46743,7 +46892,7 @@ async function stripReadOnly(dir) {
 }
 async function copyFileFresh(source, target) {
   await mkdir(path34.dirname(target), { recursive: true });
-  if (existsSync10(target)) {
+  if (existsSync11(target)) {
     await chmod(target, 420).catch(() => void 0);
     await rm(target, { force: true }).catch(() => void 0);
   }
@@ -46751,7 +46900,7 @@ async function copyFileFresh(source, target) {
   await chmod(target, 420).catch(() => void 0);
 }
 async function copyFlat(sourceDir, targetDir) {
-  if (!existsSync10(sourceDir)) return [];
+  if (!existsSync11(sourceDir)) return [];
   const names = [];
   for (const name2 of safeFiles(sourceDir)) {
     if (!/\.json$/.test(name2)) continue;
@@ -46762,7 +46911,7 @@ async function copyFlat(sourceDir, targetDir) {
 }
 async function copyTree(sourceDir, targetDir) {
   const total = { count: 0, bytes: 0 };
-  if (!existsSync10(sourceDir)) return total;
+  if (!existsSync11(sourceDir)) return total;
   await walk(sourceDir, targetDir, total);
   return total;
 }
@@ -46801,12 +46950,12 @@ function safeHostname() {
   }
 }
 function findProfileDir(profilesRoot, packageNames) {
-  if (!existsSync10(profilesRoot)) return "";
+  if (!existsSync11(profilesRoot)) return "";
   let best = { dir: "", mtimeMs: 0 };
   for (const name2 of safeDirs(profilesRoot)) {
     const dir = path34.join(profilesRoot, name2);
     const manifest = path34.join(dir, "package.json");
-    if (!existsSync10(manifest)) continue;
+    if (!existsSync11(manifest)) continue;
     try {
       const parsed = JSON.parse(readFileSync18(manifest, "utf8"));
       const bundles = Array.isArray(parsed.dsh?.profile?.bundles) ? parsed.dsh.profile.bundles : [];
@@ -47086,7 +47235,7 @@ var BackupService = class {
   }
   async prepareRepo(repo) {
     mkdirSync15(repo, { recursive: true });
-    if (!existsSync11(path35.join(repo, ".git"))) {
+    if (!existsSync12(path35.join(repo, ".git"))) {
       await runGitAsync(["init", "-q"], { cwd: repo, env: this.gitEnv() });
       await runGitAsync(["config", "user.name", "dsh-backup"], { cwd: repo, env: this.gitEnv() });
       await runGitAsync(["config", "user.email", "dsh-backup@localhost"], { cwd: repo, env: this.gitEnv() });
@@ -47107,7 +47256,7 @@ var BackupService = class {
     const keep = new Set(tracked.stdout.split("\n").map((line) => line.trim()).filter((line) => line !== ""));
     clearExceptGit(repo);
     const source = path35.join(this.layout().staging, branch === this.config.latestBranch ? "latest" : "archive");
-    if (!existsSync11(source)) return { ok: false, reason: "\u6682\u5B58\u76EE\u5F55\u662F\u7A7A\u7684\uFF08\u8FD9\u4E00\u6B65\u4E0D\u8BE5\u5931\u8D25\uFF09", commit: "" };
+    if (!existsSync12(source)) return { ok: false, reason: "\u6682\u5B58\u76EE\u5F55\u662F\u7A7A\u7684\uFF08\u8FD9\u4E00\u6B65\u4E0D\u8BE5\u5931\u8D25\uFF09", commit: "" };
     await copyTree(source, repo);
     const added = await runGitAsync(["add", "-A"], { cwd: repo, env: this.gitEnv() });
     if (added.code !== 0) return { ok: false, reason: briefGitError(added), commit: "" };
@@ -47153,11 +47302,11 @@ var BackupService = class {
     mkdirSync15(base, { recursive: true });
     if (process.platform === "win32") {
       const file3 = path35.join(base, "askpass.cmd");
-      if (!existsSync11(file3)) writeFileSync13(file3, "@echo off\r\n<NUL set /p =%DSH_BACKUP_TOKEN%\r\n", "utf8");
+      if (!existsSync12(file3)) writeFileSync13(file3, "@echo off\r\n<NUL set /p =%DSH_BACKUP_TOKEN%\r\n", "utf8");
       return file3;
     }
     const file2 = path35.join(base, "askpass.sh");
-    if (!existsSync11(file2)) {
+    if (!existsSync12(file2)) {
       writeFileSync13(file2, '#!/bin/sh\nprintf "%s" "$DSH_BACKUP_TOKEN"\n', { encoding: "utf8", mode: 448 });
     }
     return file2;
@@ -47191,21 +47340,21 @@ var BackupService = class {
       const stamp = new Date(this.now()).toISOString().replace(/[:.]/g, "-");
       const sessionsRoot = dirs.sessionsRoot;
       const restoreLatest = path35.join(staging, "latest");
-      const restoredHot = existsSync11(path35.join(restoreLatest, "sessions")) ? countSessionFiles(path35.join(restoreLatest, "sessions")) : 0;
+      const restoredHot = existsSync12(path35.join(restoreLatest, "sessions")) ? countSessionFiles(path35.join(restoreLatest, "sessions")) : 0;
       for (const name2 of ["sessions", "storages", "attachments"]) {
         const target = path35.join(this.deps.dshHome, name2);
-        if (existsSync11(target)) {
+        if (existsSync12(target)) {
           renameSync4(target, `${target}.${this.config.restoreBackupSuffix}-${stamp}`);
         }
       }
       await mergeTree(path35.join(restoreLatest, "sessions"), sessionsRoot);
       await mergeTree(path35.join(restoreLatest, "storages"), path35.join(this.deps.dshHome, "storages"));
-      if (existsSync11(path35.join(restoreLatest, "attachments"))) {
+      if (existsSync12(path35.join(restoreLatest, "attachments"))) {
         await mergeTree(path35.join(restoreLatest, "attachments"), path35.join(this.deps.dshHome, "attachments"));
       }
       await mergeTree(path35.join(staging, "archive"), sessionsRoot);
       const profiles = path35.join(restoreLatest, "profiles");
-      if (existsSync11(profiles)) await mergeProfiles(profiles, dirs.profilesRoot);
+      if (existsSync12(profiles)) await mergeProfiles(profiles, dirs.profilesRoot);
       return this.restoreDone(
         true,
         `\u6062\u590D\u4E86 ${restoredHot} \u4E2A\u70ED\u4F1A\u8BDD + ${archivedSessions} \u4E2A\u5F52\u6863\u4F1A\u8BDD\uFF0C\u91CD\u542F\u98DE\u9C7C\u540E\u751F\u6548\uFF08\u65E7\u76EE\u5F55\u5DF2\u6539\u540D\u4E3A *-${this.config.restoreBackupSuffix}-${stamp}\uFF09`
@@ -47234,9 +47383,9 @@ function defaultTimer(fn, ms) {
   return { cancel: () => clearTimeout(handle) };
 }
 function isMissingRef(result2) {
-  const text = `${result2.stderr}
+  const text2 = `${result2.stderr}
 ${result2.stdout}`.toLowerCase();
-  return /couldn't find remote ref|could not find remote ref|unknown revision|no such ref/.test(text);
+  return /couldn't find remote ref|could not find remote ref|unknown revision|no such ref/.test(text2);
 }
 function clearExceptGit(repo) {
   for (const entry of readdirSync6(repo, { withFileTypes: true })) {
@@ -47246,7 +47395,7 @@ function clearExceptGit(repo) {
   }
 }
 async function mergeTree(source, target) {
-  if (!existsSync11(source)) return;
+  if (!existsSync12(source)) return;
   for (const entry of readdirSync6(source, { withFileTypes: true })) {
     const from = path35.join(source, entry.name);
     const to = path35.join(target, entry.name);
@@ -47256,18 +47405,18 @@ async function mergeTree(source, target) {
       continue;
     }
     if (!entry.isFile()) continue;
-    if (existsSync11(to)) continue;
+    if (existsSync12(to)) continue;
     mkdirSync15(target, { recursive: true });
     await copyFileFresh(from, to);
   }
 }
 async function mergeProfiles(source, profilesRoot) {
-  if (!existsSync11(profilesRoot)) return;
+  if (!existsSync12(profilesRoot)) return;
   for (const entry of readdirSync6(source, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     const from = path35.join(source, entry.name);
     const to = path35.join(profilesRoot, entry.name);
-    if (!existsSync11(to)) continue;
+    if (!existsSync12(to)) continue;
     for (const file2 of readdirSync6(from, { withFileTypes: true })) {
       if (!file2.isFile()) continue;
       await copyFileFresh(path35.join(from, file2.name), path35.join(to, file2.name));
@@ -47289,7 +47438,7 @@ function countSessionFiles(root) {
       else if (/^session.*\.jsonl(\.zstd)?$/.test(entry.name)) count += 1;
     }
   };
-  if (existsSync11(root)) walk2(root);
+  if (existsSync12(root)) walk2(root);
   return count;
 }
 function formatBytes(bytes) {
@@ -48375,9 +48524,9 @@ function applyInner(ctx, injected, clock) {
        */
       list: async (sessionId, options) => {
         const port = kernel;
-        const list = port?.listSubagents;
-        if (!port || !list) throw new Error("\u4E3B\u673A\u8FD9\u4E00\u4EE3\u4E0D\u652F\u6301\u5B50\u4EE3\u7406\u5217\u8868\uFF08\u6CA1\u6709 listSubagents\uFF09");
-        return list.call(port, sessionId, options);
+        const list2 = port?.listSubagents;
+        if (!port || !list2) throw new Error("\u4E3B\u673A\u8FD9\u4E00\u4EE3\u4E0D\u652F\u6301\u5B50\u4EE3\u7406\u5217\u8868\uFF08\u6CA1\u6709 listSubagents\uFF09");
+        return list2.call(port, sessionId, options);
       },
       debug: () => {
         const port = kernel;
@@ -48412,15 +48561,15 @@ function applyInner(ctx, injected, clock) {
        * inject 那条路必须带唯一 id：缺 id 会让 `inbox/spliced` 与 `user/message` 对不上，
        * 把会话历史写坏（2026-11-10 真机事故）。
        */
-      inject: async (sessionId, text) => {
+      inject: async (sessionId, text2) => {
         let service;
         try {
           service = ctx.get?.("agents", true);
         } catch {
           service = void 0;
         }
-        const list = service && typeof service.list === "function" ? service.list() ?? [] : [];
-        const agent = (Array.isArray(list) ? list : []).find(
+        const list2 = service && typeof service.list === "function" ? service.list() ?? [] : [];
+        const agent = (Array.isArray(list2) ? list2 : []).find(
           (row) => !!row && typeof row.id === "string" && row.id === sessionId
         );
         if (agent && typeof agent.inject === "function" && agent.status === "running") {
@@ -48428,7 +48577,7 @@ function applyInner(ctx, injected, clock) {
             agent.inject({
               id: globalThis.crypto?.randomUUID?.() ?? `msg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`,
               role: "user",
-              content: [{ type: "text", text }],
+              content: [{ type: "text", text: text2 }],
               source: { kind: "user" }
             });
             return { ok: true };
@@ -48440,7 +48589,7 @@ function applyInner(ctx, injected, clock) {
         const send = port?.sendPrompt;
         if (!port || !send) return { ok: false, message: "\u4E3B\u673A\u8FD9\u4E00\u4EE3\u4E0D\u652F\u6301\u53D1\u6D88\u606F\uFF08\u6CA1\u6709 sendPrompt\uFF09" };
         try {
-          const sent = await send.call(port, sessionId, text);
+          const sent = await send.call(port, sessionId, text2);
           return sent.ok ? { ok: true } : { ok: false, message: sent.message ?? "\u8FD9\u4E2A\u4F1A\u8BDD\u73B0\u5728\u63A5\u4E0D\u4E86\u6307\u4EE4" };
         } catch (error62) {
           return { ok: false, message: String(error62?.message ?? error62).slice(0, 160) };
@@ -48453,18 +48602,18 @@ function applyInner(ctx, injected, clock) {
         if (!port || !create) return { ok: false, message: "\u4E3B\u673A\u8FD9\u4E00\u4EE3\u4E0D\u652F\u6301\u65B0\u5EFA\u4F1A\u8BDD\uFF08\u6CA1\u6709 newSession\uFF09" };
         return create.call(port, args);
       },
-      sendPrompt: async (sessionId, text) => {
+      sendPrompt: async (sessionId, text2) => {
         const port = kernel;
         const send = port?.sendPrompt;
         if (!port || !send) return { ok: false, message: "\u4E3B\u673A\u8FD9\u4E00\u4EE3\u4E0D\u652F\u6301\u53D1\u6D88\u606F\uFF08\u6CA1\u6709 sendPrompt\uFF09" };
-        return send.call(port, sessionId, text);
+        return send.call(port, sessionId, text2);
       },
       sessionCwd: async (sessionId) => {
         const port = kernel;
-        const list = port?.listSessions;
-        if (!port || !list) return void 0;
+        const list2 = port?.listSessions;
+        if (!port || !list2) return void 0;
         try {
-          const rows = await list.call(port, 200);
+          const rows = await list2.call(port, 200);
           const hit = rows.find((row) => row.summary?.id === sessionId);
           return hit?.summary?.workspace;
         } catch {
@@ -48474,10 +48623,10 @@ function applyInner(ctx, injected, clock) {
       /** 前世的名字（转世要叫「<前世名>转世<N>」，拿不到名字就跳过改名，不编一个）。 */
       sessionTitle: async (sessionId) => {
         const port = kernel;
-        const list = port?.listSessions;
-        if (!port || !list) return void 0;
+        const list2 = port?.listSessions;
+        if (!port || !list2) return void 0;
         try {
-          const rows = await list.call(port, 200);
+          const rows = await list2.call(port, 200);
           const title = rows.find((row) => row.summary?.id === sessionId)?.summary?.title;
           return typeof title === "string" && title.trim() !== "" ? title.trim() : void 0;
         } catch {
@@ -48526,14 +48675,14 @@ function applyInner(ctx, injected, clock) {
           }
           return void 0;
         },
-        post: async (groupId, sessionId, text, to) => {
+        post: async (groupId, sessionId, text2, to) => {
           const service = groupsHandle?.service;
           if (service === void 0) return { ok: false, message: "\u62C9\u7FA4\u670D\u52A1\u6CA1\u8D77\u6765" };
           try {
             const posted = await service.post({
               id: groupId,
               from: sessionId,
-              text,
+              text: text2,
               ...to === void 0 ? {} : { targets: to },
               kind: "agent",
               // 预告/交接完成是已经写好的整段话，套普通投递头（名单、怎么回）就变味了
@@ -48605,10 +48754,10 @@ function applyInner(ctx, injected, clock) {
       sectionReady: () => groupsSectionReady,
       listSessions: async () => {
         const port = kernel;
-        const list = port?.listSessions;
-        if (!port || !list) return [];
+        const list2 = port?.listSessions;
+        if (!port || !list2) return [];
         try {
-          const rows = await list.call(port, 50);
+          const rows = await list2.call(port, 50);
           return rows.map((row) => ({
             id: String(row?.summary?.id ?? ""),
             ...typeof row?.summary?.title === "string" ? { title: row.summary.title } : {},
@@ -48623,7 +48772,7 @@ function applyInner(ctx, injected, clock) {
        * 入群通知就一直躺着——表现是"agent 不知道自己进群了，得用户喊一声"。
        * 与转生/收件箱同一套：正在跑 → agent.inject 排队；空闲/冷 → sendPrompt 等于替用户按下发送。
        */
-      deliver: async (sessionId, text, images) => {
+      deliver: async (sessionId, text2, images) => {
         const ensure = kernel?.ensureRunnable;
         if (ensure) {
           try {
@@ -48639,8 +48788,8 @@ function applyInner(ctx, injected, clock) {
         } catch {
           service = void 0;
         }
-        const list = service && typeof service.list === "function" ? service.list() ?? [] : [];
-        const agent = (Array.isArray(list) ? list : []).find(
+        const list2 = service && typeof service.list === "function" ? service.list() ?? [] : [];
+        const agent = (Array.isArray(list2) ? list2 : []).find(
           (row) => !!row && typeof row.id === "string" && row.id === sessionId
         );
         const hasImages = Array.isArray(images) && images.length > 0;
@@ -48649,7 +48798,7 @@ function applyInner(ctx, injected, clock) {
             agent.inject({
               id: globalThis.crypto?.randomUUID?.() ?? `msg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`,
               role: "user",
-              content: [{ type: "text", text }],
+              content: [{ type: "text", text: text2 }],
               source: { kind: "user" }
             });
             return { ok: true };
@@ -48661,7 +48810,7 @@ function applyInner(ctx, injected, clock) {
         const send = port?.sendPrompt;
         if (!port || !send) return { ok: false, message: "\u4E3B\u673A\u8FD9\u4E00\u4EE3\u4E0D\u652F\u6301\u53D1\u6D88\u606F\uFF08\u6CA1\u6709 sendPrompt\uFF09" };
         try {
-          const sent = hasImages ? await send.call(port, sessionId, text, images) : await send.call(port, sessionId, text);
+          const sent = hasImages ? await send.call(port, sessionId, text2, images) : await send.call(port, sessionId, text2);
           return sent.ok ? { ok: true } : { ok: false, message: sent.message ?? "\u8FD9\u4E2A\u4F1A\u8BDD\u73B0\u5728\u63A5\u4E0D\u4E86\u6D88\u606F" };
         } catch (error62) {
           return { ok: false, message: String(error62?.message ?? error62).slice(0, 160) };

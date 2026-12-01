@@ -1,3 +1,56 @@
+## 0.9.0-dafeiyu.193 —— 肥鱼写需求补完：检索交回 agent，工具只验证据结构
+
+192 之后继续修 2026-12-01 缺陷报告里没做完的「方案 A」，另加 e2e 跑出来的两个真 bug。
+
+### 新增：`research` 参数（推荐路径）
+
+```jsonc
+[{ "stage": "reality",
+   "findings": [{ "claim": "…", "evidence": "L1_BattleLevel.ts:120 或 https://…", "action": "因此改做…" }],
+   "sources": ["…", "…", "…"],
+   "corrects": [] }]
+```
+
+给了它就不跑服务端检索，只验结构（`src/request/research.ts`）。硬规矩照 selfloop `validateResearch`：
+
+- `findings` ≥3 条，且每条 **claim / evidence / action 三样都非空**（空 evidence = 没调查过）；
+- `sources` ≥3 条且 ≥1 条一手：arXiv / 官方文档 / GitHub / 源码 / `文件:行`
+  （掘金 CSDN 知乎可以凑数，但不算一手）；
+- `corrects` 必须存在且是数组，没有修正就显式 `[]`。
+
+不过闸返回 `status:"blocked"` + 逐条违规，不返回 plan。
+
+### 修复 1：refs 必须是真东西
+
+本地路径写错/不存在 → `status:"rejected"` + `参考物不存在：…`。
+以前只把它写进文档头，等于让模型照着不存在的参考物写第一句。
+
+### 修复 2：compose 的「调研来源」永远是空的
+
+compose 里原来是 `collectCitations([])`——四段调研白跑，文末「附：调研来源」永远不出现。
+现在 plan 把 citations + 段闸留档（同 cwd + 同需求原文，6 小时内有效），compose 取回来写进
+文末的「附：调研来源」与「调研记录」。e2e 实测：`调研记录：2/2 段达标` + 5 条来源入文。
+
+### 修复 3（e2e 跑出来的）：显式 queries 被第一段吃光
+
+`seen` 是跨段去重的，agent 传 2 条词后 reality 用完就记进 seen，domain / frontier 拿到空数组
+→ 一条来源都没有 → 整份 plan 直接 blocked。实测就是这样炸的。改成**段内去重**，`seen` 只记账。
+
+### 判据
+
+- 新增 `tests/request-research.test.ts`（7 条）：一手证据判定、缺 evidence/action、缺 corrects、
+  findings/sources 不足、空 research 不算过闸。
+- `tests/request.test.ts` 补 4 条：research 不合格 → blocked 且不触发检索、research 合格 → plan、
+  refs 不存在 → rejected、compose 用回 plan 的引用（文末不再空）。
+- 单测 1156 项全绿（1139 pass / 0 fail / 17 skipped）。
+- e2e（真实联网检索）三条路径都走通：自动检索 → blocked（三家中文源无一手来源，闸是对的）；
+  research → plan 2/2 段达标；compose → 1179 字需求书落盘，文末带来源与段闸记录。
+
+### skill
+
+`assets/skills/dafeiyu-request/SKILL.md` 补了 `queries` / `research` 两个参数、`blocked` 这一态、
+以及「工具替你拼 query 一定拼错」的实测教训。
+
 ## 0.9.0-dafeiyu.192 —— 时间差段下线（缓存命中率 99% → 8% 的元凶）
 
 **现象**：走公司网关（haituo）时单步命中率要么 99%、要么 8~19%，没有中间态；

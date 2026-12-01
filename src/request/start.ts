@@ -9,7 +9,7 @@
  * 检索复用 websearch 域的 web_search_fy——那边已经是"Bing 主、Sogou 退"的成熟实现，
  * 这里只把纯文本拆成命中项（不重写解析器）。
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { buildWebsearchTools } from '../websearch/tools.js'
 import { buildRequestTools, type RequestToolDeps } from './tools.js'
@@ -116,9 +116,28 @@ export function startRequest(ctx: LooseContext, input: RequestStartInput): Reque
     }
   }
 
+  /**
+   * plan → compose 的桥：同一个 cwd + 同一句需求原文，6 小时内算同一次。
+   * 只放内存不落盘——它是"这一轮调研的引用"，会话重启后重跑一次 plan 就有。
+   */
+  const remembered = new Map<string, { citations: Array<{ title: string; url: string; snippet: string }>; gates: string; at: number }>()
+  const remember = (key: string, value: { citations: Array<{ title: string; url: string; snippet: string }>; gates: string; at: number }): void => {
+    if (remembered.size > 64) remembered.clear()
+    remembered.set(key, value)
+  }
+
   const deps: RequestToolDeps = {
     skillBody,
     readRef,
+    exists: (filePath: string) => {
+      try {
+        return existsSync(filePath)
+      } catch {
+        return false
+      }
+    },
+    remember,
+    recall: (key: string) => remembered.get(key),
     log: input.log,
     cwd: input.cwd ?? (() => process.cwd()),
     save,

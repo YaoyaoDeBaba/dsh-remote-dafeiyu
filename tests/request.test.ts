@@ -240,3 +240,122 @@ test('引用去重：同 URL 只留一条', () => {
   ])
   assert.deepEqual(citations.map((item) => item.url), ['https://a.com/1', 'https://b.com/1', 'https://c.com/1'])
 })
+
+test('research 路径：证据结构不合格返回 blocked，不走服务端检索', async () => {
+  let searched = 0
+  const tools = buildRequestTools({
+    skillBody: () => 'guide',
+    log: () => undefined,
+    cwd: () => 'C:/work',
+    save: () => undefined,
+    search: async () => {
+      searched += 1
+      return 'x'
+    },
+    exists: () => true,
+  })
+  const tool = tools.find((item) => item.name === 'draft_requirement')
+  assert.ok(tool)
+  const payload = JSON.parse(
+    await (tool.execute as (args: unknown) => Promise<string>)({
+      requirement: '把关卡 HUD 改成自适应，帧率不低于 55，不许动技能表',
+      refs: ['L1_BattleLevel.ts'],
+      research: [{ stage: 'reality', findings: [], sources: [], corrects: [] }],
+    }),
+  )
+  assert.equal(payload.status, 'blocked')
+  assert.equal(searched, 0, '交了 research 就不该再跑服务端检索')
+  assert.equal(payload.questions[0].id, 'evidence')
+})
+
+test('research 路径：结构合格就返回 plan，段闸由证据算出来', async () => {
+  const findings = [
+    { claim: 'a', evidence: 'L1_BattleLevel.ts:120', action: '改自适应' },
+    { claim: 'b', evidence: 'https://github.com/x/y', action: '无需改变' },
+    { claim: 'c', evidence: 'docs/hud.md:9', action: '加断言' },
+  ]
+  const tools = buildRequestTools({
+    skillBody: () => 'guide',
+    log: () => undefined,
+    cwd: () => 'C:/work',
+    save: () => undefined,
+    exists: () => true,
+  })
+  const tool = tools.find((item) => item.name === 'draft_requirement')
+  assert.ok(tool)
+  const payload = JSON.parse(
+    await (tool.execute as (args: unknown) => Promise<string>)({
+      requirement: '把关卡 HUD 改成自适应，帧率不低于 55，不许动技能表',
+      refs: ['L1_BattleLevel.ts'],
+      research: [
+        { stage: 'reality', findings, sources: ['L1_BattleLevel.ts:120', 'https://github.com/x/y', 'https://juejin.cn/1'], corrects: [] },
+        { stage: 'domain', findings, sources: ['a.ts:1', 'b.ts:2', 'c.ts:3'], corrects: ['上一段说的新建 HUD 是错的，已存在'] },
+      ],
+    }),
+  )
+  assert.equal(payload.status, 'plan', JSON.stringify(payload).slice(0, 200))
+  const reality = payload.stages.find((item: { id: string }) => item.id === 'reality')
+  assert.equal(reality.gate.ok, true)
+  assert.equal(reality.gate.primary, 2)
+})
+
+test('refs 里的本地路径不存在就直接打回（参考物必须是真东西）', async () => {
+  const tools = buildRequestTools({
+    skillBody: () => 'guide',
+    log: () => undefined,
+    cwd: () => 'C:/work',
+    save: () => undefined,
+    exists: (p: string) => p.includes('真实存在'),
+  })
+  const tool = tools.find((item) => item.name === 'draft_requirement')
+  assert.ok(tool)
+  const payload = JSON.parse(
+    await (tool.execute as (args: unknown) => Promise<string>)({
+      requirement: '把关卡 HUD 改成自适应，帧率不低于 55，不许动技能表',
+      refs: ['C:/work/不存在的文件.ts', '真实存在的.ts'],
+    }),
+  )
+  assert.equal(payload.status, 'rejected')
+  assert.ok(payload.violations[0].includes('参考物不存在'))
+})
+
+test('compose 用回 plan 的引用：文末「调研来源」不再空', async () => {
+  const store = new Map<string, { citations: Array<{ title: string; url: string; snippet: string }>; gates: string; at: number }>()
+  const saved: Record<string, string> = {}
+  const tools = buildRequestTools({
+    skillBody: () => 'guide',
+    log: () => undefined,
+    cwd: () => 'C:/work',
+    save: (p: string, c: string) => {
+      saved[p] = c
+    },
+    now: () => 1_700_000_000_000,
+    remember: (k, v) => store.set(k, v),
+    recall: (k) => store.get(k),
+    search: async () => 'ARXIV\nhttps://arxiv.org/abs/2401.0001\nMDN\nhttps://developer.mozilla.org/x\nGH\nhttps://github.com/a/b',
+  })
+  const tool = tools.find((item) => item.name === 'draft_requirement')
+  assert.ok(tool)
+  const requirement = '把关卡 HUD 改成自适应，帧率不低于 55，不许动技能表'
+  const planned = JSON.parse(
+    await (tool.execute as (args: unknown) => Promise<string>)({ requirement, refs: ['L1_BattleLevel.ts'] }),
+  )
+  assert.equal(planned.status, 'plan', JSON.stringify(planned).slice(0, 200))
+  const sections: SectionMap = {
+    s1: '把关卡 HUD 改成自适应布局，保住 55 帧。',
+    s2: '自动：帧率命令 ≥55；人判：肉眼确认手机端不溢出、不压住技能条。',
+    s3: '改 L1_BattleLevel.ts 的 HUD 容器与五项数据的排版。',
+    s4: '- 不动技能表\n- 不动战斗数值',
+    s5: '不动数据结构；单轮交付；性能本单不计。',
+    s6: '主路线：flex + 视口单位；备选：媒体查询。取舍：少改 DOM。',
+    s7: '① 布局改完能看；② 帧率命令能测；③ 手机端能验。',
+    s8: '未决：460px 阈值是否要按机型调；假设：玩家分辨率 ≥720p。',
+    s9: '- L1_BattleLevel.ts:120\n- https://arxiv.org/abs/2401.0001\n- https://developer.mozilla.org/x',
+  }
+  const composed = JSON.parse(await (tool.execute as (args: unknown) => Promise<string>)({ requirement, mode: 'compose', sections }))
+  assert.equal(composed.status, 'ok', JSON.stringify(composed).slice(0, 300))
+  const book = saved[composed.path]
+  assert.ok(book, '需求书没落盘')
+  assert.match(book, /调研来源/, '文末调研来源缺失')
+  assert.match(book, /arxiv\.org/, '调研引用没写进文末')
+})

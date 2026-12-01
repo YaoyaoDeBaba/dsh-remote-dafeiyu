@@ -11,6 +11,7 @@ import { CONFLICT_RULE, collectCitations, summarizeGates } from './merge.js'
 import { archiveFilePath, renderBook, validateSections } from './render.js'
 import { createBudget, MAX_SEARCHES, runStage, type SearchPort } from './search.js'
 import { skeletonTemplate } from './draft.js'
+import { checkResearch } from './research.js'
 import { STAGES, questionsFor } from './stages.js'
 import { depthFromStages, type RequestConfig } from './store.js'
 import { SECTIONS, type Question, type SectionMap, type StageResult } from './types.js'
@@ -31,6 +32,11 @@ export interface RequestToolDeps {
   readConfig?: () => RequestConfig
   /** 读本地参考文件的头部（现状必须变成文字进需求，不能只回显路径）。 */
   readRef?: (filePath: string) => string
+  /** 参考物里的本地路径是否存在（selfloop 那条：refs 必须指向存在的文件）。 */
+  exists?: (filePath: string) => boolean
+  /** 一次 plan 的结果留档，供同一会话的 compose 取引用（key = cwd + 需求原文）。 */
+  remember?: (key: string, value: { citations: Array<{ title: string; url: string; snippet: string }>; gates: string; at: number }) => void
+  recall?: (key: string) => { citations: Array<{ title: string; url: string; snippet: string }>; gates: string; at: number } | undefined
 }
 
 const OUT = {
@@ -55,6 +61,12 @@ function clampInt(value: unknown, min: number, max: number, fallback: number): n
 function stringList(value: unknown): string[] {
   if (!Array.isArray(value)) return []
   return value.map((item) => asString(item).trim()).filter((item) => item !== '')
+}
+
+/** 这个 ref 看起来像本地路径吗（URL / 产品名 / 报错原文都不算）。 */
+function looksLocal(ref: string): boolean {
+  if (/^[a-z]+:\/\//i.test(ref)) return false
+  return /[\\/]/.test(ref) || /\.[a-z0-9]{1,6}$/i.test(ref)
 }
 
 function answerMap(value: unknown): Record<string, string> {
@@ -108,6 +120,70 @@ function planPayload(
 
 export function buildRequestTools(deps: RequestToolDeps): Array<Record<string, unknown>> {
   const now = deps.now ?? Date.now
+
+  /**
+   * 调用方自己交来的调研（方案 A）：跳过服务端检索，只验证据结构。
+   * 这是「工具的价值是强制证据结构，不是替人搜」那条的落点。
+   */
+  function planFromResearch(requirement: string, research: unknown, refsPreview?: Array<{ path: string; head: string }>): string {
+    const check = checkResearch(research)
+    const stages = (Array.isArray(research) ? research : []).map((item) => {
+      const stage = (item ?? {}) as Record<string, unknown>
+      const id = String(stage.stage ?? '') as StageResult['id']
+      const mine = check.byStage.find((entry) => entry.stage === String(stage.stage ?? ''))
+      const sources = Number(mine?.sources ?? 0)
+      const primary = Number(mine?.primary ?? 0)
+      return {
+        id,
+        title: STAGES.find((def) => def.id === id)?.title ?? String(stage.stage ?? ''),
+        queries: [],
+        hits: Array.isArray(stage.sources)
+          ? stage.sources.map((url) => ({ title: String(url), url: String(url), snippet: '（调用方提供）' }))
+          : [],
+        gate: {
+          ok: sources >= 3 && primary >= 1,
+          sources,
+          primary,
+          reason: sources >= 3 && primary >= 1 ? '' : '来源不足或没有一手来源',
+        },
+        source: 'agent' as const,
+      }
+    })
+    if (!check.ok) {
+      return JSON.stringify(
+        {
+          status: 'blocked',
+          reason: '交回的调研证据结构不合格（工具只验结构，不替你搜）',
+          violations: check.byStage.filter((item) => item.violations.length > 0),
+          questions: [
+            {
+              id: 'evidence',
+              q: '每条 findings 都要 claim + evidence（URL 或 文件:行）+ action；每段 sources ≥3 且 ≥1 一手；corrects 显式给（没有就 []）',
+              def: '照 selfloop 的 validateResearch 口径：缺 evidence 等于没调查过',
+              why: '空口断言进需求书，评审时无法回查，等于把噪声洗成了结论',
+            },
+          ],
+        },
+        null,
+        2,
+      )
+    }
+    const budget = { used: 0, max: deps.maxSearches ?? MAX_SEARCHES }
+    const payload = planPayload(stages, budget, deps.readConfig?.(), refsPreview)
+    queueRemember(requirement, stages, payload.gates)
+    return JSON.stringify(payload, null, 2)
+  }
+
+  /** 把这一轮 plan 的引用留档，compose 时写进文末「调研来源」。 */
+  function queueRemember(requirement: string, stages: StageResult[], gates: string): void {
+    if (!deps.remember) return
+    const citations = collectCitations(stages).map((hit) => ({ title: hit.title, url: hit.url, snippet: hit.snippet }))
+    deps.remember(memoryKey(requirement), { citations, gates, at: now() })
+  }
+
+  function memoryKey(requirement: string): string {
+    return deps.cwd() + '\u0000' + requirement.trim()
+  }
 
   async function runPlan(
     requirement: string,
@@ -177,6 +253,7 @@ export function buildRequestTools(deps: RequestToolDeps): Array<Record<string, u
       )
     }
     const payload = planPayload(stages, budget, deps.readConfig?.(), refsPreview)
+    queueRemember(requirement, stages, payload.gates)
     return JSON.stringify(payload, null, 2)
   }
 
@@ -185,7 +262,9 @@ export function buildRequestTools(deps: RequestToolDeps): Array<Record<string, u
       name: 'draft_requirement',
       description:
         '肥鱼写需求：把口头/幼稚需求变成可施工、可验收的专业需求书（四段调研 + 九节）。\n' +
-        'mode=plan（默认）：先查缺料，缺就返回 needs_input（≤3 问，每题带默认值）；不缺就跑四段检索并返回段闸结果 + 九节骨架提示。\n' +
+        'mode=plan（默认）：先查缺料，缺就返回 needs_input（≤3 问，每题带默认值）；' +
+        '不缺就跑四段检索并返回段闸结果 + 九节骨架提示。**推荐先用 queries 自己造词检索**，' +
+        '或直接交 research（你搜到的 findings/sources/corrects）让工具只验证据结构——工具替你拼 query 一定拼错。\n' +
         'mode=compose：交 sections（键 s1..s9 的 markdown）→ 服务端校验（九节齐全、非目标≤5、含人判判据、≥3 条 URL/文件:行）→ 落盘 _需求/，不过闸返回 rejected+violations。\n' +
         'draft=skeleton 另出骨架文件；验收版暂不提供（别拿它冒充验收）。',
       parameters: {
@@ -194,6 +273,13 @@ export function buildRequestTools(deps: RequestToolDeps): Array<Record<string, u
           requirement: { type: 'string', description: '用户原话，原样保留（不许 paraphrase 掉语气）。' },
           refs: { type: 'array', items: { type: 'string' }, description: '参考物：图片路径/链接/产品名/现有代码路径/报错原文。传本地文件会读前 120 行作为现状。' },
           queries: { type: 'array', items: { type: 'string' }, description: '自己造的检索词（每段最多 2 条）。不传时工具用术语化结果，整句原话会被砍成名词短语。' },
+          research: {
+            type: 'array',
+            description:
+              '你自己检索后交回的调研（推荐路径）：[{stage, findings:[{claim,evidence,action}], sources:[url 或 文件:行], corrects:[...]}]。' +
+              '给了它就不跑服务端检索，工具只验证据结构；每段 findings≥3、sources≥3 且≥1 一手、corrects 必填（没有就 []）。',
+            items: { type: 'object' },
+          },
           depth: { type: 'integer', minimum: 2, maximum: 4, description: '跑几段：2=现实+专业，3=加前沿，4=加环境（默认 4）。' },
           answers: { type: 'object', description: '上轮 needs_input 的回答，键用问题的 id（refs/success/frozen）。' },
           mode: { type: 'string', enum: ['plan', 'compose'], description: 'plan（默认，调研）或 compose（交九节落盘）。' },
@@ -217,8 +303,24 @@ export function buildRequestTools(deps: RequestToolDeps): Array<Record<string, u
           const answers = answerMap(input.answers)
           const questions: Question[] = questionsFor(requirement, refs, answers)
           if (questions.length > 0) return JSON.stringify({ status: 'needs_input', questions }, null, 2)
+          // 参考物必须是真东西：本地路径不存在就直接打回（selfloop research.mjs:145-151 那条）。
+          const missing = refs.filter((ref) => looksLocal(ref) && deps.exists !== undefined && !deps.exists(ref))
+          if (missing.length > 0) {
+            return JSON.stringify(
+              {
+                status: 'rejected',
+                violations: missing.map((ref) => '参考物不存在：' + ref),
+                hint: '本地路径要么写对，要么换成图片/链接/产品名这类非路径参考物',
+              },
+              null,
+              2,
+            )
+          }
           // 参考物里的本地文件读头部：不读现场，「现状」就只能靠猜（缺陷报告第二条）
           const refsPreview = refs.map((p) => ({ path: p, head: deps.readRef ? deps.readRef(p) : '' }))
+          if (Array.isArray(input.research) && input.research.length > 0) {
+            return planFromResearch(requirement, input.research, refsPreview)
+          }
           return runPlan(requirement, refs, depth, stringList(input.queries), refsPreview)
         }
 
@@ -232,8 +334,19 @@ export function buildRequestTools(deps: RequestToolDeps): Array<Record<string, u
         }
         const at = now()
         const filePath = archiveFilePath(deps.cwd(), requirement, at)
-        const citations = collectCitations([])
-        const book = renderBook({ requirement, refs, sections, citations, createdAt: at })
+        // compose 拿回本会话上一轮 plan 的引用与段闸：以前这里是 collectCitations([])，
+        // 「附：调研来源」永远是空的，等于把四段调研白跑了。
+        const remembered = deps.recall ? deps.recall(memoryKey(requirement)) : undefined
+        const fresh = remembered !== undefined && at - remembered.at < 6 * 60 * 60 * 1000
+        const citations = fresh ? remembered.citations : []
+        const book = renderBook({
+          requirement,
+          refs,
+          sections,
+          citations,
+          createdAt: at,
+          gateNote: fresh ? remembered.gates : undefined,
+        })
         deps.save(filePath, book)
         deps.log('需求书已落盘', { path: filePath, chars: book.length })
         const payload: Record<string, unknown> = { status: 'ok', path: filePath, sections: SECTIONS.length }
