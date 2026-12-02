@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.193" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.194" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -45391,6 +45391,14 @@ var EXTENSIONS = [
     commit: "91def4e0df15a4c00c2ee09f8a5ad3a85c0b5308"
   },
   {
+    id: "selfloop",
+    packageName: "dsh-selfloop",
+    label: "\u80A5\u9C7C\u81EA\u6CBB\uFF08Selfloop\uFF09",
+    description: "\u628A\u300C\u6539\u53C2\u6570 \u2192 \u89C2\u6D4B \u2192 \u5224\u636E \u2192 \u641C\u7D22\u300D\u7684\u95ED\u73AF\u8DD1\u8D77\u6765\uFF0C\u4EA7\u51FA\u53EF\u590D\u9A8C\u7684\u8BC1\u636E\u5305\u3002",
+    gitUrl: "https://github.com/YaoyaoDeBaba/dafeiyu-harness-plugin",
+    commit: "ae16fde9926edfb4fbc785992931abf9eeda69d1"
+  },
+  {
     id: "vision",
     packageName: "dsh-vision-dafeiyu",
     label: "\u80A5\u9C7C\u8BC6\u56FE / \u5C0F\u4E91\u96C0",
@@ -45450,7 +45458,8 @@ var COMPAT = [
   { packageName: "dsh-remote-dafeiyu", label: "\u672C\u4F53", minHost: "0.2.1", testedHost: "0.2.2-rc.3" },
   { packageName: "dsh-avatar-dafeiyu", label: "\u5F62\u8C61", minHost: "0.2.1", testedHost: "0.2.2-rc.3" },
   { packageName: "dsh-vision-dafeiyu", label: "\u8BC6\u56FE / \u5C0F\u4E91\u96C0", minHost: "0.2.1", testedHost: "0.2.2-rc.3" },
-  { packageName: "dsh-dev-kit-dafeiyu", label: "\u5E8F\u5217\u5E27", minHost: "0.2.1", testedHost: "0.2.2-rc.3" }
+  { packageName: "dsh-dev-kit-dafeiyu", label: "\u5E8F\u5217\u5E27", minHost: "0.2.1", testedHost: "0.2.2-rc.3" },
+  { packageName: "dsh-selfloop", label: "\u80A5\u9C7C\u81EA\u6CBB", minHost: "0.2.1", testedHost: "0.2.2-rc.3" }
 ];
 var ROOM_PACKAGES = {
   avatar: "dsh-avatar-dafeiyu",

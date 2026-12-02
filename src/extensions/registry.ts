@@ -35,13 +35,15 @@ export interface ExtensionSpec {
 }
 
 /**
- * 可安装扩展。三条：形象 + 识图/小云雀 + 序列帧。
+ * 可安装扩展。四条：形象 + 肥鱼自治（selfloop）+ 识图/小云雀 + 序列帧。
  *
- * 形象是房间协议（`src/client/rooms.ts`）的第一个住客，装上之后设置页多出「形象」那一栏。
+ * 形象是房间协议（`src/client/rooms.ts`）的第一个住客，装上之后设置页多出「形象」那一栏；
+ * selfloop 没有 `dsh.client`（UI 由它自己的静态服托管），所以装上**不会有 tab**，
+ * 但它仍是可安装/启用/禁用的资产。
  *
- * 2026-12-01（189）**摘掉 selfloop**：闭环引擎被证伪（"改参数→观测→判据"在真实需求上
- * 跑不出可验收的结果），它的两个工具与 skill 也一起下架；白名单里留着它等于继续推销一条
- * 明知走不通的路。它的包仍在用户 profile 依赖里，由用户自己卸（我们不替人删盘上的东西）。
+ * 2026-12-02（195）**把 selfloop 装回来**：189 以「闭环引擎被证伪」为由下架，
+ * 但同一天定位到真正的问题是验收判据靠模型自述（缓存/网关那轮排查顺带证明：可测量的
+ * oracle 才管用）。先恢复资产、由用户决定要不要用；引擎本身要改成「oracle + 差值」再谈跑。
  *
  * ⚠️ `commit` 必须是**该版本已发布的完整 40 位 sha**：从 UI 重装会按这条重新钉版本，
  * 写旧了就是"点安装把包降级"。
@@ -54,6 +56,14 @@ export const EXTENSIONS: readonly ExtensionSpec[] = [
     description: '大肥鱼的形象包：设置页「形象」分栏（素材查看器）与桌面悬浮小鲸鱼。',
     gitUrl: 'https://github.com/YaoyaoDeBaba/dafeiyu-avatar',
     commit: '91def4e0df15a4c00c2ee09f8a5ad3a85c0b5308',
+  },
+  {
+    id: 'selfloop',
+    packageName: 'dsh-selfloop',
+    label: '肥鱼自治（Selfloop）',
+    description: '把「改参数 → 观测 → 判据 → 搜索」的闭环跑起来，产出可复验的证据包。',
+    gitUrl: 'https://github.com/YaoyaoDeBaba/dafeiyu-harness-plugin',
+    commit: 'ae16fde9926edfb4fbc785992931abf9eeda69d1',
   },
   {
     id: 'vision',

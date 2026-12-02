@@ -1,3 +1,18 @@
+## 0.9.0-dafeiyu.195 —— selfloop 装回来（资产先恢复，引擎另议）
+
+189 以「闭环引擎被证伪」为由，把 selfloop 从扩展白名单（`src/extensions/registry.ts`）与
+宿主兼容表（`src/compat/index.ts`）里摘掉，desktop profile 的依赖与 bundles 同步移除。
+195 把这三处原样恢复（包本体一直没删，`dsh-selfloop@0.54.1` 还在 profile 的 node_modules 里）。
+
+- 白名单回到四条：形象 / 肥鱼自治 / 识图·小云雀 / 序列帧；
+- 兼容表回到五个包（`dsh-selfloop` 标 `testedHost: 0.2.2-rc.3`，与其余四包同口径）；
+- profile：`dependencies` 加回 git 依赖（`dafeiyu-harness-plugin#ae16fde`），`bundles` 加回 `dsh-selfloop`。
+
+下架理由没有消失，只是换了落点：同一天定位到真正的问题是**验收判据靠模型自述**——
+「我修好了」没有可反驳的证据，循环必然收敛到假完成。要让它有意义，得把判据换成外部 oracle
+（构建/单测/差值/帧率），这一步不在本版范围内。本版只保证：资产装得回来、看得见、能启用/禁用。
+
+判据：单测 1158 项全绿（1141 pass / 0 fail / 17 skipped）；`pnpm build` 产出 index.js 1959 KB。
 ## 0.9.0-dafeiyu.194 —— 设置页「执行者=子代理」真的会派；对话框入口不再投错会话
 
 ### 1. 执行者=子代理：从「只在 plan 里回显」变成真派
