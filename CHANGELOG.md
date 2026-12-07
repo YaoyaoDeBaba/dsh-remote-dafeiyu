@@ -1,3 +1,43 @@
+## 0.9.0-dafeiyu.196 —— 把 profile 上的全部热修移植回源码：人设面板 v2 + 记忆库 v2
+
+2026-12-07 用户批准的面板改造与记忆 v2 立项，此前只热修在 profile 已安装 bundle 上
+（插件一升级就会被覆盖）。本版把四段热修**逐段 diff 提取语义**移植回 src，并补判据、
+走完整发版。移植清单（基线 = 发版线 8eef1c73 的 dist/bundle，目标 = profile 已安装 bundle）：
+
+- **R0 面板重排**（src/persona/client-factory.js）：标题「人设 · v2」、pills 状态条、概览四格、
+  两列卡片（头像 + 正文/记忆/绑定工作区三行指标 + 进度条）、工作区/高级/导入三折叠、
+  body 按标题分组组装器 + try/catch 兜底（失败退回原 body，不白屏）。
+- **R1 记忆可见**（src/persona/host.ts + client-factory.js）：personaMemoryPath/personaMemorySummary、
+  status 的 catalog.map 接 memory 字段；记忆库 details open + summary「N 本 · XX KB」+ 第 6 列注入；
+  组装器 __i<2 + key=membox 分桶 + cards 后 push；workspacePath maxWidth / select minWidth。
+- **R2 对齐预览**（client-factory.js）：list gap 10、row 平面化、avatar 34 圆、barFill 写死色、
+  badgeActive 金、summary ▶、工作区 select 全部人设 +「不绑定」（""→null 语义不变，选项键沿用
+  opt-follow）、卡片 current 金边 / off opacity .62（Object.assign 副本，不污染共享 row）。
+- **R3 记忆 v2**（src/memory/service.ts + start.ts，契约 design/memory-v2-contract-20261207.md）：
+  MAX_ENTRIES=500、DEFAULT_MEMORY_BUDGET=2000；目录法 memory/<wsKey>/<persona>.json +
+  memEnsureLayout 幂等迁移（备份 _backup-20261207 + 条数/逐条 text 校验，校验不过不删源）；
+  跨目录合并 list/textFor/summary/remove/update/counts；add 近重复≥0.85→update（mergedFrom
+  留原文快照）否则 push，合并总数超 500 才淘汰；record_memory 接 execute(args,exec) 以
+  cwdOf(exec) 打 workspace 标；read_memory 加 workspace 过滤（原始 cwd / wsKey 两档）；
+  新工具 merge_memory / audit_memory（只列候选不裁决）；personaMemorySummary 加
+  cap/budget/workspaces/mergedCount，path 用 " ; " 连接；前端分母 cap||500、注入表头
+  budget||2000、capped 新文案「已达上限：写入先合并近重复」、path 子行「N 个工作区目录」。
+- **12-03 隐藏需求工具补丁**（src/request/start.ts，基线 diff 里发现的第五段热修）：
+  draft_requirement / request_guide 不再注册进模型工具表（buildRequestTools 与内部投递链路不变）。
+
+判据：单测 1179 项全绿（1162 pass / 0 fail / 17 skipped）。新增 tests/memory-v2.test.ts 16 条
+（迁移幂等/守恒/反向校验、近重复合并不 push、501 跨目录淘汰、merge/audit 语义、跨目录
+update/remove、wsKey 防碰撞、counts 去重、2000 预算、exec.cwd 打标与 workspace 过滤、summary 字段）；
+tests/client-bundle.test.ts 追加 5 条面板 v2 钉桩。旧断言按批准的新设计更新 3 处：
+counts 空库 {}（v2 只数存在条目）、上限用例 100→500/501 口径、read 空结果文案「没有包含」→「没有匹配」。
+语义对齐验证：两 bundle 按 esbuild 模块切片归一化对拍（229 模块，残差全部为碰撞后缀/数字格式/
+import 提升等无害差异），client 字符串多重集完全一致。
+
+共享文件：仅 package.json 版本号；src/index.ts、src/ports/index.ts 未动。
+
+已知小问题（备案不修）：重启后极早期调用 memory 工具时，resolvePersonaId 软探测可能因
+provider 未就绪暂回 default，随后自愈；显式 persona 参数不受影响。
+
 ## 0.9.0-dafeiyu.195 —— selfloop 装回来（资产先恢复，引擎另议）
 
 189 以「闭环引擎被证伪」为由，把 selfloop 从扩展白名单（`src/extensions/registry.ts`）与

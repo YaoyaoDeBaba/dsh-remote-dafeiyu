@@ -4784,7 +4784,7 @@ var require_websocket = __commonJS({
     var http2 = __require("http");
     var net2 = __require("net");
     var tls = __require("tls");
-    var { randomBytes: randomBytes6, createHash: createHash7 } = __require("crypto");
+    var { randomBytes: randomBytes6, createHash: createHash8 } = __require("crypto");
     var { Duplex, Readable } = __require("stream");
     var { URL: URL2 } = __require("url");
     var PerMessageDeflate2 = require_permessage_deflate();
@@ -5465,7 +5465,7 @@ var require_websocket = __commonJS({
           abortHandshake(websocket, socket, "Invalid Upgrade header");
           return;
         }
-        const digest = createHash7("sha1").update(key + GUID).digest("base64");
+        const digest = createHash8("sha1").update(key + GUID).digest("base64");
         if (res.headers["sec-websocket-accept"] !== digest) {
           abortHandshake(websocket, socket, "Invalid Sec-WebSocket-Accept header");
           return;
@@ -5834,7 +5834,7 @@ var require_websocket_server = __commonJS({
     var EventEmitter2 = __require("events");
     var http2 = __require("http");
     var { Duplex } = __require("stream");
-    var { createHash: createHash7 } = __require("crypto");
+    var { createHash: createHash8 } = __require("crypto");
     var extension2 = require_extension();
     var PerMessageDeflate2 = require_permessage_deflate();
     var subprotocol2 = require_subprotocol();
@@ -6141,7 +6141,7 @@ var require_websocket_server = __commonJS({
           );
         }
         if (this._state > RUNNING) return abortHandshake(socket, 503);
-        const digest = createHash7("sha1").update(key + GUID).digest("base64");
+        const digest = createHash8("sha1").update(key + GUID).digest("base64");
         const headers = [
           "HTTP/1.1 101 Switching Protocols",
           "Upgrade: websocket",
@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.194" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.196" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -35334,9 +35334,465 @@ function startPill(ctx, deps) {
 }
 
 // src/persona/host.ts
-import fs4 from "node:fs";
+import fs5 from "node:fs";
 import os3 from "node:os";
+import path13 from "node:path";
+
+// src/memory/service.ts
+import fs4 from "node:fs";
 import path12 from "node:path";
+import { createHash as createHash5 } from "node:crypto";
+var DEFAULT_MEMORY_BUDGET = 2e3;
+var MAX_ENTRIES2 = 500;
+var MAX_ENTRY_CHARS = 500;
+function resolveDshHome(env = process.env) {
+  const explicit = (env.DSH_HOME ?? "").trim();
+  if (explicit !== "") return explicit;
+  const home = (env.USERPROFILE ?? env.HOME ?? "").trim();
+  return home === "" ? "" : path12.join(home, ".dsh");
+}
+function memoryDir(dshHome) {
+  return path12.join(dshHome, "storages", "dsh-remote-dafeiyu", "memory");
+}
+function memoryFile(dir, personaId) {
+  const safe = String(personaId ?? "").replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120) || "default";
+  return path12.join(dir, `${safe}.json`);
+}
+function makeId() {
+  return `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+function normalizeImportance(value) {
+  const num = Number(value);
+  return num === 3 ? 3 : num === 2 ? 2 : 1;
+}
+function readFileOf(file2) {
+  try {
+    const parsed = JSON.parse(fs4.readFileSync(file2, "utf8"));
+    const entries = Array.isArray(parsed.entries) ? parsed.entries.filter((entry) => Boolean(entry) && typeof entry.text === "string").map((entry) => ({
+      id: typeof entry.id === "string" ? entry.id : makeId(),
+      text: String(entry.text).slice(0, MAX_ENTRY_CHARS),
+      createdAt: typeof entry.createdAt === "string" ? entry.createdAt : (/* @__PURE__ */ new Date()).toISOString(),
+      importance: normalizeImportance(entry.importance),
+      source: entry.source === "tool" ? "tool" : "manual",
+      ...typeof entry.workspace === "string" ? { workspace: entry.workspace } : {},
+      ...typeof entry.updatedAt === "string" ? { updatedAt: entry.updatedAt } : {},
+      ...Array.isArray(entry.mergedFrom) ? { mergedFrom: entry.mergedFrom } : {}
+    })) : [];
+    return { version: 1, entries };
+  } catch {
+    return { version: 1, entries: [] };
+  }
+}
+function writeFileOf(file2, entries) {
+  try {
+    fs4.mkdirSync(path12.dirname(file2), { recursive: true });
+    const tmp = `${file2}.${process.pid}.tmp`;
+    fs4.writeFileSync(tmp, `${JSON.stringify({ version: 1, entries }, null, 2)}
+`, "utf8");
+    fs4.renameSync(tmp, file2);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function escapeLine(text2) {
+  return String(text2).replace(/\s+/g, " ").trim();
+}
+function formatEntryLine(entry, withDate) {
+  const level = entry.importance === 3 ? "[\u5173\u952E]" : entry.importance === 2 ? "[\u91CD\u8981]" : "[\u666E\u901A]";
+  const date5 = withDate ? `[${entry.createdAt.slice(0, 10)}]` : "";
+  return `- ${level}${date5} ${escapeLine(entry.text)}`;
+}
+function sortEntries(entries) {
+  return [...entries].sort((a, b) => {
+    if (b.importance !== a.importance) return b.importance - a.importance;
+    return b.createdAt.localeCompare(a.createdAt);
+  });
+}
+function composeMemoryText(entries, budget = DEFAULT_MEMORY_BUDGET) {
+  if (entries.length === 0) return "";
+  const header = "## \u957F\u671F\u8BB0\u5FC6\uFF08\u4F60\u81EA\u5DF1\u6512\u7684\uFF1B\u8DE8\u4F1A\u8BDD\u6709\u6548\uFF0C\u53EF\u636E\u5B83\u4E3B\u52A8\u63A5\u8BDD\uFF09";
+  const sorted = sortEntries(entries);
+  const lines = [];
+  let used = header.length + 1;
+  for (const entry of sorted) {
+    const line = formatEntryLine(entry, true);
+    if (used + line.length + 1 > budget && lines.length > 0) continue;
+    lines.push(line);
+    used += line.length + 1;
+  }
+  return `${header}
+${lines.join("\n")}`;
+}
+function memSha16(text2) {
+  return createHash5("sha1").update(String(text2)).digest("hex");
+}
+function memWsKeyOf(cwd) {
+  if (typeof cwd !== "string" || cwd.trim() === "" || cwd === "_global") return "_global";
+  const sane = String(cwd).replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 80);
+  return sane + "_" + memSha16(cwd).slice(0, 8);
+}
+function memNormText(text2) {
+  let s = String(text2).toLowerCase();
+  s = s.replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 65248)).replace(/\u3000/g, " ");
+  return s.replace(/[\s\p{P}\p{S}]+/gu, "");
+}
+function memDupScore(a, b) {
+  const x = memNormText(a);
+  const y = memNormText(b);
+  if (x === "" || y === "") return 0;
+  if (x === y) return 1;
+  const pair = x.length <= y.length ? [x, y] : [y, x];
+  const short = pair[0];
+  const long = pair[1];
+  if (long.includes(short)) return 1;
+  const grams = (t) => {
+    const set2 = /* @__PURE__ */ new Set();
+    if (t.length === 1) set2.add(t);
+    for (let i = 0; i + 1 < t.length; i++) set2.add(t.slice(i, i + 2));
+    return set2;
+  };
+  const A = grams(x);
+  const B = grams(y);
+  let inter = 0;
+  for (const g of A) if (B.has(g)) inter++;
+  const union2 = A.size + B.size - inter;
+  return union2 === 0 ? 0 : inter / union2;
+}
+function memPersonaParts(dir, personaId) {
+  const parts = [];
+  const flat = memoryFile(dir, personaId);
+  try {
+    if (fs4.statSync(flat).isFile()) parts.push({ file: flat, wsKey: "_global", entries: readFileOf(flat).entries });
+  } catch {
+  }
+  let names = [];
+  try {
+    names = fs4.readdirSync(dir);
+  } catch {
+  }
+  for (const name2 of names) {
+    if (name2.startsWith("_backup")) continue;
+    const sub = path12.join(dir, name2);
+    let st;
+    try {
+      st = fs4.statSync(sub);
+    } catch {
+      continue;
+    }
+    if (!st.isDirectory()) continue;
+    const file2 = memoryFile(sub, personaId);
+    try {
+      if (!fs4.statSync(file2).isFile()) continue;
+    } catch {
+      continue;
+    }
+    parts.push({ file: file2, wsKey: name2, entries: readFileOf(file2).entries });
+  }
+  return parts;
+}
+function memMergedEntries(dir, personaId) {
+  const seen = /* @__PURE__ */ new Set();
+  const entries = [];
+  for (const part of memPersonaParts(dir, personaId)) {
+    for (const entry of part.entries) {
+      if (seen.has(entry.id)) continue;
+      seen.add(entry.id);
+      entries.push(entry);
+    }
+  }
+  return entries;
+}
+function memEnsureLayout(dir) {
+  const report = { migrated: [], ok: true };
+  let names = [];
+  try {
+    names = fs4.readdirSync(dir);
+  } catch {
+    return report;
+  }
+  for (const name2 of names) {
+    if (!name2.endsWith(".json")) continue;
+    const flat = path12.join(dir, name2);
+    try {
+      if (!fs4.statSync(flat).isFile()) continue;
+      const personaId = name2.slice(0, -5);
+      const before = readFileOf(flat).entries;
+      const backupDir2 = path12.join(dir, "_backup-20261207");
+      const backupFile = path12.join(backupDir2, name2);
+      fs4.mkdirSync(backupDir2, { recursive: true });
+      if (!fs4.existsSync(backupFile)) fs4.copyFileSync(flat, backupFile);
+      const globalDir = path12.join(dir, "_global");
+      fs4.mkdirSync(globalDir, { recursive: true });
+      const target = memoryFile(globalDir, personaId);
+      const fresh = !fs4.existsSync(target);
+      if (fresh) {
+        fs4.copyFileSync(flat, target);
+      } else {
+        const existing = readFileOf(target).entries;
+        const ids = new Set(existing.map((entry) => entry.id));
+        const extra = before.filter((entry) => !ids.has(entry.id));
+        if (extra.length > 0 && !writeFileOf(target, [...existing, ...extra])) throw new Error("write target failed");
+      }
+      const after = readFileOf(target).entries;
+      const byId = new Map(after.map((entry) => [entry.id, entry]));
+      const textsOk = before.every((entry) => byId.get(entry.id)?.text === entry.text);
+      const countOk = fresh ? after.length === before.length : after.length >= before.length;
+      if (!textsOk || !countOk) {
+        report.ok = false;
+        report.migrated.push({ persona: personaId, ok: false, before: before.length, after: after.length });
+        continue;
+      }
+      fs4.unlinkSync(flat);
+      report.migrated.push({ persona: personaId, ok: true, before: before.length, after: after.length, backup: backupFile });
+    } catch {
+      report.ok = false;
+    }
+  }
+  return report;
+}
+var MEM_NEG_WORDS = ["\u4E0D", "\u6CA1", "\u65E0", "\u522B", "\u52FF", "\u672A", "\u5426", "\u7981", "never", "no", "not", "don't", "avoid"];
+function memTopicTokens(text2) {
+  const set2 = /* @__PURE__ */ new Set();
+  const words = String(text2).toLowerCase().match(/[a-z0-9_]{2,}|[\u4e00-\u9fff]{2,}/g) ?? [];
+  for (const word of words) {
+    if (/[\u4e00-\u9fff]/.test(word)) {
+      for (let i = 0; i + 1 < word.length; i++) set2.add(word.slice(i, i + 2));
+    } else {
+      set2.add(word);
+    }
+  }
+  return set2;
+}
+function memAuditPairs(entries) {
+  const candidates = [];
+  const tokens = entries.map((entry) => memTopicTokens(entry.text));
+  const nums = entries.map((entry) => (String(entry.text).match(/\d+(?:\.\d+)?/g) ?? []).join(","));
+  const dates = entries.map((entry) => (String(entry.text).match(/\d{4}[-/年]\d{1,2}(?:[-/月]\d{1,2})?/g) ?? []).join(","));
+  const negs = entries.map((entry) => MEM_NEG_WORDS.some((word) => entry.text.toLowerCase().includes(word)));
+  for (let i = 0; i < entries.length; i++) {
+    for (let j = i + 1; j < entries.length; j++) {
+      const score = memDupScore(entries[i].text, entries[j].text);
+      if (score >= 0.85) {
+        candidates.push({ kind: "near-dup", a: entries[i].id, b: entries[j].id, score: Math.round(score * 100) / 100, reason: "\u5F52\u4E00\u5316\u5305\u542B/\u4E8C\u5143\u7EC4Jaccard=" + score.toFixed(2) + ">=0.85" });
+        continue;
+      }
+      let overlap = 0;
+      for (const token of tokens[i]) if (tokens[j].has(token)) overlap++;
+      if (overlap < 2) continue;
+      const reasons = [];
+      if (negs[i] !== negs[j]) reasons.push("\u5426\u5B9A\u8BCD\u5DEE");
+      if (nums[i] !== "" && nums[j] !== "" && nums[i] !== nums[j]) reasons.push("\u6570\u503C\u4E0D\u540C");
+      if (dates[i] !== "" && dates[j] !== "" && dates[i] !== dates[j]) reasons.push("\u65E5\u671F\u4E0D\u540C");
+      if (reasons.length > 0) candidates.push({ kind: "conflict-candidate", a: entries[i].id, b: entries[j].id, reason: "\u4E3B\u9898\u8BCD\u91CD\u53E0" + overlap + ">=2 \u4E14 " + reasons.join("+") });
+    }
+  }
+  return candidates;
+}
+function createMemoryService(dshHome, budget = DEFAULT_MEMORY_BUDGET) {
+  const dir = memoryDir(dshHome);
+  const ensureLayout = () => memEnsureLayout(dir);
+  const partsOf = (personaId) => memPersonaParts(dir, personaId);
+  const findPart = (parts, id) => parts.find((part) => part.entries.some((entry) => entry.id === id));
+  return {
+    dir,
+    ensureLayout,
+    list(personaId) {
+      ensureLayout();
+      return sortEntries(memMergedEntries(dir, personaId));
+    },
+    add(personaId, text2, options) {
+      ensureLayout();
+      const value = escapeLine(text2).slice(0, MAX_ENTRY_CHARS);
+      if (value === "") return { ok: false, error: "\u8BB0\u5FC6\u5185\u5BB9\u4E0D\u80FD\u4E3A\u7A7A" };
+      const workspace = typeof options?.workspace === "string" && options.workspace.trim() !== "" ? options.workspace : "_global";
+      const wsKey = memWsKeyOf(workspace);
+      const parts = partsOf(personaId);
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const importance = normalizeImportance(options?.importance);
+      const mergedAll = [];
+      const seen = /* @__PURE__ */ new Set();
+      for (const part2 of parts) for (const entry2 of part2.entries) {
+        if (seen.has(entry2.id)) continue;
+        seen.add(entry2.id);
+        mergedAll.push(entry2);
+      }
+      let best = null;
+      let bestScore = 0;
+      for (const entry2 of mergedAll) {
+        const score = memDupScore(value, entry2.text);
+        if (score >= 0.85 && score > bestScore) {
+          best = entry2;
+          bestScore = score;
+        }
+      }
+      if (best) {
+        const part2 = findPart(parts, best.id);
+        const hit = part2.entries.find((entry2) => entry2.id === best.id);
+        const oldText = hit.text;
+        const incomingId = makeId();
+        hit.text = value.length >= oldText.length ? value : oldText;
+        hit.importance = Math.max(hit.importance, importance);
+        hit.updatedAt = now;
+        hit.mergedFrom = [...Array.isArray(hit.mergedFrom) ? hit.mergedFrom : [], { id: incomingId, oldText, at: now }];
+        if (!writeFileOf(part2.file, part2.entries)) return { ok: false, error: "\u8BB0\u5FC6\u5199\u4E0D\u8FDB\u53BB\uFF08\u78C1\u76D8/\u6743\u9650\uFF09" };
+        return { ok: true, entry: hit, merged: true, mergedInto: hit.id };
+      }
+      let part = parts.find((p) => p.wsKey === wsKey);
+      if (!part) {
+        part = { file: memoryFile(path12.join(dir, wsKey), personaId), wsKey, entries: [] };
+        parts.push(part);
+      }
+      const entry = {
+        id: makeId(),
+        text: value,
+        createdAt: now,
+        importance,
+        source: options?.source === "tool" ? "tool" : "manual",
+        workspace
+      };
+      part.entries.push(entry);
+      const dirty = /* @__PURE__ */ new Set([part.file]);
+      const all = [];
+      const seen2 = /* @__PURE__ */ new Set();
+      for (const p of parts) for (const e of p.entries) {
+        if (seen2.has(e.id)) continue;
+        seen2.add(e.id);
+        all.push({ entry: e, part: p });
+      }
+      let total = all.length;
+      while (total > MAX_ENTRIES2) {
+        const victim = [...all].sort((a, b) => a.entry.importance - b.entry.importance || a.entry.createdAt.localeCompare(b.entry.createdAt))[0];
+        if (!victim) break;
+        victim.part.entries.splice(victim.part.entries.indexOf(victim.entry), 1);
+        all.splice(all.indexOf(victim), 1);
+        dirty.add(victim.part.file);
+        total--;
+      }
+      for (const file2 of dirty) {
+        const p = parts.find((pp) => pp.file === file2);
+        if (!writeFileOf(file2, p.entries)) return { ok: false, error: "\u8BB0\u5FC6\u5199\u4E0D\u8FDB\u53BB\uFF08\u78C1\u76D8/\u6743\u9650\uFF09" };
+      }
+      return { ok: true, entry };
+    },
+    update(personaId, id, patch) {
+      ensureLayout();
+      const parts = partsOf(personaId);
+      const part = findPart(parts, id);
+      if (!part) return false;
+      const hit = part.entries.find((entry) => entry.id === id);
+      if (typeof patch.text === "string") hit.text = escapeLine(patch.text).slice(0, MAX_ENTRY_CHARS);
+      if (patch.importance !== void 0) hit.importance = normalizeImportance(patch.importance);
+      hit.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      return writeFileOf(part.file, part.entries);
+    },
+    remove(personaId, id) {
+      ensureLayout();
+      const parts = partsOf(personaId);
+      const part = findPart(parts, id);
+      if (!part) return false;
+      const next = part.entries.filter((entry) => entry.id !== id);
+      return writeFileOf(part.file, next);
+    },
+    clear(personaId) {
+      ensureLayout();
+      const parts = partsOf(personaId);
+      if (parts.length === 0) return writeFileOf(memoryFile(path12.join(dir, "_global"), personaId), []);
+      let ok = true;
+      for (const part of parts) {
+        if (!writeFileOf(part.file, [])) ok = false;
+      }
+      return ok;
+    },
+    textFor(personaId, limit = budget) {
+      ensureLayout();
+      return composeMemoryText(memMergedEntries(dir, personaId), limit);
+    },
+    merge(personaId, targetId, sourceIds, text2) {
+      ensureLayout();
+      const parts = partsOf(personaId);
+      const targetPart = findPart(parts, targetId);
+      if (!targetPart) return { ok: false, error: "\u6CA1\u6709\u76EE\u6807\u6761\u76EE\uFF08targetId \u4E0D\u5BF9\uFF09" };
+      const target = targetPart.entries.find((entry) => entry.id === targetId);
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const ids = [...new Set((Array.isArray(sourceIds) ? sourceIds : []).map((id) => String(id ?? "")).filter((id) => id !== "" && id !== targetId))];
+      const mergedIds = [];
+      const missing = [];
+      const dirty = /* @__PURE__ */ new Set();
+      for (const id of ids) {
+        const part = findPart(parts, id);
+        if (!part) {
+          missing.push(id);
+          continue;
+        }
+        const source = part.entries.find((entry) => entry.id === id);
+        target.mergedFrom = [...Array.isArray(target.mergedFrom) ? target.mergedFrom : [], { id: source.id, oldText: source.text, at: now }];
+        target.importance = Math.max(target.importance, source.importance);
+        part.entries.splice(part.entries.indexOf(source), 1);
+        dirty.add(part.file);
+        mergedIds.push(id);
+      }
+      if (typeof text2 === "string" && text2.trim() !== "") target.text = escapeLine(text2).slice(0, MAX_ENTRY_CHARS);
+      target.updatedAt = now;
+      dirty.add(targetPart.file);
+      for (const file2 of dirty) {
+        const part = parts.find((p) => p.file === file2);
+        if (!writeFileOf(file2, part.entries)) return { ok: false, error: "\u8BB0\u5FC6\u5199\u4E0D\u8FDB\u53BB\uFF08\u78C1\u76D8/\u6743\u9650\uFF09" };
+      }
+      return { ok: true, entry: target, mergedIds, missing };
+    },
+    audit(personaId, query) {
+      ensureLayout();
+      const q = typeof query === "string" ? query.trim() : "";
+      const entries = sortEntries(memMergedEntries(dir, personaId)).filter((entry) => q === "" || entry.text.includes(q));
+      return { ok: true, persona: personaId, count: entries.length, candidates: memAuditPairs(entries) };
+    },
+    counts() {
+      ensureLayout();
+      const result2 = {};
+      const seen = /* @__PURE__ */ new Set();
+      const addPart = (file2) => {
+        const personaId = path12.basename(file2).slice(0, -5);
+        for (const entry of readFileOf(file2).entries) {
+          const key = personaId + ":" + entry.id;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          result2[personaId] = (result2[personaId] ?? 0) + 1;
+        }
+      };
+      try {
+        for (const name2 of fs4.readdirSync(dir)) {
+          if (name2.endsWith(".json")) {
+            const f = path12.join(dir, name2);
+            try {
+              if (fs4.statSync(f).isFile()) addPart(f);
+            } catch {
+            }
+            continue;
+          }
+          if (name2.startsWith("_backup")) continue;
+          const sub = path12.join(dir, name2);
+          try {
+            if (!fs4.statSync(sub).isDirectory()) continue;
+            for (const inner of fs4.readdirSync(sub)) {
+              if (!inner.endsWith(".json")) continue;
+              const f = path12.join(sub, inner);
+              try {
+                if (fs4.statSync(f).isFile()) addPart(f);
+              } catch {
+              }
+            }
+          } catch {
+          }
+        }
+      } catch {
+      }
+      return result2;
+    }
+  };
+}
+
+// src/persona/host.ts
 var name = "dsh-persona-dafeiyu";
 var PERSONA_SECTION = "dafeiyu:persona";
 var PERSONA_SUFFIX_SECTION = "dafeiyu:persona-suffix";
@@ -35346,6 +35802,44 @@ var BRIDGE_PERSONA_PATH = "/api/dsh-persona-dafeiyu/persona";
 var BRIDGE_PREVIEW_PATH = "/api/dsh-persona-dafeiyu/preview";
 var MAX_PERSONA_CHARS = 64e3;
 var MEMORY_SECTION = "dafeiyu:memory";
+function personaMemoryPath(personaId) {
+  return memoryFile(memoryDir(resolveDshHome()), personaId);
+}
+function personaMemorySummary(personaId) {
+  const dir = memoryDir(resolveDshHome());
+  const empty = { path: personaMemoryPath(personaId), exists: false, count: 0, bytes: 0, mtime: null, injectCount: 0, injectChars: 0, capped: false, cap: MAX_ENTRIES2, budget: DEFAULT_MEMORY_BUDGET, workspaces: [] };
+  try {
+    memEnsureLayout(dir);
+    const parts = memPersonaParts(dir, personaId);
+    if (parts.length === 0) return empty;
+    const seen = /* @__PURE__ */ new Set();
+    const entries = [];
+    const workspaces = [];
+    let bytes = 0;
+    let mtime = null;
+    let mergedCount = 0;
+    for (const part of parts) {
+      const st = fs5.statSync(part.file);
+      bytes += st.size;
+      const iso = st.mtime.toISOString();
+      if (mtime === null || iso > mtime) mtime = iso;
+      for (const entry of part.entries) {
+        if (seen.has(entry.id)) continue;
+        seen.add(entry.id);
+        entries.push(entry);
+        if (Array.isArray(entry.mergedFrom) && entry.mergedFrom.length > 0) mergedCount++;
+      }
+      const rawCwd = part.entries.find((entry) => typeof entry.workspace === "string" && entry.workspace !== "_global")?.workspace;
+      workspaces.push({ key: part.wsKey, cwd: part.wsKey === "_global" ? "_global" : rawCwd ?? part.wsKey, count: part.entries.length, bytes: st.size, path: part.file });
+    }
+    const count = entries.length;
+    const text2 = composeMemoryText(entries, DEFAULT_MEMORY_BUDGET);
+    const injectCount = text2 === "" ? 0 : text2.split("\n").length - 1;
+    return { path: workspaces.map((w) => w.path).join(" ; "), exists: true, count, bytes, mtime, injectCount, injectChars: text2.length, capped: count >= MAX_ENTRIES2, cap: MAX_ENTRIES2, budget: DEFAULT_MEMORY_BUDGET, workspaces, mergedCount };
+  } catch {
+    return empty;
+  }
+}
 var MEMORY_ORDER = 10300;
 var MEMORY_HINT_SECTION = "dafeiyu:memory-hint";
 var MEMORY_HINT_ORDER = 10290;
@@ -35469,7 +35963,7 @@ function readSessionPicks(resolveValidId) {
   const picks = /* @__PURE__ */ new Map();
   let raw;
   try {
-    raw = JSON.parse(fs4.readFileSync(sessionPicksPath(), "utf8"));
+    raw = JSON.parse(fs5.readFileSync(sessionPicksPath(), "utf8"));
   } catch {
     return picks;
   }
@@ -35492,7 +35986,7 @@ function writeSessionPicks(picks, tombstones) {
   try {
     const merged = /* @__PURE__ */ new Map();
     try {
-      const onDisk = JSON.parse(fs4.readFileSync(file2, "utf8"));
+      const onDisk = JSON.parse(fs5.readFileSync(file2, "utf8"));
       const table = onDisk && typeof onDisk.picks === "object" && onDisk.picks !== null ? onDisk.picks : {};
       for (const [sessionId, personaId] of Object.entries(table)) {
         if (typeof sessionId === "string" && sessionId.length > 0 && typeof personaId === "string" && personaId.length > 0) {
@@ -35513,12 +36007,12 @@ function writeSessionPicks(picks, tombstones) {
     }
     picks.clear();
     for (const [sessionId, personaId] of merged) picks.set(sessionId, personaId);
-    fs4.mkdirSync(path12.dirname(file2), { recursive: true });
+    fs5.mkdirSync(path13.dirname(file2), { recursive: true });
     const payload = { version: SESSION_PICKS_VERSION, picks: Object.fromEntries(picks) };
     const tmp = `${file2}.${process.pid}.tmp`;
-    fs4.writeFileSync(tmp, `${JSON.stringify(payload, null, 2)}
+    fs5.writeFileSync(tmp, `${JSON.stringify(payload, null, 2)}
 `, "utf8");
-    fs4.renameSync(tmp, file2);
+    fs5.renameSync(tmp, file2);
   } catch {
   }
 }
@@ -35590,12 +36084,12 @@ function loggerOf(ctx) {
   }
 }
 function personaStorePath() {
-  const home = process.env.DSH_HOME || path12.join(os3.homedir(), ".dsh");
-  return path12.join(home, "storages", "dsh-persona-dafeiyu", "personas.json");
+  const home = process.env.DSH_HOME || path13.join(os3.homedir(), ".dsh");
+  return path13.join(home, "storages", "dsh-persona-dafeiyu", "personas.json");
 }
 function sessionPicksPath() {
-  const home = process.env.DSH_HOME || path12.join(os3.homedir(), ".dsh");
-  return path12.join(home, "storages", "dsh-persona-dafeiyu", "session-picks.json");
+  const home = process.env.DSH_HOME || path13.join(os3.homedir(), ".dsh");
+  return path13.join(home, "storages", "dsh-persona-dafeiyu", "session-picks.json");
 }
 var SESSION_PICKS_VERSION = 1;
 function emptyStore() {
@@ -35658,24 +36152,24 @@ function normalizeStore(raw) {
 }
 function readStore() {
   try {
-    return normalizeStore(JSON.parse(fs4.readFileSync(personaStorePath(), "utf8")));
+    return normalizeStore(JSON.parse(fs5.readFileSync(personaStorePath(), "utf8")));
   } catch {
     return emptyStore();
   }
 }
 function writeStore(store) {
   const file2 = personaStorePath();
-  fs4.mkdirSync(path12.dirname(file2), { recursive: true });
+  fs5.mkdirSync(path13.dirname(file2), { recursive: true });
   const tmp = `${file2}.${process.pid}.tmp`;
-  fs4.writeFileSync(tmp, `${JSON.stringify(store, null, 2)}
+  fs5.writeFileSync(tmp, `${JSON.stringify(store, null, 2)}
 `, "utf8");
-  fs4.renameSync(tmp, file2);
+  fs5.renameSync(tmp, file2);
   return file2;
 }
 function readPersonaFile(ctx, file2) {
-  const target = path12.resolve(file2);
+  const target = path13.resolve(file2);
   try {
-    const text2 = fs4.readFileSync(target, "utf8").trim();
+    const text2 = fs5.readFileSync(target, "utf8").trim();
     return text2.length > 0 ? text2 : void 0;
   } catch (error62) {
     loggerOf(ctx)?.warn?.(`\u4EBA\u8BBE\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25\uFF1A${target}\uFF08${error62?.message ?? error62}\uFF09`);
@@ -35691,8 +36185,8 @@ function configPersonaOf(ctx, config2) {
   if (file2.length > 0) {
     const text2 = readPersonaFile(ctx, file2);
     if (text2 !== void 0) {
-      const base = path12.basename(path12.resolve(file2));
-      return { id: "config", name: base.replace(/\.(md|markdown|txt)$/i, ""), source: "config", text: text2, file: path12.resolve(file2) };
+      const base = path13.basename(path13.resolve(file2));
+      return { id: "config", name: base.replace(/\.(md|markdown|txt)$/i, ""), source: "config", text: text2, file: path13.resolve(file2) };
     }
   }
   return void 0;
@@ -35844,6 +36338,7 @@ function snapshotOf(config2, configPersona, store, order, runtime = {}) {
       sessionPick: picked !== void 0 && persona.id === picked.id,
       workspacePick: workspacePicked !== void 0 && persona.id === workspacePicked.id,
       chars: persona.text.length,
+      memory: personaMemorySummary(persona.id),
       createdAt: persona.createdAt ?? null,
       ...persona.description === void 0 ? {} : { description: persona.description }
     })),
@@ -36681,153 +37176,6 @@ var streamClients = /* @__PURE__ */ new Set();
 // src/subagents/config.ts
 import fs6 from "node:fs";
 import path14 from "node:path";
-
-// src/memory/service.ts
-import fs5 from "node:fs";
-import path13 from "node:path";
-var DEFAULT_MEMORY_BUDGET = 800;
-var MAX_ENTRIES2 = 100;
-var MAX_ENTRY_CHARS = 500;
-function resolveDshHome(env = process.env) {
-  const explicit = (env.DSH_HOME ?? "").trim();
-  if (explicit !== "") return explicit;
-  const home = (env.USERPROFILE ?? env.HOME ?? "").trim();
-  return home === "" ? "" : path13.join(home, ".dsh");
-}
-function memoryDir(dshHome) {
-  return path13.join(dshHome, "storages", "dsh-remote-dafeiyu", "memory");
-}
-function memoryFile(dir, personaId) {
-  const safe = String(personaId ?? "").replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120) || "default";
-  return path13.join(dir, `${safe}.json`);
-}
-function makeId() {
-  return `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-}
-function normalizeImportance(value) {
-  const num = Number(value);
-  return num === 3 ? 3 : num === 2 ? 2 : 1;
-}
-function readFileOf(file2) {
-  try {
-    const parsed = JSON.parse(fs5.readFileSync(file2, "utf8"));
-    const entries = Array.isArray(parsed.entries) ? parsed.entries.filter((entry) => Boolean(entry) && typeof entry.text === "string").map((entry) => ({
-      id: typeof entry.id === "string" ? entry.id : makeId(),
-      text: String(entry.text).slice(0, MAX_ENTRY_CHARS),
-      createdAt: typeof entry.createdAt === "string" ? entry.createdAt : (/* @__PURE__ */ new Date()).toISOString(),
-      importance: normalizeImportance(entry.importance),
-      source: entry.source === "tool" ? "tool" : "manual"
-    })) : [];
-    return { version: 1, entries };
-  } catch {
-    return { version: 1, entries: [] };
-  }
-}
-function writeFileOf(file2, entries) {
-  try {
-    fs5.mkdirSync(path13.dirname(file2), { recursive: true });
-    const tmp = `${file2}.${process.pid}.tmp`;
-    fs5.writeFileSync(tmp, `${JSON.stringify({ version: 1, entries }, null, 2)}
-`, "utf8");
-    fs5.renameSync(tmp, file2);
-    return true;
-  } catch {
-    return false;
-  }
-}
-function escapeLine(text2) {
-  return String(text2).replace(/\s+/g, " ").trim();
-}
-function formatEntryLine(entry, withDate) {
-  const level = entry.importance === 3 ? "[\u5173\u952E]" : entry.importance === 2 ? "[\u91CD\u8981]" : "[\u666E\u901A]";
-  const date5 = withDate ? `[${entry.createdAt.slice(0, 10)}]` : "";
-  return `- ${level}${date5} ${escapeLine(entry.text)}`;
-}
-function sortEntries(entries) {
-  return [...entries].sort((a, b) => {
-    if (b.importance !== a.importance) return b.importance - a.importance;
-    return b.createdAt.localeCompare(a.createdAt);
-  });
-}
-function composeMemoryText(entries, budget = DEFAULT_MEMORY_BUDGET) {
-  if (entries.length === 0) return "";
-  const header = "## \u957F\u671F\u8BB0\u5FC6\uFF08\u4F60\u81EA\u5DF1\u6512\u7684\uFF1B\u8DE8\u4F1A\u8BDD\u6709\u6548\uFF0C\u53EF\u636E\u5B83\u4E3B\u52A8\u63A5\u8BDD\uFF09";
-  const sorted = sortEntries(entries);
-  const lines = [];
-  let used = header.length + 1;
-  for (const entry of sorted) {
-    const line = formatEntryLine(entry, true);
-    if (used + line.length + 1 > budget && lines.length > 0) continue;
-    lines.push(line);
-    used += line.length + 1;
-  }
-  return `${header}
-${lines.join("\n")}`;
-}
-function createMemoryService(dshHome, budget = DEFAULT_MEMORY_BUDGET) {
-  const dir = memoryDir(dshHome);
-  return {
-    dir,
-    list(personaId) {
-      return sortEntries(readFileOf(memoryFile(dir, personaId)).entries);
-    },
-    add(personaId, text2, options) {
-      const value = escapeLine(text2).slice(0, MAX_ENTRY_CHARS);
-      if (value === "") return { ok: false, error: "\u8BB0\u5FC6\u5185\u5BB9\u4E0D\u80FD\u4E3A\u7A7A" };
-      const file2 = memoryFile(dir, personaId);
-      const entries = readFileOf(file2).entries;
-      const entry = {
-        id: makeId(),
-        text: value,
-        createdAt: (/* @__PURE__ */ new Date()).toISOString(),
-        importance: normalizeImportance(options?.importance),
-        source: options?.source === "tool" ? "tool" : "manual"
-      };
-      entries.push(entry);
-      if (entries.length > MAX_ENTRIES2) {
-        const victim = [...entries].sort((a, b) => a.importance - b.importance || a.createdAt.localeCompare(b.createdAt))[0];
-        if (victim) entries.splice(entries.indexOf(victim), 1);
-      }
-      if (!writeFileOf(file2, entries)) return { ok: false, error: "\u8BB0\u5FC6\u5199\u4E0D\u8FDB\u53BB\uFF08\u78C1\u76D8/\u6743\u9650\uFF09" };
-      return { ok: true, entry };
-    },
-    update(personaId, id, patch) {
-      const file2 = memoryFile(dir, personaId);
-      const entries = readFileOf(file2).entries;
-      const hit = entries.find((entry) => entry.id === id);
-      if (!hit) return false;
-      if (typeof patch.text === "string") hit.text = escapeLine(patch.text).slice(0, MAX_ENTRY_CHARS);
-      if (patch.importance !== void 0) hit.importance = normalizeImportance(patch.importance);
-      return writeFileOf(file2, entries);
-    },
-    remove(personaId, id) {
-      const file2 = memoryFile(dir, personaId);
-      const entries = readFileOf(file2).entries;
-      const next = entries.filter((entry) => entry.id !== id);
-      if (next.length === entries.length) return false;
-      return writeFileOf(file2, next);
-    },
-    clear(personaId) {
-      return writeFileOf(memoryFile(dir, personaId), []);
-    },
-    textFor(personaId, limit = budget) {
-      return composeMemoryText(readFileOf(memoryFile(dir, personaId)).entries, limit);
-    },
-    counts() {
-      const result2 = {};
-      try {
-        for (const name2 of fs5.readdirSync(dir)) {
-          if (!name2.endsWith(".json")) continue;
-          result2[name2.slice(0, -5)] = readFileOf(path13.join(dir, name2)).entries.length;
-        }
-      } catch {
-      }
-      return result2;
-    }
-  };
-}
-
-// src/subagents/config.ts
 var DEFAULT_CONFIG2 = {
   version: 1,
   enabled: true,
@@ -44329,9 +44677,15 @@ function startRequest(ctx, input2) {
     }
     try {
       const definitions = buildRequestTools(deps);
-      for (const definition of definitions) host.register(definition);
+      const HIDDEN_DEMAND_TOOLS = /* @__PURE__ */ new Set(["draft_requirement", "request_guide"]);
+      let shownCount = 0;
+      for (const definition of definitions) {
+        if (HIDDEN_DEMAND_TOOLS.has(definition.name)) continue;
+        host.register(definition);
+        shownCount++;
+      }
       registered = true;
-      probe.tools = via + ":" + definitions.length;
+      probe.tools = via + ":" + shownCount;
       return true;
     } catch (error62) {
       probe.tools = "register threw: " + String(error62?.message ?? error62).slice(0, 80);
@@ -44658,7 +45012,7 @@ function relayhostHandlers(deps) {
 }
 
 // src/relayhost/service.ts
-import { createHash as createHash5, randomBytes as randomBytes5 } from "node:crypto";
+import { createHash as createHash6, randomBytes as randomBytes5 } from "node:crypto";
 import { spawn as spawn3 } from "node:child_process";
 import { existsSync as existsSync7, mkdirSync as mkdirSync11, readFileSync as readFileSync13, renameSync as renameSync2, rmSync, statSync as statSync3, writeFileSync as writeFileSync8 } from "node:fs";
 import { request as httpRequest } from "node:http";
@@ -44674,7 +45028,7 @@ var RELAY_START_TIMEOUT_MS = 15e3;
 var RELAY_HEALTH_POLL_MS = 500;
 var RELAY_HEALTH_TIMEOUT_MS = 1e3;
 function sha256Hex(bytes) {
-  return createHash5("sha256").update(bytes).digest("hex");
+  return createHash6("sha256").update(bytes).digest("hex");
 }
 function reasonText(error62) {
   const raw = error62 instanceof Error ? error62.message : String(error62 ?? "");
@@ -46381,7 +46735,7 @@ function registerTools(ctx, service) {
   const personaOf2 = (args) => typeof args.persona === "string" && args.persona.trim() !== "" ? args.persona.trim() : resolvePersonaId(ctx);
   tools.register({
     name: "record_memory",
-    description: "\u628A\u4E00\u6761\u503C\u5F97\u957F\u671F\u8BB0\u4F4F\u7684\u4E8B\u5199\u8FDB\u5927\u80A5\u9C7C\u7684\u8BB0\u5FC6\u5E93\uFF08\u8DE8\u4F1A\u8BDD\u6709\u6548\uFF09\uFF1A\u7528\u6237\u7684\u504F\u597D\u3001\u79F0\u547C\u3001\u7EA6\u5B9A\u3001\u91CD\u8981\u4E8B\u5B9E\u3002\u4E00\u6B21\u4E00\u53E5\u3001\u81EA\u5305\u542B\u3002",
+    description: "\u628A\u4E00\u6761\u503C\u5F97\u957F\u671F\u8BB0\u4F4F\u7684\u4E8B\u5199\u8FDB\u5927\u80A5\u9C7C\u7684\u8BB0\u5FC6\u5E93\uFF08\u8DE8\u4F1A\u8BDD\u6709\u6548\uFF09\uFF1A\u7528\u6237\u7684\u504F\u597D\u3001\u79F0\u547C\u3001\u7EA6\u5B9A\u3001\u91CD\u8981\u4E8B\u5B9E\u3002\u4E00\u6B21\u4E00\u53E5\u3001\u81EA\u5305\u542B\u3001\u522B\u8BB0\u6D41\u6C34\u8D26\u3002\u5168\u5C40\u4E0A\u9650 500 \u6761\uFF08\u8DE8\u5DE5\u4F5C\u533A\u5408\u5E76\u8BA1\u6570\uFF09\uFF1B\u8FD1\u91CD\u590D\uFF08\u76F8\u4F3C\u5EA6\u22650.85\uFF09\u81EA\u52A8\u5408\u5E76\u8FDB\u65E7\u6761\u800C\u4E0D\u65B0\u589E\uFF1B\u81EA\u52A8\u8BB0\u5F55\u5F53\u524D\u5DE5\u4F5C\u533A\u6765\u6E90\u3002",
     parameters: {
       type: "object",
       properties: {
@@ -46393,21 +46747,25 @@ function registerTools(ctx, service) {
     },
     output: { schema: { type: "string" }, render: (_args, value) => [{ type: "text", text: String(value) }] },
     timeoutMs: 15e3,
-    async execute(args) {
+    async execute(args, exec) {
       const persona = personaOf2(args);
-      const result2 = service.add(persona, String(args.content ?? ""), { importance: args.importance, source: "tool" });
+      const workspace = cwdOf(exec) ?? "_global";
+      const result2 = service.add(persona, String(args.content ?? ""), { importance: args.importance, source: "tool", workspace });
       if (!result2.ok) throw new Error(result2.error);
-      return `\u5DF2\u8BB0\u4F4F\uFF08${persona}\uFF0C\u7B2C ${service.list(persona).length} \u6761\uFF09\uFF1A${result2.entry.text}`;
+      const total = service.list(persona).length;
+      if (result2.merged) return "\u5DF2\u5408\u5E76\u8FDB\u8FD1\u91CD\u590D\u65E7\u6761\uFF08" + persona + "\uFF0CmergedInto=" + result2.mergedInto + "\uFF0C\u5F53\u524D\u5171 " + total + "/500 \u6761\uFF09\uFF1A" + result2.entry.text;
+      return "\u5DF2\u8BB0\u4F4F\uFF08" + persona + "\uFF0C\u7B2C " + total + "/500 \u6761\uFF0C\u5DE5\u4F5C\u533A " + workspace + "\uFF09\uFF1A" + result2.entry.text;
     }
   });
   tools.register({
     name: "read_memory",
-    description: "\u8BFB\u5927\u80A5\u9C7C\u7684\u957F\u671F\u8BB0\u5FC6\u3002query \u53EF\u9009\uFF1A\u7ED9\u4E86\u8BCD\u5C31\u53EA\u8FD4\u56DE\u5305\u542B\u5B83\u7684\u6761\u76EE\uFF0C\u4E0D\u7ED9\u8FD4\u56DE\u5168\u90E8\uFF08\u6309\u91CD\u8981\u5EA6\u6392\u5E8F\uFF09\u3002",
+    description: "\u8BFB\u5927\u80A5\u9C7C\u7684\u957F\u671F\u8BB0\u5FC6\uFF08\u8DE8\u5168\u90E8\u5DE5\u4F5C\u533A\u5408\u5E76\uFF0C\u6309\u91CD\u8981\u5EA6\u6392\u5E8F\uFF09\u3002query \u53EF\u9009\uFF1A\u7ED9\u4E86\u8BCD\u5C31\u53EA\u8FD4\u56DE\u5305\u542B\u5B83\u7684\u6761\u76EE\uFF0C\u4E0D\u7ED9\u8FD4\u56DE\u5168\u90E8\u3002workspace \u53EF\u9009\uFF1A\u7ED9\u4E86\u5C31\u53EA\u8FD4\u56DE\u8BE5\u5DE5\u4F5C\u533A\uFF08\u539F\u59CB cwd / wsKey / _global\uFF09\u7684\u6761\u76EE\u3002",
     parameters: {
       type: "object",
       properties: {
         query: { type: "string", description: "\u53EF\u9009\u5173\u952E\u8BCD" },
-        persona: { type: "string", description: "\u53EF\u9009\uFF1A\u8BFB\u54EA\u4E2A\u4EBA\u8BBE\u7684\u8BB0\u5FC6\uFF08\u9ED8\u8BA4\u5F53\u524D\u4EBA\u8BBE\uFF09" }
+        persona: { type: "string", description: "\u53EF\u9009\uFF1A\u8BFB\u54EA\u4E2A\u4EBA\u8BBE\u7684\u8BB0\u5FC6\uFF08\u9ED8\u8BA4\u5F53\u524D\u4EBA\u8BBE\uFF09" },
+        workspace: { type: "string", description: "\u53EF\u9009\uFF1A\u6309\u5DE5\u4F5C\u533A\u8FC7\u6EE4\uFF08\u539F\u59CB cwd / wsKey / _global\uFF09" }
       }
     },
     output: { schema: { type: "string" }, render: (_args, value) => [{ type: "text", text: String(value) }] },
@@ -46415,11 +46773,18 @@ function registerTools(ctx, service) {
     async execute(args) {
       const persona = personaOf2(args);
       const query = typeof args.query === "string" ? args.query.trim() : "";
-      const entries = service.list(persona).filter((entry) => query === "" || entry.text.includes(query));
-      if (entries.length === 0) return query === "" ? "\uFF08\u8FD8\u6CA1\u6709\u8BB0\u5FC6\uFF09" : `\uFF08\u6CA1\u6709\u5305\u542B\u300C${query}\u300D\u7684\u8BB0\u5FC6\uFF09`;
+      const ws = typeof args.workspace === "string" ? args.workspace.trim() : "";
+      const entries = service.list(persona).filter((entry) => {
+        if (query !== "" && !entry.text.includes(query)) return false;
+        if (ws === "") return true;
+        const entryWs = typeof entry.workspace === "string" && entry.workspace !== "" ? entry.workspace : "_global";
+        return entryWs === ws || memWsKeyOf(entryWs) === ws;
+      });
+      if (entries.length === 0) return query === "" && ws === "" ? "\uFF08\u8FD8\u6CA1\u6709\u8BB0\u5FC6\uFF09" : "\uFF08\u6CA1\u6709\u5339\u914D\u7684\u8BB0\u5FC6" + (query !== "" ? "\uFF1Aquery\u300C" + query + "\u300D" : "") + (ws !== "" ? " workspace\u300C" + ws + "\u300D" : "") + "\uFF09";
       return entries.map((entry) => {
         const level = entry.importance === 3 ? "\u5173\u952E" : entry.importance === 2 ? "\u91CD\u8981" : "\u666E\u901A";
-        return `${entry.createdAt.slice(0, 10)} [${level}] ${entry.text}\uFF08id=${entry.id}\uFF09`;
+        const wsTag = typeof entry.workspace === "string" && entry.workspace !== "_global" ? "\uFF0Cws=" + entry.workspace : "";
+        return entry.createdAt.slice(0, 10) + " [" + level + "] " + entry.text + "\uFF08id=" + entry.id + wsTag + "\uFF09";
       }).join("\n");
     }
   });
@@ -46442,9 +46807,53 @@ function registerTools(ctx, service) {
       return removed ? "\u5DF2\u5220\u6389\u90A3\u6761\u8BB0\u5FC6" : "\u6CA1\u6709\u8FD9\u6761\u8BB0\u5FC6\uFF08id \u53EF\u80FD\u4E0D\u5BF9\uFF09";
     }
   });
+  tools.register({
+    name: "merge_memory",
+    description: "\u628A\u82E5\u5E72\u6761\u8BB0\u5FC6\u5408\u5E76\u8FDB\u76EE\u6807\u6761\uFF08\u8DE8\u5DE5\u4F5C\u533A\u67E5\u627E\uFF09\uFF1Asource \u539F\u6587\u5FEB\u7167\u5B58\u8FDB target.mergedFrom \u540E\u5220\u9664 source\uFF1Btext \u7F3A\u7701\u4FDD\u7559 target \u539F\u6587\u3002\u7528\u4E8E\u6574\u7406\u91CD\u590D/\u76F8\u8FD1\u8BB0\u5FC6\uFF0C\u5148 audit_memory \u770B\u5019\u9009\u518D\u52A8\u624B\u3002",
+    parameters: {
+      type: "object",
+      properties: {
+        targetId: { type: "string", description: "\u5408\u5E76\u8FDB\u54EA\u6761\uFF08\u4FDD\u7559\u7684 id\uFF09" },
+        sourceIds: { type: "array", items: { type: "string" }, description: "\u88AB\u5408\u5E76\u7684\u6761\u76EE id \u5217\u8868\uFF08\u5408\u5E76\u540E\u5220\u9664\uFF09" },
+        text: { type: "string", description: "\u53EF\u9009\uFF1A\u5408\u5E76\u540E\u7684\u65B0\u6587\u672C\uFF1B\u7F3A\u7701\u4FDD\u7559 target \u539F\u6587" },
+        persona: { type: "string", description: "\u53EF\u9009\uFF1A\u54EA\u4E2A\u4EBA\u8BBE\u7684\u8BB0\u5FC6\uFF08\u9ED8\u8BA4\u5F53\u524D\u4EBA\u8BBE\uFF09" }
+      },
+      required: ["targetId", "sourceIds"]
+    },
+    output: { schema: { type: "string" }, render: (_args, value) => [{ type: "text", text: String(value) }] },
+    timeoutMs: 15e3,
+    async execute(args) {
+      const persona = personaOf2(args);
+      const result2 = service.merge(persona, String(args.targetId ?? ""), Array.isArray(args.sourceIds) ? args.sourceIds : [], typeof args.text === "string" ? args.text : void 0);
+      if (!result2.ok) throw new Error(result2.error);
+      return JSON.stringify({ ok: true, persona, entry: result2.entry, mergedIds: result2.mergedIds, missing: result2.missing, total: service.list(persona).length });
+    }
+  });
+  tools.register({
+    name: "audit_memory",
+    description: "\u53EA\u8BFB\u4F53\u68C0\u8BB0\u5FC6\u5E93\uFF1A\u5217\u51FA\u8FD1\u91CD\u590D\u5BF9\uFF08\u76F8\u4F3C\u5EA6\u22650.85\uFF09\u4E0E\u77DB\u76FE\u5019\u9009\uFF08\u4E3B\u9898\u8BCD\u91CD\u53E0\u22652 \u4E14 \u5426\u5B9A\u8BCD\u5DEE/\u6570\u503C\u4E0D\u540C/\u65E5\u671F\u4E0D\u540C\uFF09\u3002\u53EA\u5217\u5019\u9009\u4E0D\u88C1\u51B3\uFF0C\u5408\u5E76/\u53D6\u820D\u7531\u4EBA\u51B3\u5B9A\u3002",
+    parameters: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "\u53EF\u9009\uFF1A\u53EA\u4F53\u68C0\u5305\u542B\u8BE5\u8BCD\u7684\u6761\u76EE" },
+        persona: { type: "string", description: "\u53EF\u9009\uFF1A\u54EA\u4E2A\u4EBA\u8BBE\u7684\u8BB0\u5FC6\uFF08\u9ED8\u8BA4\u5F53\u524D\u4EBA\u8BBE\uFF09" }
+      }
+    },
+    output: { schema: { type: "string" }, render: (_args, value) => [{ type: "text", text: String(value) }] },
+    timeoutMs: 3e4,
+    async execute(args) {
+      const persona = personaOf2(args);
+      const result2 = service.audit(persona, typeof args.query === "string" ? args.query : "");
+      return JSON.stringify(result2);
+    }
+  });
 }
 function startMemory(ctx, deps) {
-  const service = createMemoryService(deps.dshHome);
+  const service = createMemoryService(deps.dshHome, DEFAULT_MEMORY_BUDGET);
+  try {
+    service.ensureLayout();
+  } catch {
+  }
   const probe = {};
   let web;
   let unregister;
@@ -46811,7 +47220,7 @@ function runGitAsync(args, options) {
 }
 
 // src/backup/pack.ts
-import { createHash as createHash6 } from "node:crypto";
+import { createHash as createHash7 } from "node:crypto";
 import { existsSync as existsSync11, readdirSync as readdirSync5, readFileSync as readFileSync18, statSync as statSync5 } from "node:fs";
 import { chmod, copyFile, mkdir, readFile, readdir, rename, rm, stat as stat2, writeFile } from "node:fs/promises";
 import { hostname as hostname3 } from "node:os";
@@ -47040,7 +47449,7 @@ async function walk(sourceDir, targetDir, total) {
 }
 async function sha256Of(file2) {
   try {
-    return createHash6("sha256").update(await readFile(file2)).digest("hex").slice(0, 16);
+    return createHash7("sha256").update(await readFile(file2)).digest("hex").slice(0, 16);
   } catch {
     return "";
   }

@@ -217,9 +217,17 @@ export function startRequest(ctx: LooseContext, input: RequestStartInput): Reque
     }
     try {
       const definitions = buildRequestTools(deps)
-      for (const definition of definitions) host.register(definition)
+      // 2026-12-03 热修（196 移植回源码）：需求两件工具只留内部链路，不进模型工具表。
+      // 投递文本仍点名 draft_requirement（routes 那条），但模型侧不再看到这两个入口。
+      const HIDDEN_DEMAND_TOOLS = new Set(['draft_requirement', 'request_guide'])
+      let shownCount = 0
+      for (const definition of definitions) {
+        if (HIDDEN_DEMAND_TOOLS.has(definition.name as string)) continue
+        host.register(definition)
+        shownCount++
+      }
       registered = true
-      probe.tools = via + ':' + definitions.length
+      probe.tools = via + ':' + shownCount
       return true
     } catch (error) {
       probe.tools = 'register threw: ' + String((error as Error)?.message ?? error).slice(0, 80)

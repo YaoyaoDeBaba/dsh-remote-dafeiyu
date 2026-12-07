@@ -25,6 +25,18 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+// 记忆库 v2（196 移植）：状态接口要给每条人设报真实记忆摘要，
+// 直接复用 memory/service 的目录法实现，别在这里再抄一份读盘逻辑。
+import {
+  memoryDir,
+  memoryFile,
+  resolveDshHome,
+  composeMemoryText,
+  memEnsureLayout,
+  memPersonaParts,
+  MAX_ENTRIES,
+  DEFAULT_MEMORY_BUDGET,
+} from '../memory/service.js'
 
 /** Cordis 插件名（也是插件页显示的行名）。 */
 export const name = 'dsh-persona-dafeiyu'
@@ -66,6 +78,53 @@ export const MAX_PERSONA_CHARS = 64_000
  * 改它只废掉缓存里最后那一小截。
  */
 export const MEMORY_SECTION = 'dafeiyu:memory'
+
+/** 人设记忆文件路径（v2 里只用于「库不存在」时的占位 path；真实路径按工作区分目录）。 */
+export function personaMemoryPath(personaId) {
+  return memoryFile(memoryDir(resolveDshHome()), personaId)
+}
+
+/**
+ * 状态接口用的记忆摘要（v2）：跨工作区目录合并计数，注入按 2000 字预算试算。
+ * path = 各分片路径 join(" ; ")（兼容旧前端单 path 显示）；bytes 合计、mtime 取最大。
+ * 读不到 / 形状不对一律回 empty，不许把状态接口整个带崩。
+ */
+export function personaMemorySummary(personaId) {
+  const dir = memoryDir(resolveDshHome())
+  const empty = { path: personaMemoryPath(personaId), exists: false, count: 0, bytes: 0, mtime: null, injectCount: 0, injectChars: 0, capped: false, cap: MAX_ENTRIES, budget: DEFAULT_MEMORY_BUDGET, workspaces: [] }
+  try {
+    memEnsureLayout(dir)
+    const parts = memPersonaParts(dir, personaId)
+    if (parts.length === 0) return empty
+    const seen = new Set()
+    const entries = []
+    const workspaces = []
+    let bytes = 0
+    let mtime = null
+    let mergedCount = 0
+    for (const part of parts) {
+      const st = fs.statSync(part.file)
+      bytes += st.size
+      const iso = st.mtime.toISOString()
+      if (mtime === null || iso > mtime) mtime = iso
+      for (const entry of part.entries) {
+        if (seen.has(entry.id)) continue
+        seen.add(entry.id)
+        entries.push(entry)
+        if (Array.isArray(entry.mergedFrom) && entry.mergedFrom.length > 0) mergedCount++
+      }
+      const rawCwd = part.entries.find((entry) => typeof entry.workspace === 'string' && entry.workspace !== '_global')?.workspace
+      workspaces.push({ key: part.wsKey, cwd: part.wsKey === '_global' ? '_global' : rawCwd ?? part.wsKey, count: part.entries.length, bytes: st.size, path: part.file })
+    }
+    const count = entries.length
+    const text = composeMemoryText(entries, DEFAULT_MEMORY_BUDGET)
+    const injectCount = text === '' ? 0 : text.split('\n').length - 1
+    return { path: workspaces.map((w) => w.path).join(' ; '), exists: true, count, bytes, mtime, injectCount, injectChars: text.length, capped: count >= MAX_ENTRIES, cap: MAX_ENTRIES, budget: DEFAULT_MEMORY_BUDGET, workspaces, mergedCount }
+  } catch {
+    return empty
+  }
+}
+
 export const MEMORY_ORDER = 10_300
 
 /**
@@ -807,6 +866,7 @@ function snapshotOf(config, configPersona, store, order, runtime = {}) {
       sessionPick: picked !== undefined && persona.id === picked.id,
       workspacePick: workspacePicked !== undefined && persona.id === workspacePicked.id,
       chars: persona.text.length,
+      memory: personaMemorySummary(persona.id),
       createdAt: persona.createdAt ?? null,
       ...persona.description === undefined ? {} : { description: persona.description },
     })),

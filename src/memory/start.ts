@@ -1,5 +1,6 @@
 /**
- * memory/start — 记忆库的宿主侧接线：挂读写路由、provide 服务、注册三个工具。
+ * memory/start — 记忆库的宿主侧接线：挂读写路由、provide 服务、注册五个工具
+ * （record / read / forget / merge / audit；v2 = 196 移植）。
  *
  * 纪律与识图那边同款：
  * 1. 不写 `inject:` 闸门；起不来只是少一块功能。
@@ -8,7 +9,10 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { registerMemoryRoutes } from './routes.js'
-import { createMemoryService, type MemoryService } from './service.js'
+import { createMemoryService, DEFAULT_MEMORY_BUDGET, memWsKeyOf, type MemoryService } from './service.js'
+// cwdOf 与人设宿主共用同一份（读 exec.agent.session.header.cwd）：
+// record_memory 靠它给条目打工作区标，别在这里再抄一份会漂的实现。
+import { cwdOf } from '../persona/host.js'
 
 interface LooseContext {
   get?<T>(name: string, optional: true): T | undefined
@@ -49,7 +53,7 @@ function registerTools(ctx: LooseContext, service: MemoryService): void {
 
   tools.register({
     name: 'record_memory',
-    description: '把一条值得长期记住的事写进大肥鱼的记忆库（跨会话有效）：用户的偏好、称呼、约定、重要事实。一次一句、自包含。',
+    description: '把一条值得长期记住的事写进大肥鱼的记忆库（跨会话有效）：用户的偏好、称呼、约定、重要事实。一次一句、自包含、别记流水账。全局上限 500 条（跨工作区合并计数）；近重复（相似度≥0.85）自动合并进旧条而不新增；自动记录当前工作区来源。',
     parameters: {
       type: 'object',
       properties: {
@@ -61,22 +65,26 @@ function registerTools(ctx: LooseContext, service: MemoryService): void {
     },
     output: { schema: { type: 'string' }, render: (_args: unknown, value: unknown) => [{ type: 'text', text: String(value) }] },
     timeoutMs: 15_000,
-    async execute(args: Record<string, unknown>): Promise<string> {
+    async execute(args: Record<string, unknown>, exec?: unknown): Promise<string> {
       const persona = personaOf(args)
-      const result = service.add(persona, String(args.content ?? ''), { importance: args.importance, source: 'tool' })
+      const workspace = cwdOf(exec) ?? '_global'
+      const result = service.add(persona, String(args.content ?? ''), { importance: args.importance, source: 'tool', workspace })
       if (!result.ok) throw new Error(result.error)
-      return `已记住（${persona}，第 ${service.list(persona).length} 条）：${result.entry.text}`
+      const total = service.list(persona).length
+      if (result.merged) return '已合并进近重复旧条（' + persona + '，mergedInto=' + result.mergedInto + '，当前共 ' + total + '/500 条）：' + result.entry.text
+      return '已记住（' + persona + '，第 ' + total + '/500 条，工作区 ' + workspace + '）：' + result.entry.text
     },
   })
 
   tools.register({
     name: 'read_memory',
-    description: '读大肥鱼的长期记忆。query 可选：给了词就只返回包含它的条目，不给返回全部（按重要度排序）。',
+    description: '读大肥鱼的长期记忆（跨全部工作区合并，按重要度排序）。query 可选：给了词就只返回包含它的条目，不给返回全部。workspace 可选：给了就只返回该工作区（原始 cwd / wsKey / _global）的条目。',
     parameters: {
       type: 'object',
       properties: {
         query: { type: 'string', description: '可选关键词' },
         persona: { type: 'string', description: '可选：读哪个人设的记忆（默认当前人设）' },
+        workspace: { type: 'string', description: '可选：按工作区过滤（原始 cwd / wsKey / _global）' },
       },
     },
     output: { schema: { type: 'string' }, render: (_args: unknown, value: unknown) => [{ type: 'text', text: String(value) }] },
@@ -84,13 +92,18 @@ function registerTools(ctx: LooseContext, service: MemoryService): void {
     async execute(args: Record<string, unknown>): Promise<string> {
       const persona = personaOf(args)
       const query = typeof args.query === 'string' ? args.query.trim() : ''
-      const entries = service
-        .list(persona)
-        .filter((entry) => query === '' || entry.text.includes(query))
-      if (entries.length === 0) return query === '' ? '（还没有记忆）' : `（没有包含「${query}」的记忆）`
+      const ws = typeof args.workspace === 'string' ? args.workspace.trim() : ''
+      const entries = service.list(persona).filter((entry) => {
+        if (query !== '' && !entry.text.includes(query)) return false
+        if (ws === '') return true
+        const entryWs = typeof entry.workspace === 'string' && entry.workspace !== '' ? entry.workspace : '_global'
+        return entryWs === ws || memWsKeyOf(entryWs) === ws
+      })
+      if (entries.length === 0) return query === '' && ws === '' ? '（还没有记忆）' : '（没有匹配的记忆' + (query !== '' ? '：query「' + query + '」' : '') + (ws !== '' ? ' workspace「' + ws + '」' : '') + '）'
       return entries.map((entry) => {
         const level = entry.importance === 3 ? '关键' : entry.importance === 2 ? '重要' : '普通'
-        return `${entry.createdAt.slice(0, 10)} [${level}] ${entry.text}（id=${entry.id}）`
+        const wsTag = typeof entry.workspace === 'string' && entry.workspace !== '_global' ? '，ws=' + entry.workspace : ''
+        return entry.createdAt.slice(0, 10) + ' [' + level + '] ' + entry.text + '（id=' + entry.id + wsTag + '）'
       }).join('\n')
     },
   })
@@ -114,13 +127,61 @@ function registerTools(ctx: LooseContext, service: MemoryService): void {
       return removed ? '已删掉那条记忆' : '没有这条记忆（id 可能不对）'
     },
   })
+
+  tools.register({
+    name: 'merge_memory',
+    description: '把若干条记忆合并进目标条（跨工作区查找）：source 原文快照存进 target.mergedFrom 后删除 source；text 缺省保留 target 原文。用于整理重复/相近记忆，先 audit_memory 看候选再动手。',
+    parameters: {
+      type: 'object',
+      properties: {
+        targetId: { type: 'string', description: '合并进哪条（保留的 id）' },
+        sourceIds: { type: 'array', items: { type: 'string' }, description: '被合并的条目 id 列表（合并后删除）' },
+        text: { type: 'string', description: '可选：合并后的新文本；缺省保留 target 原文' },
+        persona: { type: 'string', description: '可选：哪个人设的记忆（默认当前人设）' },
+      },
+      required: ['targetId', 'sourceIds'],
+    },
+    output: { schema: { type: 'string' }, render: (_args: unknown, value: unknown) => [{ type: 'text', text: String(value) }] },
+    timeoutMs: 15_000,
+    async execute(args: Record<string, unknown>): Promise<string> {
+      const persona = personaOf(args)
+      const result = service.merge(persona, String(args.targetId ?? ''), Array.isArray(args.sourceIds) ? args.sourceIds : [], typeof args.text === 'string' ? args.text : undefined)
+      if (!result.ok) throw new Error(result.error)
+      return JSON.stringify({ ok: true, persona, entry: result.entry, mergedIds: result.mergedIds, missing: result.missing, total: service.list(persona).length })
+    },
+  })
+
+  tools.register({
+    name: 'audit_memory',
+    description: '只读体检记忆库：列出近重复对（相似度≥0.85）与矛盾候选（主题词重叠≥2 且 否定词差/数值不同/日期不同）。只列候选不裁决，合并/取舍由人决定。',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: '可选：只体检包含该词的条目' },
+        persona: { type: 'string', description: '可选：哪个人设的记忆（默认当前人设）' },
+      },
+    },
+    output: { schema: { type: 'string' }, render: (_args: unknown, value: unknown) => [{ type: 'text', text: String(value) }] },
+    timeoutMs: 30_000,
+    async execute(args: Record<string, unknown>): Promise<string> {
+      const persona = personaOf(args)
+      const result = service.audit(persona, typeof args.query === 'string' ? args.query : '')
+      return JSON.stringify(result)
+    },
+  })
 }
 
 export function startMemory(
   ctx: LooseContext,
   deps: { dshHome: string; log: (message: string, fields?: Record<string, string | number | boolean | undefined>) => void },
 ): MemoryHandle {
-  const service = createMemoryService(deps.dshHome)
+  const service = createMemoryService(deps.dshHome, DEFAULT_MEMORY_BUDGET)
+  // 启动即做一次幂等迁移（旧扁平 → _global/，带备份与校验）；失败不拦接线。
+  try {
+    service.ensureLayout()
+  } catch {
+    /* memEnsureLayout 内部已逐条容错，这里只防极端形状 */
+  }
   const probe: Record<string, string> = {}
   let web: Registerable | undefined
   let unregister: (() => void) | undefined

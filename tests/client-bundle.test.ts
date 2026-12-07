@@ -4180,3 +4180,91 @@ test('产物里不许再出现识图/小云雀的路由前缀（它们随 `dsh-v
   }
 })
 
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 2026-12-07 人设面板 v2（0.9.0-dafeiyu.196 移植自 profile 热修）
+//
+// 批准依据（交接文档 D:\dafeiyu-market\handoff\转生-5bcf1397-20261207-121059-352.md）：
+//   · 用户 2026-12-07 11:53 确认重排预览「看起来是新的了」；
+//   · 用户 12:2x 拍板记忆库「对照预览 html 做」（details open + 6 列含注入列 + summary 本数/KB）；
+//   · 用户 14:0x 批准 design/persona-panel-preview-current-20261207.html 为目标布局（第二轮对齐）；
+//   · 用户 14:2x 立项记忆 v2 三项（cap 500 / 预算 2000 / 目录法），契约 design/memory-v2-contract-20261207.md。
+// 这一组钉的是**打出来的产物**里面板 v2 的形状：谁把热修移植丢了/改回去了，这里红。
+// bundle 里中文是 \uXXXX 转义（esbuild charset=ascii），先解码再钉，避免判据随转义形式漂。
+// ═══════════════════════════════════════════════════════════════════════════
+
+/** 把 bundle 里的 \uXXXX / \xXX 解码成可读中文（只用于判据匹配，不改产物）。 */
+function decodeBundle(raw: string): string {
+  return raw
+    .replace(/\\u([0-9A-Fa-f]{4})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/\\x([0-9A-Fa-f]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)))
+}
+
+test('面板 v2：标题「人设 · v2」+ pills 状态条 + 概览四格（用户 2026-12-07 批准的重排）', () => {
+  const text = decodeBundle(readFileSync(CLIENT, 'utf8'))
+  assert.ok(text.includes('children:t("title")+" · v2"'), '标题必须是 t("title")+" · v2"（旧标题无 v2 后缀）')
+  assert.ok(text.includes('"pills"'), 'pills 状态条要在')
+  assert.ok(text.includes('"stats"'), '概览四格要在')
+  assert.ok(text.includes('当前：'), 'pills 第一颗：当前人设')
+  assert.ok(text.includes('未设置'), 'currentName 缺失时的兜底文案')
+  assert.ok(text.includes('生效范围：'), 'pills 第三颗：生效范围')
+  for (const label of ['人设总数', '已启用', '记忆总量', '顶到上限']) {
+    assert.ok(text.includes(label), '概览四格缺「' + label + '」')
+  }
+  assert.ok(text.includes('repeat(4,1fr)'), '概览必须是四格')
+})
+
+test('面板 v2：记忆库 details open + 6 列表格 + 动态注入预算 + 工作区目录子行（记忆 v2 契约）', () => {
+  const text = decodeBundle(readFileSync(CLIENT, 'utf8'))
+  assert.ok(text.includes('"membox"'), '记忆库块 key=membox（组装器靠它分桶）')
+  assert.ok(text.includes('▶ 记忆库'), 'summary 带 ▶ 前缀（第二轮对齐批准）')
+  assert.ok(text.includes(' 本 · '), 'summary meta：N 本 · XX KB')
+  for (const col of ['人设', '真实存储位置', '条数', '大小', '最后写入']) {
+    assert.ok(text.includes(col), '记忆库表头缺列「' + col + '」')
+  }
+  assert.ok(text.includes('注入（每次最多 '), '第 6 列注入要在')
+  assert.match(text, /memory\.budget\|\|(2e3|2000)/, '注入表头分母动态读 budget，缺省 2000（esbuild 会把 2000 压成 2e3；后端未重启不崩）')
+  assert.ok(text.includes(' 个工作区目录'), 'path 芯片下的工作区目录子行')
+  assert.ok(text.includes('（未加载）'), 'memory 字段缺失时 path 兜底')
+  assert.ok(text.includes('（封顶）'), 'capped 条数后缀')
+})
+
+test('面板 v2：组装器按标题分桶 + 三折叠 + try/catch 退回原 body（白屏事故的免疫）', () => {
+  const text = decodeBundle(readFileSync(CLIENT, 'utf8'))
+  assert.ok(text.includes('__i<2){head.push(el);continue}'), '前两块（pills/stats）进 head（esbuild 会把 if 链压成三元/逗号式）')
+  assert.ok(text.includes('el.key==="membox"'), 'membox 按 key 分桶（children 是数组，按标题认不出）')
+  assert.ok(text.includes('人设列表'), 'cards 桶的标题锚点')
+  assert.ok(text.includes('高级设置 · 生效范围 / 体积守门 / 长期记忆'), '高级折叠组标题')
+  assert.ok(text.includes('导入人设'), '导入折叠组')
+  assert.ok(text.includes('工作区绑定'), '工作区折叠组')
+  assert.ok(text.includes('catch{return body}'), '组装失败必须退回原 body——两次白屏换来的兜底（esbuild 会丢掉未用的 catch 绑定）')
+  assert.ok(!text.includes('...body]'), '旧的直接展开 ...body 必须已被组装器取代')
+})
+
+test('面板 v2：两列卡片 + 头像 + 三行指标 + 进度条；current 金边 / off 半透明走 Object.assign 不污染共享 row', () => {
+  const text = decodeBundle(readFileSync(CLIENT, 'utf8'))
+  assert.ok(text.includes('repeat(2, minmax(0, 1fr))'), '人设列表两列网格')
+  assert.ok(text.includes('Object.assign({},styles.row,persona.current?{border:"1px solid #faad14"'), 'current 金边必须叠在副本上（共享 styles.row 不许被污染）')
+  assert.ok(text.includes('persona.enabled?{}:{opacity:.62}'), '停用人设半透明')
+  assert.ok(text.includes('styles.avatar'), '头像位')
+  assert.ok(text.includes('width:"34px",height:"34px",borderRadius:"50%"'), '头像 34px 圆（第二轮对齐批准）')
+  for (const metric of ['正文', '记忆', '绑定工作区']) {
+    assert.ok(text.includes(metric), '卡片指标缺「' + metric + '」')
+  }
+  assert.ok(text.includes('styles.barFillFull:styles.barFill'), '封顶红条 / 正常蓝条')
+  assert.ok(text.includes('background:"#1d39c4"'), 'barFill 写死蓝（容器内 CSS 变量不生效的教训）')
+  assert.ok(text.includes('background:"#d4380d"'), 'barFillFull 写死红')
+  assert.match(text, /memory\.cap\|\|500/, '进度条分母动态读 cap，缺省 500')
+  assert.ok(text.includes('已达上限：写入先合并近重复'), 'capped 新文案（记忆 v2 契约）')
+  assert.ok(text.includes('余量充足'), '非 capped 文案')
+})
+
+test('面板 v2：金色当前徽标 + 工作区下拉全部人设+「不绑定」+ 路径/下拉宽度（第二、三轮批准）', () => {
+  const text = decodeBundle(readFileSync(CLIENT, 'utf8'))
+  assert.ok(text.includes('background:"#fff7e6",border:"1px solid #ffd591",color:"#d48806"'), 'badgeActive 金色三件套')
+  const selectShape = '...value.personas.map(persona=>jsxRuntime.jsx("option",{value:persona.id,children:displayNameOf(t,persona)||persona.name},' + '`opt-${persona.id}`' + ')),jsxRuntime.jsx("option",{value:"",children:"不绑定"},"opt-follow")'
+  assert.ok(text.includes(selectShape), '工作区下拉：全部人设（不再只列启用的）+ 末尾「不绑定」（value ""→null 语义不变；选项键沿用 opt-follow，与已安装热修逐字一致）')
+  assert.ok(!text.includes('t("workspaceFollow")'), '旧的「跟随全局」文案调用必须已移除（词典键保留不影响）')
+  assert.ok(text.includes('wordBreak:"break-all",maxWidth:"100%"'), 'workspacePath 完整不截断')
+  assert.ok(text.includes('color:"inherit",minWidth:"220px"'), '工作区下拉 ≥220px')
+})

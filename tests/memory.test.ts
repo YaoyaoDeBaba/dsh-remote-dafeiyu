@@ -7,7 +7,7 @@
  * 3. **注入层**：人设宿主在拿到 `extra.memory` 时注册 `dafeiyu:memory` 段，没拿到就不注册。
  */
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -52,7 +52,9 @@ test('记忆：加 / 列 / 删 / 改 / 清空，按人设隔离', () => {
 
     assert.equal(service.clear('persona-a'), true)
     assert.equal(service.list('persona-a').length, 0)
-    assert.deepEqual(service.counts(), { 'persona-a': 0 })
+    // v2（196，用户 2026-12-07 批准的记忆 v2 契约）：counts 只数**存在的条目**，
+    // 空库不再占一个 0 键（跨目录合并计数按 persona:id 去重累加）。
+    assert.deepEqual(service.counts(), {})
   } finally {
     cleanup()
   }
@@ -90,16 +92,39 @@ test('记忆：注入文本按重要度排序，超预算的条目只跳过不�
   }
 })
 
-test('记忆：条目数量上限——超了淘汰最不重要最旧的一条', () => {
+test('记忆：条目数量上限——合并总数超 500 才淘汰最不重要最旧的一条（v2 口径）', () => {
   const { home, cleanup } = tempHome()
   try {
     const service = createMemoryService(home)
-    for (let index = 0; index < MAX_ENTRIES + 5; index += 1) {
-      service.add('p', `第 ${index} 条`, { importance: index === 0 ? 1 : 2 })
+    // 夹具：直接铺 499 条互不近重复的旧条（编号零填充，避免「第11条/第111条」这类
+    // 二元组 Jaccard=1 被近重复合并吃掉——那会让本判据测不到淘汰）。
+    // 第 000 条重要度最低且最旧：它就是第 501 条写入时的 victim。
+    const seed = []
+    for (let index = 0; index < MAX_ENTRIES - 1; index += 1) {
+      seed.push({
+        id: `seed_${index}`,
+        text: `第 ${String(index).padStart(3, '0')} 条`,
+        createdAt: new Date(Date.now() - (MAX_ENTRIES - index) * 1000).toISOString(),
+        importance: index === 0 ? 1 : 2,
+        source: 'manual',
+        workspace: '_global',
+      })
     }
+    const globalDir = path.join(memoryDir(home), '_global')
+    mkdirSync(globalDir, { recursive: true })
+    writeFileSync(memoryFile(globalDir, 'p'), JSON.stringify({ version: 1, entries: seed }))
+    assert.equal(service.list('p').length, MAX_ENTRIES - 1, '夹具自检：种子必须是 499 条')
+
+    const atCap = service.add('p', `第 ${String(MAX_ENTRIES - 1).padStart(3, '0')} 条`, { importance: 2 })
+    assert.equal(atCap.ok, true)
+    assert.equal(service.list('p').length, MAX_ENTRIES, '到 500 不淘汰（旧版 100 口径已废）')
+
+    const over = service.add('p', '第五百零一条全新内容', { importance: 2 })
+    assert.equal(over.ok, true)
     const entries = service.list('p')
-    assert.equal(entries.length, MAX_ENTRIES)
-    assert.ok(!entries.some((entry) => entry.text === '第 0 条'), '最不重要最旧的先走')
+    assert.equal(entries.length, MAX_ENTRIES, '501 → 淘汰回 500')
+    assert.ok(!entries.some((entry) => entry.text === '第 000 条'), '最不重要最旧的先走')
+    assert.ok(entries.some((entry) => entry.text === '第五百零一条全新内容'), '新条要活着')
   } finally {
     cleanup()
   }
@@ -126,7 +151,7 @@ test('记忆：DSH_HOME 优先于用户目录', () => {
   assert.equal(home, path.join('C:\\Users\\t', '.dsh'))
 })
 
-test('接线：startMemory 挂路由 + 注册三个工具 + 工具真的写进人设记忆', async () => {
+test('接线：startMemory 挂路由 + 注册五个工具（v2 含 merge/audit）+ 工具真的写进人设记忆', async () => {
   const { home, cleanup } = tempHome()
   try {
     const routes: Array<{ path: string; handler: unknown; off: () => void }> = []
@@ -161,13 +186,15 @@ test('接线：startMemory 挂路由 + 注册三个工具 + 工具真的写进�
     assert.ok(provided.dafeiyuMemory, '记忆服务要 provide 出去')
 
     const names = tools.map((tool) => tool.name)
-    for (const name of ['record_memory', 'read_memory', 'forget_memory']) {
+    for (const name of ['record_memory', 'read_memory', 'forget_memory', 'merge_memory', 'audit_memory']) {
       assert.ok(names.includes(name), `缺工具 ${name}`)
     }
 
     const record = tools.find((tool) => tool.name === 'record_memory') as { execute: (args: Record<string, unknown>) => Promise<string> }
     const wrote = await record.execute({ content: '用户叫我小鲸鱼', importance: 3 })
     assert.ok(wrote.includes('已记住'), wrote)
+    assert.ok(wrote.includes('/500 条'), 'v2 回执要带 500 上限分母')
+    assert.ok(wrote.includes('工作区 _global'), '没有 exec.cwd 时落 _global 并在回执里显形')
     assert.equal(handle.service.list('p1').length, 1, '工具要写进「当前人设」那一本')
     assert.equal(handle.service.list('default').length, 0, '不许落到 default')
     assert.equal(handle.service.list('p1')[0]?.importance, 3)
@@ -175,7 +202,8 @@ test('接线：startMemory 挂路由 + 注册三个工具 + 工具真的写进�
     const read = tools.find((tool) => tool.name === 'read_memory') as { execute: (args: Record<string, unknown>) => Promise<string> }
     const seen = await read.execute({ query: '小鲸鱼' })
     assert.ok(seen.includes('小鲸鱼'), seen)
-    assert.ok((await read.execute({ query: '不存在的事' })).includes('没有包含'), '查不到要说人话')
+    // v2 文案（契约批准）：空结果统一「没有匹配的记忆」，并带上 query/workspace 条件。
+    assert.ok((await read.execute({ query: '不存在的事' })).includes('没有匹配'), '查不到要说人话')
 
     const forget = tools.find((tool) => tool.name === 'forget_memory') as { execute: (args: Record<string, unknown>) => Promise<string> }
     const id = handle.service.list('p1')[0]?.id ?? ''

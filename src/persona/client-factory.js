@@ -1,8 +1,11 @@
 /**
- * client-factory — **生成物，别手改**。
+ * client-factory — 原为生成物（scripts/unwrap-persona-client.mjs 从人设插件 lib/client.js 剥壳）。
  *
- * 由 `scripts/unwrap-persona-client.mjs` 从人设插件的 `lib/client.js` 剥掉 loader 外壳得到。
- * 改动方式：改人设仓库那份，再重新生成一次（或重新 `node scripts/unwrap-persona-client.mjs`）。
+ * ⚠️ 2026-12-07 面板 v2（0.9.0-dafeiyu.196 移植）：本文件已直接承载用户批准的面板改造
+ * （标题「人设 · v2」/ pills 状态条 / 概览四格 / 记忆库表格 / 两列卡片 / 三折叠组装器 /
+ * 金色当前徽标 / 工作区下拉全部人设+不绑定）。**重新跑 unwrap 脚本会把这些改动抹掉**——
+ * 上游人设仓库没有这份 v2；要再生成，先把本文件的 v2 段落同步回上游或放弃再生成。
+ * 判据：tests/client-bundle.test.ts 的面板 v2 钉桩 + bundle 语义对齐验证（196 发版记录）。
  *
  * 返回的是人设客户端的 module.exports（`apply` / `inject` / 几个组件）。
  * `require` 由装载器给（远控 factory 的形参），内部要的 react 靠它解析——
@@ -323,17 +326,32 @@ export default function personaClientFactory(require) {
 				borderRadius: "10px",
 				background: "rgba(127, 127, 127, 0.08)",
 			},
-			list: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: "8px" },
+			list: { listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "10px" },
 			row: {
 				display: "flex",
-				flexWrap: "wrap",
-				alignItems: "center",
-				gap: "8px",
-				padding: "10px 12px",
-				border: "1px solid var(--dsw-alias-border-l2)",
+				flexDirection: "column",
+				alignItems: "stretch",
+				gap: "10px",
+				padding: "12px 14px",
+				border: "1px solid #e8e8e8",
 				borderRadius: "10px",
 				fontSize: "13px",
+				background: "#fff",
+				boxShadow: "none",
 			},
+			cardHead: { display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" },
+			avatar: { width: "34px", height: "34px", borderRadius: "50%", flex: "0 0 auto", display: "grid", placeItems: "center", fontSize: "16px", fontWeight: 600, background: "#eef4ff", color: "#1d39c4" },
+			nameCol: { minWidth: 0, display: "flex", flexDirection: "column", gap: "2px" },
+			badgeRow: { display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" },
+			metrics: { display: "flex", gap: "18px", paddingTop: "10px", borderTop: "1px dashed var(--dsw-alias-border-l2)", flexWrap: "wrap" },
+			metric: { display: "flex", flexDirection: "column", gap: "1px" },
+			metricKey: { fontSize: "11px", color: "var(--dsw-alias-label-tertiary)", letterSpacing: ".03em" },
+			metricVal: { fontSize: "14px", fontWeight: 600 },
+			metricUnit: { fontSize: "11.5px", fontWeight: 400, color: "var(--dsw-alias-label-tertiary)", marginLeft: "3px" },
+			bar: { height: "4px", borderRadius: "2px", background: "var(--dsw-alias-bg-layer-3, #e8ecf2)", overflow: "hidden", marginTop: "10px" },
+			barFill: { display: "block", height: "100%", background: "#1d39c4" },
+			barFillFull: { display: "block", height: "100%", background: "#d4380d" },
+			barNote: { display: "flex", justifyContent: "space-between", gap: "8px", fontSize: "11px", color: "var(--dsw-alias-label-tertiary)", marginTop: "5px" },
 			rowMain: { flex: "1 1 200px", minWidth: 0, display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" },
 			personaName: {
 				fontWeight: 600,
@@ -356,8 +374,9 @@ export default function personaClientFactory(require) {
 				fontSize: "11px",
 				padding: "1px 7px",
 				borderRadius: "999px",
-				border: "1px solid var(--dsw-alias-state-business-primary, #4b7bec)",
-				color: "var(--dsw-alias-state-business-primary, #4b7bec)",
+				background: "#fff7e6",
+				border: "1px solid #ffd591",
+				color: "#d48806",
 			},
 			badgeOff: {
 				fontSize: "11px",
@@ -552,6 +571,7 @@ export default function personaClientFactory(require) {
 				fontSize: "12px",
 				color: "var(--dsw-alias-label-primary)",
 				wordBreak: "break-all",
+				maxWidth: "100%",
 			},
 			select: {
 				font: "inherit",
@@ -561,6 +581,7 @@ export default function personaClientFactory(require) {
 				border: "1px solid var(--dsw-alias-border-l2)",
 				background: "transparent",
 				color: "inherit",
+				minWidth: "220px",
 			},
 			// 会话人设选择浮层：挂在 shell.overlay 上，用 fixed 居中，不占输入框旁边的位置。
 			modalBackdrop: {
@@ -1048,6 +1069,13 @@ export default function personaClientFactory(require) {
 			const importable = (persona) => persona.builtin !== true && persona.source === "imported";
 			const body = [];
 
+			// ── 面板 v2（196 移植）：pills 状态条 / 概览四格 / 记忆库表格 ──
+			// 缺 memory 字段时全部走 ||{} / ||0 兜底：后端未重启也不崩。
+			var __pv=(state&&state.value)||{},__pps=__pv.personas||[];
+			body.push(jsxRuntime.jsxs("div",{style:{display:"flex",gap:"8px",flexWrap:"wrap",margin:"0 0 8px 0"},children:[jsxRuntime.jsx("span",{style:Object.assign({},{fontSize:"12px",padding:"4px 10px",borderRadius:"999px",display:"inline-block"},{border:"1px solid #b7ccf5",color:"#1d39c4",background:"#eef4ff"}),children:"当前："+(__pv.currentName||"未设置")},"p1"),jsxRuntime.jsx("span",{style:Object.assign({},{fontSize:"12px",padding:"4px 10px",borderRadius:"999px",display:"inline-block"},{border:"1px solid #f0c9bd",color:"#c0451c",background:"#fdf3f0"}),children:(function(){var n=0;for(var i=0;i<__pps.length;i++){if(__pps[i].enabled)n++;}return n>0?("已启用 "+n+" 个"):"人设已停用";})()},"p2"),jsxRuntime.jsx("span",{style:Object.assign({},{fontSize:"12px",padding:"4px 10px",borderRadius:"999px",display:"inline-block"},{border:"1px solid #d9d9d9",color:"#8c8c8c"}),children:"生效范围："+(__pv.mode==="session"?"按会话":__pv.mode==="workspace"?"按工作区":"全局")},"p3")]},"pills"));
+			body.push(jsxRuntime.jsxs("div",{style:{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:"1px",border:"1px solid #e8e8e8",borderRadius:"10px",overflow:"hidden",marginBottom:"10px",background:"#e8e8e8"},children:[jsxRuntime.jsxs("div",{style:{padding:"12px 14px",background:"#fff"},children:[jsxRuntime.jsx("div",{style:{fontSize:"11.5px",color:"#8c8c8c"},children:"人设总数"},"k"),jsxRuntime.jsx("div",{style:{fontSize:"20px",fontWeight:600},children:String(__pps.length)},"v")]},"s1"),jsxRuntime.jsxs("div",{style:{padding:"12px 14px",background:"#fff"},children:[jsxRuntime.jsx("div",{style:{fontSize:"11.5px",color:"#8c8c8c"},children:"已启用"},"k"),jsxRuntime.jsx("div",{style:{fontSize:"20px",fontWeight:600},children:(function(){var n=0;for(var i=0;i<__pps.length;i++){if(__pps[i].enabled)n++;}return n+" / "+__pps.length;})()},"v")]},"s2"),jsxRuntime.jsxs("div",{style:{padding:"12px 14px",background:"#fff"},children:[jsxRuntime.jsx("div",{style:{fontSize:"11.5px",color:"#8c8c8c"},children:"记忆总量"},"k"),jsxRuntime.jsx("div",{style:{fontSize:"20px",fontWeight:600},children:(function(){var t2=0;for(var i=0;i<__pps.length;i++){t2+=((__pps[i].memory||{}).count||0);}return t2+" 条";})()},"v")]},"s3"),jsxRuntime.jsxs("div",{style:{padding:"12px 14px",background:"#fff"},children:[jsxRuntime.jsx("div",{style:{fontSize:"11.5px",color:"#8c8c8c"},children:"顶到上限"},"k"),jsxRuntime.jsx("div",{style:{fontSize:"20px",fontWeight:600,color:"#d4380d"},children:(function(){var n=0;for(var i=0;i<__pps.length;i++){if(((__pps[i].memory||{}).capped))n++;}return n+" 个";})()},"v")]},"s4")]},"stats"));
+			body.push(jsxRuntime.jsxs("details",{open:true,style:{border:"1px solid #e8e8e8",borderRadius:"10px",overflow:"hidden",background:"#fff",marginBottom:"10px"},children:[jsxRuntime.jsxs("summary",{style:{cursor:"pointer",padding:"12px 14px",fontSize:"14px",fontWeight:600,display:"flex",alignItems:"center",gap:"8px",listStyle:"none"},children:["▶ 记忆库",jsxRuntime.jsx("span",{style:{marginLeft:"auto",fontSize:"12.5px",color:"rgba(0,0,0,.42)",fontWeight:400},children:(function(){var tb=0;for(var i=0;i<__pps.length;i++){tb+=((__pps[i].memory||{}).bytes||0);}return __pps.length+" 本 · "+(tb/1024).toFixed(1)+" KB";})()},"meta")]},"sm"),jsxRuntime.jsx("div",{style:{padding:"2px 14px 14px",borderTop:"1px solid #f0f0f0"},children:jsxRuntime.jsxs("table",{style:{width:"100%",borderCollapse:"collapse",fontSize:"12.5px"},children:[jsxRuntime.jsx("thead",{children:jsxRuntime.jsxs("tr",{children:["人设","真实存储位置","条数","大小","最后写入","注入（每次最多 "+((__pps.find(function(p3){return p3.memory&&p3.memory.budget;})||{memory:{}}).memory.budget||2000)+" 字符）"].map(function(h,hi){return jsxRuntime.jsx("th",{style:{textAlign:"left",padding:"8px",fontSize:"11.5px",color:"#8c8c8c",fontWeight:500,borderBottom:"1px solid #f0f0f0"},children:h},"hh"+hi)})},"hr")},"thead"),jsxRuntime.jsx("tbody",{children:__pps.map(function(p2){var mm=p2.memory||{};return jsxRuntime.jsxs("tr",{children:[jsxRuntime.jsx("td",{style:{padding:"8px",borderBottom:"1px solid #f5f5f5"},children:p2.name||p2.id},"c1"),jsxRuntime.jsx("td",{style:{padding:"8px",borderBottom:"1px solid #f5f5f5"},children:jsxRuntime.jsxs("div",{children:[jsxRuntime.jsx("span",{style:{fontFamily:"monospace",fontSize:"11px",background:"#fafafa",border:"1px solid #f0f0f0",borderRadius:"5px",padding:"2px 6px",display:"inline-block",maxWidth:"340px",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"},children:mm.path||"（未加载）"},"p"),jsxRuntime.jsx("div",{style:{fontSize:"11px",color:"#8c8c8c"},children:((mm.workspaces&&mm.workspaces.length)||1)+" 个工作区目录"},"ws")]},"pw")},"c2"),jsxRuntime.jsx("td",{style:{padding:"8px",borderBottom:"1px solid #f5f5f5"},children:String(mm.count||0)+(mm.capped?"（封顶）":"")},"c3"),jsxRuntime.jsx("td",{style:{padding:"8px",borderBottom:"1px solid #f5f5f5"},children:(((mm.bytes||0)/1024).toFixed(1))+" KB"},"c4"),jsxRuntime.jsx("td",{style:{padding:"8px",borderBottom:"1px solid #f5f5f5"},children:mm.mtime?new Date(mm.mtime).toLocaleString():"—"},"c5"),jsxRuntime.jsx("td",{style:{padding:"8px",borderBottom:"1px solid #f5f5f5"},children:(mm.injectCount||0)+" 条 / "+(mm.injectChars||0)+" 字符"},"c6")]},"rr-"+p2.id)})},"tbody")]},"tbl")},"bd")]},"membox"));
+
 			if (message) {
 				body.push(jsxRuntime.jsx("p", {
 					style: message.kind === "ok" ? styles.messageOk : styles.messageError,
@@ -1242,13 +1270,11 @@ export default function personaClientFactory(require) {
 										personaId: event.target.value === "" ? null : event.target.value,
 									}),
 									children: [
-										jsxRuntime.jsx("option", { value: "", children: t("workspaceFollow") }, "opt-follow"),
-										...value.personas
-											.filter((persona) => persona.enabled === true)
-											.map((persona) => jsxRuntime.jsx("option", {
-												value: persona.id,
-												children: displayNameOf(t, persona) || persona.name,
-											}, `opt-${persona.id}`)),
+										...value.personas.map((persona) => jsxRuntime.jsx("option", {
+											value: persona.id,
+											children: displayNameOf(t, persona) || persona.name,
+										}, `opt-${persona.id}`)),
+										jsxRuntime.jsx("option", { value: "", children: "不绑定" }, "opt-follow"),
 									],
 								}, "workspace-select"),
 							],
@@ -1264,25 +1290,57 @@ export default function personaClientFactory(require) {
 					style: styles.list,
 					children: value.personas.map((persona) => {
 						const rows = [jsxRuntime.jsxs("div", {
-							style: styles.row,
+							style: Object.assign({}, styles.row, persona.current ? { border: "1px solid #faad14", boxShadow: "0 0 0 1px #faad14 inset" } : {}, persona.enabled ? {} : { opacity: .62 }),
 							children: [
 								jsxRuntime.jsxs("div", {
-									style: styles.rowMain,
+									style: styles.cardHead,
 									children: [
-										jsxRuntime.jsx("span", {
-											style: styles.personaName,
-											// 截断后靠 title 补全：长名字在列表里只看得到前半截。
-											title: displayNameOf(t, persona) || persona.name,
-											children: displayNameOf(t, persona) || persona.name,
-										}, "name"),
-										jsxRuntime.jsx("span", { style: styles.badge, children: sourceLabel(persona.source) }, "source"),
-										persona.current
-											? jsxRuntime.jsx("span", { style: styles.badgeActive, children: t("currentBadge") }, "current")
-											: null,
-										persona.enabled ? null : jsxRuntime.jsx("span", { style: styles.badgeOff, children: t("offBadge") }, "off"),
-										jsxRuntime.jsx("span", { style: styles.hint, children: String(persona.chars) }, "chars"),
+										jsxRuntime.jsx("div", { style: styles.avatar, children: String((displayNameOf(t, persona) || persona.name || "?")[0]) }, "av"),
+										jsxRuntime.jsxs("div", {
+											style: styles.nameCol,
+											children: [
+												jsxRuntime.jsxs("div", {
+													style: styles.badgeRow,
+													children: [
+														jsxRuntime.jsx("span", {
+															style: styles.personaName,
+															// 截断后靠 title 补全：长名字在列表里只看得到前半截。
+															title: displayNameOf(t, persona) || persona.name,
+															children: displayNameOf(t, persona) || persona.name,
+														}, "name"),
+														jsxRuntime.jsx("span", { style: styles.badge, children: sourceLabel(persona.source) }, "source"),
+														persona.current
+															? jsxRuntime.jsx("span", { style: styles.badgeActive, children: t("currentBadge") }, "current")
+															: null,
+														persona.enabled ? null : jsxRuntime.jsx("span", { style: styles.badgeOff, children: t("offBadge") }, "off"),
+													],
+												}, "badges"),
+											],
+										}, "nc"),
 									],
-								}, "main"),
+								}, "head"),
+								jsxRuntime.jsxs("div", {
+									style: styles.metrics,
+									children: [
+										jsxRuntime.jsxs("div", { style: styles.metric, children: [
+											jsxRuntime.jsx("div", { style: styles.metricKey, children: "正文" }, "k"),
+											jsxRuntime.jsxs("div", { style: styles.metricVal, children: [String(persona.chars || 0), jsxRuntime.jsx("span", { style: styles.metricUnit, children: "字" }, "u")] }, "v"),
+										] }, "m1"),
+										jsxRuntime.jsxs("div", { style: styles.metric, children: [
+											jsxRuntime.jsx("div", { style: styles.metricKey, children: "记忆" }, "k"),
+											jsxRuntime.jsxs("div", { style: styles.metricVal, children: [String((persona.memory && persona.memory.count) || 0), jsxRuntime.jsx("span", { style: styles.metricUnit, children: "条" }, "u")] }, "v"),
+										] }, "m2"),
+										jsxRuntime.jsxs("div", { style: styles.metric, children: [
+											jsxRuntime.jsx("div", { style: styles.metricKey, children: "绑定工作区" }, "k"),
+											jsxRuntime.jsxs("div", { style: styles.metricVal, children: [String(persona.workspacePick ? 1 : 0), jsxRuntime.jsx("span", { style: styles.metricUnit, children: "个" }, "u")] }, "v"),
+										] }, "m3"),
+									],
+								}, "metrics"),
+								jsxRuntime.jsx("div", { style: styles.bar, children: jsxRuntime.jsx("i", { style: (persona.memory && persona.memory.capped) ? styles.barFillFull : styles.barFill }, "fill") }, "bar"),
+								jsxRuntime.jsxs("div", { style: styles.barNote, children: [
+									jsxRuntime.jsx("span", { children: "记忆 " + ((persona.memory && persona.memory.count) || 0) + " / " + ((persona.memory && persona.memory.cap) || 500) + " 条" }, "l"),
+									jsxRuntime.jsx("span", { children: (persona.memory && persona.memory.capped) ? "已达上限：写入先合并近重复" : "余量充足" }, "r"),
+								] }, "note"),
 								jsxRuntime.jsxs("div", {
 									style: styles.actions,
 									children: [
@@ -1541,9 +1599,10 @@ export default function personaClientFactory(require) {
 				style: styles.section,
 				"aria-label": t("title"),
 				children: [
-					jsxRuntime.jsx("h2", { style: styles.heading, children: t("title") }, "title"),
+					jsxRuntime.jsx("h2", { style: styles.heading, children: t("title") + " · v2" }, "title"),
 					jsxRuntime.jsx("p", { style: styles.intro, children: t("intro") }, "intro"),
-					...body,
+					// 面板 v2 组装器：按标题分桶 + 三折叠；任何异常退回原 body（不崩）。
+					...(function(){try{var head=[],cards=[],ws=[],adv=[],imp=[],mem=[];var mode="adv";for(var __i=0;__i<body.length;__i++){var el=body[__i];if(el&&el.key==="membox"){mem.push(el);continue;}var tx="";try{ tx=(el&&el.props&&typeof el.props.children==="string")?el.props.children:""; }catch(e0){}if(tx==="人设列表"){mode="cards";}else if(tx==="导入人设"){mode="imp";}else if(tx==="工作区绑定"){mode="ws";}else if(tx==="当前生效"){mode="adv";}if(__i<2){head.push(el);continue;}if(mode==="cards"){cards.push(el);}else if(mode==="ws"){ws.push(el);}else if(mode==="imp"){imp.push(el);}else{adv.push(el);}}var gsum={cursor:"pointer",padding:"12px 14px",fontSize:"14px",fontWeight:600,display:"flex",alignItems:"center",gap:"8px",listStyle:"none"};var gbox={marginTop:"12px",border:"1px solid #e8e8e8",borderRadius:"10px",overflow:"hidden",background:"#fff"};var gbody={padding:"2px 14px 14px",borderTop:"1px solid #f0f0f0"};function grp(label,items){return jsxRuntime.jsxs("details",{style:gbox,children:[jsxRuntime.jsx("summary",{style:gsum,children:"▶ "+label},"sm"),jsxRuntime.jsx("div",{style:gbody,children:items},"bd")]},"grp-"+label);}var out=[];for(var h=0;h<head.length;h++){out.push(head[h]);}for(var c=0;c<cards.length;c++){out.push(cards[c]);}for(var m=0;m<mem.length;m++){out.push(mem[m]);}if(ws.length){out.push(grp("工作区绑定",ws));}if(adv.length){out.push(grp("高级设置 · 生效范围 / 体积守门 / 长期记忆",adv));}if(imp.length){out.push(grp("导入人设",imp));}return out;}catch(e){return body;}})(),
 				],
 			});
 		}
