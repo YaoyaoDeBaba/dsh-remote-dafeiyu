@@ -35,6 +35,11 @@ import 提升等无害差异），client 字符串多重集完全一致。
 
 共享文件：仅 package.json 版本号；src/index.ts、src/ports/index.ts 未动。
 
+market 历史时间戳单位归一（ms→s，发版后补）：189/190 的 publishTimestamp 误写为 13 位毫秒
+（1796105156971 / 1796106716370），归一为秒（1796105156 / 1796106716）；191–195 本就没有
+market 条目（索引从 190 直接跳 196）。归一后全部 201 条单调，market-index.test 的单调断言绿。
+196 条目本身一直是正确的 10 位秒（1796634263），未动；判据未改。
+
 已知小问题（备案不修）：重启后极早期调用 memory 工具时，resolvePersonaId 软探测可能因
 provider 未就绪暂回 default，随后自愈；显式 persona 参数不受影响。
 

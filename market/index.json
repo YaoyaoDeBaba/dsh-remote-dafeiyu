@@ -2444,7 +2444,7 @@
         },
         {
           "version": "0.9.0-dafeiyu.189",
-          "publishTimestamp": 1796105156971,
+          "publishTimestamp": 1796105156,
           "source": {
             "type": "git",
             "url": "https://github.com/YaoyaoDeBaba/dsh-remote-dafeiyu",
@@ -2456,7 +2456,7 @@
         },
         {
           "version": "0.9.0-dafeiyu.190",
-          "publishTimestamp": 1796106716370,
+          "publishTimestamp": 1796106716,
           "source": {
             "type": "git",
             "url": "https://github.com/YaoyaoDeBaba/dsh-remote-dafeiyu",
