@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.197" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.198" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {

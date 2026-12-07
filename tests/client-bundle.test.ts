@@ -773,11 +773,19 @@ function load(options: LoadOptions = {}): Harness {
   // 模块声明了 `inject: ['slots']`，所以真宿主上 `ctx.slots` 是直接可读的那一条
   // （宿主自带模板同款）。`lateSlots` 时它在补注入之前必须读不到。
   let delivered = !options.lateSlots
+  // 198：新宿主提供 uiConversation.userText（群消息显示规则挂在它上面）。夹具给同一面：
+  // envelope 规则首次尝试即成功，不占 setTimeout 记账（fireTimeout(0) 留给危险区 4 秒退回）。
+  // getThrows 时这一面同样读不到，envelope 走重试路——假时钟不 fire，不影响任何断言。
+  const uiConversation = {
+    userText: {
+      register: () => () => undefined,
+    },
+  }
   const ctx: Record<string, unknown> = {
     get: (name: string) => {
       if (options.getThrows) throw new Error(`cannot get property "${name}" without inject`)
       if (!delivered) return undefined
-      return name === 'slots' ? slots : undefined
+      return name === 'slots' ? slots : name === 'uiConversation' ? uiConversation : undefined
     },
     inject: (names: string[], callback: (scoped: unknown) => void) => {
       if (options.lateSlots && names.includes('slots')) pendingInject.push(callback)
@@ -791,6 +799,12 @@ function load(options: LoadOptions = {}): Harness {
     get() {
       if (options.getThrows) throw new Error('cannot get property "slots" without inject')
       return delivered ? slots : undefined
+    },
+  })
+  Object.defineProperty(ctx, 'uiConversation', {
+    get() {
+      if (options.getThrows) throw new Error('cannot get property "uiConversation" without inject')
+      return uiConversation
     },
   })
   module.apply(ctx)

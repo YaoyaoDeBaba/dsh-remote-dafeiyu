@@ -193,9 +193,11 @@ export function apply(ctx: ClientContext): (() => void) | void {
     swallow('群面板挂载抛错（已吞掉）', error)
   }
   /*
-   * ①c 群消息显示层清理（2026-12-07，197）：会话流里群消息的尾巴三段（成员表/公告/纪律）
-   * 显示层隐藏，保留头部＋干净正文；模型收到的原文一字不动。老宿主没有 userText 扩展点
-   * 就整个跳过（mountGroupEnvelopeRule 内部软探测），不许影响其它任何一块。
+   * ①c 群消息显示层清理（2026-12-07，197；198 修启动时序竞态）：会话流里群消息的尾巴三段
+   * （成员表/公告/纪律）显示层隐藏，保留头部＋干净正文；模型收到的原文一字不动。
+   * boot 早期 uiConversation 尚未 provide 时，mountGroupEnvelopeRule 内部每 500ms 重试
+   * （总尝试上限 120≈60s），拿到即注册；最终拿不到只 warn 一次，不许影响其它任何一块。
+   * 排查锚点：devtools 的 globalThis.__dafeiyuEnvelopeState 与 console 的 [dafeiyu] 行。
    */
   let groupEnvelopeCleanup: (() => void) | undefined
   try {

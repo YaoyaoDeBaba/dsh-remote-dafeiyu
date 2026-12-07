@@ -230,14 +230,50 @@ function makeElement(): Record<string, unknown> {
   return el
 }
 
-function loadClient(conversation: ReturnType<typeof makeConversation> | undefined, getThrows = false) {
+/** 假时钟（198）：只记录、不自动 fire，由判据 flush() 手工打；cleanup 清掉的不再触发。 */
+interface FakeClock {
+  setTimeout: (fn: () => void, ms: number) => number
+  clearTimeout: (handle: number) => void
+  pendingCount: () => number
+  flush: () => void
+}
+
+function makeFakeClock(): FakeClock {
+  let nextHandle = 1
+  const pending = new Map<number, () => void>()
+  return {
+    setTimeout: (fn) => {
+      const handle = nextHandle++
+      pending.set(handle, fn)
+      return handle
+    },
+    clearTimeout: (handle) => {
+      pending.delete(handle)
+    },
+    pendingCount: () => pending.size,
+    flush: () => {
+      const due = [...pending.values()]
+      pending.clear()
+      for (const fn of due) fn()
+    },
+  }
+}
+
+function loadClient(
+  conversation: { service?: ReturnType<typeof makeConversation>['service'] } | undefined,
+  getThrows = false,
+  clock?: FakeClock,
+) {
   let spec: { factory?: (require: unknown) => { apply: (ctx: unknown) => (() => void) | void } } | undefined
   const errors: string[] = []
+  const infos: string[] = []
+  const warns: string[] = []
   const effectCleanups: Array<() => unknown> = []
   const sandbox: Record<string, unknown> = {
     console: {
       error: (message: unknown) => errors.push(String(message)),
-      warn: () => {},
+      warn: (message: unknown) => warns.push(String(message)),
+      info: (message: unknown) => infos.push(String(message)),
       log: () => {},
     },
     document: {
@@ -251,8 +287,8 @@ function loadClient(conversation: ReturnType<typeof makeConversation> | undefine
     },
     setInterval: () => 1,
     clearInterval: () => {},
-    setTimeout: () => 1,
-    clearTimeout: () => {},
+    setTimeout: clock ? clock.setTimeout : () => 1,
+    clearTimeout: clock ? clock.clearTimeout : () => {},
     fetch: async () => ({ ok: true, status: 200, json: async () => ({}) }),
     AbortSignal,
     window: {
@@ -280,7 +316,16 @@ function loadClient(conversation: ReturnType<typeof makeConversation> | undefine
   }
   if (conversation !== undefined) ctx.uiConversation = conversation.service
   const applyCleanup = module.apply(ctx)
-  return { errors, effectCleanups, applyCleanup }
+  return { errors, infos, warns, effectCleanups, applyCleanup, sandbox }
+}
+
+/** devtools 锚点：globalThis.__dafeiyuEnvelopeState（vm 里即 sandbox 上的同名属性）。 */
+function envelopeState(sandbox: Record<string, unknown>): { mounted: boolean; attempts: number; lastError?: string } {
+  const state = sandbox.__dafeiyuEnvelopeState as { mounted: boolean; attempts: number; lastError?: string } | undefined
+  assert.ok(state, 'globalThis.__dafeiyuEnvelopeState 必须存在')
+  assert.equal(typeof state!.mounted, 'boolean')
+  assert.equal(typeof state!.attempts, 'number')
+  return state!
 }
 
 /** 样本：真 deliveryText 的产物（full / brief），头部＋正文＋三段尾巴。 */
@@ -398,4 +443,93 @@ test('⑮ 卸载幂等：effect 的 cleanup 与 apply 的 cleanup 都调，注�
   for (const cleanup of effectCleanups) cleanup()
   if (typeof applyCleanup === 'function') applyCleanup()
   assert.equal(conversation.disposedCount(), 1, '两条卸载路径打到同一条规则，注销只许一次')
+})
+
+// ── 客户端：启动时序竞态（198）────────────────────────────────────────
+// 197 真机：热加载晚期挂载生效、重启后 boot 早期拿不到 uiConversation（服务尚未 provide）
+// 就静默放弃、永不重试。198 的口径：500ms 一次、总尝试上限 120（含首次，≈60s），
+// 拿到即注册并停止；cleanup 幂等且清掉重试定时器；全程不抛。
+
+test('⑯ 启动竞态：假 ctx 延迟 3 次后才提供 userText → 最终 mounted=true、register 只调一次', () => {
+  const clock = makeFakeClock()
+  const conversation = makeConversation()
+  let ready = false
+  const delayed = {
+    get service(): ReturnType<typeof makeConversation>['service'] | undefined {
+      return ready ? conversation.service : undefined
+    },
+  }
+  const { sandbox, infos } = loadClient(delayed, false, clock)
+  const state = envelopeState(sandbox)
+  assert.equal(state.mounted, false, '首次尝试拿不到面')
+  assert.equal(state.attempts, 1)
+  assert.equal(clock.pendingCount(), 1, '拿不到面要排下一次重试')
+  for (let i = 0; i < 3; i++) {
+    clock.flush()
+    assert.equal(state.mounted, false, '服务还没 provide，不许提前挂')
+  }
+  assert.equal(state.attempts, 4)
+  ready = true
+  clock.flush()
+  assert.equal(state.mounted, true, '服务晚到也要挂上')
+  assert.equal(state.attempts, 5)
+  const hits = conversation.registered.filter((row) => row.id === 'dafeiyu-group-envelope')
+  assert.equal(hits.length, 1, 'register 只许调一次')
+  assert.equal(clock.pendingCount(), 0, '拿到即停止重试')
+  clock.flush()
+  assert.equal(conversation.registered.filter((row) => row.id === 'dafeiyu-group-envelope').length, 1, '停止后不许再注册')
+  assert.ok(infos.some((m) => m.includes('[dafeiyu] group envelope rule mounted')), '挂载成功要有 console.info 锚点')
+  // 晚到注册的仍是同一条显示规则（gate/范围/display 语义不因重试而变）
+  const node = hits[0]!.match(sample(false), 0)
+  assert.ok(node)
+  assert.equal(node!.data.display, '')
+})
+
+test('⑰ cleanup 清掉重试定时器：卸载后假时钟不再触发尝试（幂等）', () => {
+  const clock = makeFakeClock()
+  const { sandbox, applyCleanup, effectCleanups } = loadClient(undefined, false, clock)
+  const state = envelopeState(sandbox)
+  assert.equal(state.attempts, 1)
+  assert.equal(clock.pendingCount(), 1, '未挂载时应有重试定时器在排')
+  for (const cleanup of effectCleanups) cleanup()
+  assert.equal(typeof applyCleanup, 'function')
+  applyCleanup!()
+  applyCleanup!()
+  assert.equal(clock.pendingCount(), 0, 'cleanup 必须清掉重试定时器')
+  clock.flush()
+  assert.equal(state.attempts, 1, 'cleanup 后不许再尝试')
+  assert.equal(state.mounted, false)
+})
+
+test('⑱ 120 次上限：始终拿不到面 → mounted=false、warn 一次、不抛、停止重试', () => {
+  const clock = makeFakeClock()
+  const { sandbox, warns } = loadClient(undefined, false, clock)
+  const state = envelopeState(sandbox)
+  for (let i = 0; i < 200 && clock.pendingCount() > 0; i++) clock.flush()
+  assert.equal(state.attempts, 120, '总尝试上限 120（含首次）')
+  assert.equal(state.mounted, false)
+  assert.equal(clock.pendingCount(), 0, '到上限后不再排重试')
+  const envelopeWarns = warns.filter((m) => m.includes('[dafeiyu] group envelope rule NOT mounted'))
+  assert.equal(envelopeWarns.length, 1, 'warn 只许一次')
+  assert.ok(envelopeWarns[0]!.includes('uiConversation.userText unavailable'))
+  // get 抛的那一代宿主：同样到上限、不抛、lastError 留痕
+  const clock2 = makeFakeClock()
+  const throwing = loadClient(undefined, true, clock2)
+  const state2 = envelopeState(throwing.sandbox)
+  for (let i = 0; i < 200 && clock2.pendingCount() > 0; i++) clock2.flush()
+  assert.equal(state2.attempts, 120)
+  assert.equal(state2.mounted, false)
+  assert.equal(typeof state2.lastError, 'string', '探测抛错要留 lastError')
+})
+
+test('⑲ globalThis.__dafeiyuEnvelopeState：成功/失败两路字段齐全且随尝试更新', () => {
+  const conversation = makeConversation()
+  const ok = loadClient(conversation)
+  const mounted = envelopeState(ok.sandbox)
+  assert.equal(mounted.mounted, true)
+  assert.equal(mounted.attempts, 1, '首次就拿到面只尝试一次')
+  const bare = loadClient(undefined)
+  const pending = envelopeState(bare.sandbox)
+  assert.equal(pending.mounted, false)
+  assert.equal(pending.attempts, 1)
 })
