@@ -41,6 +41,8 @@ export interface GroupsStartInput {
   ) => Promise<{ ok: boolean; message?: string }>
   /** 会话标题（名单里显示名字用，可选）。 */
   titleOf?: (sessionId: string) => string | undefined
+  /** 投递前异步刷新标题缓存（可选；失败保留旧缓存，见 service.deliverEach）。 */
+  refreshTitles?: () => Promise<void>
   /** 候选会话（面板拉人用，可选）。 */
   listSessions?: () => Promise<Array<{ id: string; title?: string; updatedAt?: string }>>
   /** 包根目录（读 assets/skills/dafeiyu-groups/SKILL.md）。 */
@@ -58,6 +60,7 @@ export function startGroups(ctx: LooseContext, input: GroupsStartInput): GroupsH
     batchMs: 400,
     deliver: async (sessionId, text) => input.deliver(sessionId, text),
     ...(input.titleOf === undefined ? {} : { titleOf: input.titleOf }),
+    ...(input.refreshTitles === undefined ? {} : { refreshTitles: input.refreshTitles }),
     ...(input.sectionReady === undefined ? {} : { sectionReady: input.sectionReady }),
     log: input.log,
   })

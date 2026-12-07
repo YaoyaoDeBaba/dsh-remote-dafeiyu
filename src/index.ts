@@ -1803,28 +1803,49 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
     })
   }
   try {
+    /*
+     * 会话标题缓存（2026-12-07，197）：群投递头部「来自 短号（会话名）」与成员名单
+     * 靠 titleOf **同步**读这份缓存；缓存由 refreshGroupTitles 异步刷 listSessions 维护
+     * （start 时一次 + 每次投递组装正文前一次，见 groups/service.deliverEach）。
+     * 刷新失败/空结果保留旧缓存——宁可显示旧名字，也不退化成裸短号。
+     */
+    const groupTitleCache = new Map<string, string>()
+    const fetchGroupSessions = async (): Promise<Array<{ id: string; title?: string; updatedAt?: string }>> => {
+      const port = kernel
+      const list = port?.listSessions
+      if (!port || !list) return []
+      try {
+        const rows = await list.call(port, 50)
+        return rows
+          .map((row) => ({
+            id: String(row?.summary?.id ?? ''),
+            ...(typeof row?.summary?.title === 'string' ? { title: row.summary.title } : {}),
+            ...(typeof row?.summary?.updatedAt === 'string' ? { updatedAt: row.summary.updatedAt } : {}),
+          }))
+          .filter((row) => row.id !== '')
+      } catch {
+        return []
+      }
+    }
+    const refreshGroupTitles = async (): Promise<void> => {
+      const rows = await fetchGroupSessions()
+      if (rows.length === 0) return
+      const next = new Map<string, string>()
+      for (const row of rows) {
+        if (typeof row.title === 'string' && row.title.trim() !== '') next.set(row.id, row.title)
+      }
+      groupTitleCache.clear()
+      for (const [id, title] of next) groupTitleCache.set(id, title)
+    }
+    void refreshGroupTitles().catch(() => {})
     groupsHandle = startGroups(ctx as never, {
       dshHome: resolveDshHome(process.env),
       log,
       packageRoot: packageRoot(),
       sectionReady: () => groupsSectionReady,
-      listSessions: async () => {
-        const port = kernel
-        const list = port?.listSessions
-        if (!port || !list) return []
-        try {
-          const rows = await list.call(port, 50)
-          return rows
-            .map((row) => ({
-              id: String(row?.summary?.id ?? ''),
-              ...(typeof row?.summary?.title === 'string' ? { title: row.summary.title } : {}),
-              ...(typeof row?.summary?.updatedAt === 'string' ? { updatedAt: row.summary.updatedAt } : {}),
-            }))
-            .filter((row) => row.id !== '')
-        } catch {
-          return []
-        }
-      },
+      listSessions: fetchGroupSessions,
+      titleOf: (id) => groupTitleCache.get(id),
+      refreshTitles: refreshGroupTitles,
       /*
        * 投递要能**唤醒**空闲会话（2026-11-19 真机）：只 sendPrompt 时，空闲的 agent 不会开新一轮，
        * 入群通知就一直躺着——表现是"agent 不知道自己进群了，得用户喊一声"。

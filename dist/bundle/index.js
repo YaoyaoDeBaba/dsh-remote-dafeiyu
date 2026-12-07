@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.196" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.197" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -38465,12 +38465,16 @@ function summarize(text2) {
 function deliveryText(group, from, text2, others, titleOf, recipient, brief, sectionReady) {
   const peers = others.filter((sessionId) => sessionId !== from && sessionId !== recipient).map((sessionId) => titleOf?.(sessionId)?.trim() || shortId2(sessionId));
   const ownerLabel = group.ownerSessionId === void 0 ? "" : titleOf?.(group.ownerSessionId)?.trim() || shortId2(group.ownerSessionId);
+  const senderMember = group.members.find((member) => member.sessionId === from);
+  const senderTitle = from === "user" ? "" : String(senderMember?.label ?? titleOf?.(from) ?? "").trim();
+  const fromLabel = from === "user" ? "\u7528\u6237" : shortId2(from) + (senderTitle === "" ? "" : "\uFF08" + senderTitle + "\uFF09");
+  const header = "\u3010\u7FA4 " + group.name + " \xB7 " + group.id + " \xB7 \u6765\u81EA " + fromLabel + "\u3011";
   const isBriefTail = brief === true || sectionReady === true;
   const announcement = announcementBlock(group, isBriefTail);
   const announcementLines = announcement === "" ? [] : [announcement];
   if (isBriefTail) {
     return [
-      "\u3010\u7FA4 " + group.name + " \xB7 \u6765\u81EA " + (from === "user" ? "\u7528\u6237" : shortId2(from)) + "\u3011",
+      header,
       text2.trim(),
       "\u6210\u5458\uFF1A" + rosterLine(group, titleOf) + (ownerLabel === "" ? "" : "\uFF5C\u7FA4\u4E3B " + ownerLabel),
       ...announcementLines,
@@ -38478,7 +38482,7 @@ function deliveryText(group, from, text2, others, titleOf, recipient, brief, sec
     ].join("\n");
   }
   return [
-    "\u3010\u7FA4 " + group.name + " \xB7 " + group.id + " \xB7 \u6765\u81EA " + (from === "user" ? "\u7528\u6237" : shortId2(from)) + "\u3011",
+    header,
     text2.trim(),
     "",
     "\u7FA4\u6210\u5458\uFF1A" + rosterLine(group, titleOf) + (ownerLabel === "" ? "" : "\uFF5C\u7FA4\u4E3B " + ownerLabel),
@@ -38580,6 +38584,12 @@ function createGroups(deps) {
     return "g-" + (uuid3 ?? String(at) + Math.random().toString(36).slice(2, 8)).replace(/-/g, "").slice(0, 10);
   };
   const deliverEach = async (group, from, text2, targets, raw = false, images) => {
+    if (deps.refreshTitles !== void 0) {
+      try {
+        await deps.refreshTitles();
+      } catch {
+      }
+    }
     const sectionReady = deps.sectionReady?.() === true;
     const out = [];
     for (const target of targets) {
@@ -40617,6 +40627,7 @@ function startGroups(ctx, input2) {
     batchMs: 400,
     deliver: async (sessionId, text2) => input2.deliver(sessionId, text2),
     ...input2.titleOf === void 0 ? {} : { titleOf: input2.titleOf },
+    ...input2.refreshTitles === void 0 ? {} : { refreshTitles: input2.refreshTitles },
     ...input2.sectionReady === void 0 ? {} : { sectionReady: input2.sectionReady },
     log: input2.log
   });
@@ -49259,26 +49270,42 @@ function applyInner(ctx, injected, clock) {
     });
   }
   try {
+    const groupTitleCache = /* @__PURE__ */ new Map();
+    const fetchGroupSessions = async () => {
+      const port = kernel;
+      const list2 = port?.listSessions;
+      if (!port || !list2) return [];
+      try {
+        const rows = await list2.call(port, 50);
+        return rows.map((row) => ({
+          id: String(row?.summary?.id ?? ""),
+          ...typeof row?.summary?.title === "string" ? { title: row.summary.title } : {},
+          ...typeof row?.summary?.updatedAt === "string" ? { updatedAt: row.summary.updatedAt } : {}
+        })).filter((row) => row.id !== "");
+      } catch {
+        return [];
+      }
+    };
+    const refreshGroupTitles = async () => {
+      const rows = await fetchGroupSessions();
+      if (rows.length === 0) return;
+      const next = /* @__PURE__ */ new Map();
+      for (const row of rows) {
+        if (typeof row.title === "string" && row.title.trim() !== "") next.set(row.id, row.title);
+      }
+      groupTitleCache.clear();
+      for (const [id, title] of next) groupTitleCache.set(id, title);
+    };
+    void refreshGroupTitles().catch(() => {
+    });
     groupsHandle = startGroups(ctx, {
       dshHome: resolveDshHome(process.env),
       log,
       packageRoot: packageRoot(),
       sectionReady: () => groupsSectionReady,
-      listSessions: async () => {
-        const port = kernel;
-        const list2 = port?.listSessions;
-        if (!port || !list2) return [];
-        try {
-          const rows = await list2.call(port, 50);
-          return rows.map((row) => ({
-            id: String(row?.summary?.id ?? ""),
-            ...typeof row?.summary?.title === "string" ? { title: row.summary.title } : {},
-            ...typeof row?.summary?.updatedAt === "string" ? { updatedAt: row.summary.updatedAt } : {}
-          })).filter((row) => row.id !== "");
-        } catch {
-          return [];
-        }
-      },
+      listSessions: fetchGroupSessions,
+      titleOf: (id) => groupTitleCache.get(id),
+      refreshTitles: refreshGroupTitles,
       /*
        * 投递要能**唤醒**空闲会话（2026-11-19 真机）：只 sendPrompt 时，空闲的 agent 不会开新一轮，
        * 入群通知就一直躺着——表现是"agent 不知道自己进群了，得用户喊一声"。

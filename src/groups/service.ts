@@ -130,6 +130,11 @@ export interface GroupsDeps {
   ) => Promise<{ ok: boolean; message?: string }>
   /** 会话标题（可注入；用于名单里显示名字，拿不到就用短号）。 */
   titleOf?: (sessionId: string) => string | undefined
+  /**
+   * 投递前刷新会话标题缓存（2026-12-07，197）：头部与名单里的会话名靠 titleOf 同步读缓存，
+   * 缓存本身由接线层（index.ts）异步刷 listSessions 维护。**失败保留旧缓存**，不许挡住投递。
+   */
+  refreshTitles?: () => Promise<void>
   now?: () => number
   log: (message: string, fields?: Record<string, string | number | boolean | undefined>) => void
 }
@@ -421,6 +426,17 @@ export function deliveryText(
     .map((sessionId) => titleOf?.(sessionId)?.trim() || shortId(sessionId))
   const ownerLabel = group.ownerSessionId === undefined ? '' : titleOf?.(group.ownerSessionId)?.trim() || shortId(group.ownerSessionId)
   /*
+   * 头部统一格式（2026-12-07 用户拍板，197）：【群 <群名> · <gid> · 来自 <短号>（<会话名>）】。
+   * · 会话名取 member.label ?? titleOf(from)，空则不加括号；from=user 时「用户」不带名。
+   * · 顺带修老坑：稳态 brief 头原来缺 gid，现在两档都带。
+   * · 只改头部这一行——正文与尾巴三段（成员表/公告/纪律）一字不动，模型收到的效力不变；
+   *   显示层的隐藏由客户端规则 dafeiyu-group-envelope 单独做。
+   */
+  const senderMember = group.members.find((member) => member.sessionId === from)
+  const senderTitle = from === 'user' ? '' : String(senderMember?.label ?? titleOf?.(from) ?? '').trim()
+  const fromLabel = from === 'user' ? '用户' : shortId(from) + (senderTitle === '' ? '' : '（' + senderTitle + '）')
+  const header = '【群 ' + group.name + ' · ' + group.id + ' · 来自 ' + fromLabel + '】'
+  /*
    * 群公告（2026-11-26）：位置固定在成员表那行之后，**强度跟尾巴的量走**——
    * 完整版带全文，精简版只留前 60 字 + 指向 group_read；没有公告时这一段整个不存在。
    */
@@ -430,7 +446,7 @@ export function deliveryText(
   // 段已常驻 ⇒ 不论第几次都只带一行；段没挂上 ⇒ 老老实实带全文（老方法）。
   if (isBriefTail) {
     return [
-      '【群 ' + group.name + ' · 来自 ' + (from === 'user' ? '用户' : shortId(from)) + '】',
+      header,
       text.trim(),
       '成员：' + rosterLine(group, titleOf) + (ownerLabel === '' ? '' : '｜群主 ' + ownerLabel),
       ...announcementLines,
@@ -438,7 +454,7 @@ export function deliveryText(
     ].join('\n')
   }
   return [
-    '【群 ' + group.name + ' · ' + group.id + ' · 来自 ' + (from === 'user' ? '用户' : shortId(from)) + '】',
+    header,
     text.trim(),
     '',
     '群成员：' + rosterLine(group, titleOf) + (ownerLabel === '' ? '' : '｜群主 ' + ownerLabel),
@@ -609,6 +625,15 @@ export function createGroups(deps: GroupsDeps) {
     /** 随这条消息一起发的图（2026-11-25 需求⑥）：原样交给 deliver，由它转成内核 attachment。 */
     images?: ReadonlyArray<GroupImage>,
   ): Promise<DeliveryResult[]> => {
+    // 投递正文组装之前先刷一遍标题缓存（2026-12-07）：头部「来自 短号（会话名）」与名单
+    // 都在这之后同步读 titleOf；刷新失败保留旧缓存，投递照走。
+    if (deps.refreshTitles !== undefined) {
+      try {
+        await deps.refreshTitles()
+      } catch {
+        /* 刷新失败保留旧缓存 */
+      }
+    }
     // 纪律是否已常驻为 system 段：决定这次尾巴的精简程度（2026-11-24 方案 A）
     const sectionReady = deps.sectionReady?.() === true
     const out: DeliveryResult[] = []

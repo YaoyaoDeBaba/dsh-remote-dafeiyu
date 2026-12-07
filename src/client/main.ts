@@ -31,6 +31,7 @@ import { installRoomHost, listRooms, startAvatarEntryGate } from './rooms.js'
 import { mountSubagentMonitor } from './subagent-panel.js'
 import { mountHandoffPanel } from './handoff-panel.js'
 import { mountGroupsPanel } from './groups-panel.js'
+import { mountGroupEnvelopeRule } from './group-envelope.js'
 import { mountRequestDock } from './request-dock.js'
 // 人设那一半的界面（0.8.0 起合包）。它是**生成物**：人设仓库里那份 client.js 已裹好
 // loader 外壳，`scripts/unwrap-persona-client.mjs` 把外壳剥成这个工厂函数。
@@ -191,6 +192,17 @@ export function apply(ctx: ClientContext): (() => void) | void {
   } catch (error) {
     swallow('群面板挂载抛错（已吞掉）', error)
   }
+  /*
+   * ①c 群消息显示层清理（2026-12-07，197）：会话流里群消息的尾巴三段（成员表/公告/纪律）
+   * 显示层隐藏，保留头部＋干净正文；模型收到的原文一字不动。老宿主没有 userText 扩展点
+   * 就整个跳过（mountGroupEnvelopeRule 内部软探测），不许影响其它任何一块。
+   */
+  let groupEnvelopeCleanup: (() => void) | undefined
+  try {
+    groupEnvelopeCleanup = mountGroupEnvelopeRule(ctx)
+  } catch (error) {
+    swallow('群消息显示规则挂载抛错（已吞掉）', error)
+  }
   try {
     subagentsCleanup = mountSubagentMonitor({
       getCurrentSession: resolveCurrentSession(ctx),
@@ -341,6 +353,11 @@ export function apply(ctx: ClientContext): (() => void) | void {
     try {
       // 写需求入口：摘掉那颗按钮、面板与它注入的样式（槽位服务支持注销时一起退）
       requestDockCleanup?.()
+    } catch {
+      /* 卸载动作不许拖住卸载 */
+    }
+    try {
+      groupEnvelopeCleanup?.()
     } catch {
       /* 卸载动作不许拖住卸载 */
     }
