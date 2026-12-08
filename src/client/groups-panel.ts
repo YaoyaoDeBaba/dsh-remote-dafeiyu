@@ -22,6 +22,9 @@ interface MemberView {
   role?: string
   /** 头像 data URL（2026-11-25 需求④）；没有就退回首字母。 */
   avatar?: string
+  /** 外部 Codex 成员（2026-12-08，199）：kind='codex' 时画「外部」徽标 + 右键叫停；mode=queue 只递话（叫停置灰）。 */
+  kind?: 'codex'
+  codex?: { threadId: string; cwd: string; transport: 'daemon'; mode?: 'live' | 'queue' }
 }
 
 interface GroupView {
@@ -64,6 +67,14 @@ const AVATAR_ROUTE = '/api/dsh-remote-dafeiyu/groups/avatar'
 /** 群公告（2026-11-26）：中栏标题旁 📢 的保存口子。 */
 const ANNOUNCEMENT_ROUTE = '/api/dsh-remote-dafeiyu/groups/announcement'
 const SESSIONS_ROUTE = '/api/dsh-remote-dafeiyu/groups/sessions'
+/** 外部 Codex 成员（2026-12-08，199）：线程列表 / 拉外部成员 / 叫停。 */
+const CODEX_THREADS_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/threads'
+const CODEX_INVITE_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/invite'
+const CODEX_INTERRUPT_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/interrupt'
+/** queue 事后看账（2026-12-08 拍板 4）：thread/items/list。与 src/groups/routes.ts 同值（parity 判据钉）。 */
+const CODEX_ITEMS_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/items'
+/** queue 叫停/直播被拒口径：与 src/codex/types.ts、src/groups/service.ts 一字不差（tests/codex-panel.test.ts 钉 parity）。 */
+const CODEX_QUEUE_LOCKED_TEXT = '桌面持有线程，外部不可控（queue 只递话模式）'
 const POLL_MS = 3_000
 
 function shortId(id: string): string {
@@ -410,6 +421,47 @@ const msgs = doc.createElement('div')
   const ovTip = doc.createElement('div')
   ovTip.style.cssText = 'font-size:12px;color:#5b7bb5;line-height:1.7;'
   ovLeft.append(nameInput, ovTip)
+  /*
+   * 外部 Codex 成员邀请表单（2026-12-08，199）：invite 模式下显示一个切换勾选，
+   * 勾上就把「选会话」换成「选 codex 线程 / 新建 + cwd + 显示名」。预声明策略在后端定死，
+   * 这里只收 threadId/cwd/label。修正③：审批不交互式问，所以表单里没有审批选项。
+   */
+  const codexToggle = doc.createElement('label')
+  codexToggle.style.cssText = 'display:none;align-items:center;gap:6px;font-size:12px;color:#1d3f8f;cursor:pointer;'
+  const codexCheck = doc.createElement('input')
+  codexCheck.type = 'checkbox'
+  codexToggle.append(codexCheck, doc.createTextNode('邀请外部 Codex 成员（⚡）'))
+  const codexForm = doc.createElement('div')
+  codexForm.style.cssText = 'display:none;flex-direction:column;gap:6px;'
+  const codexThread = doc.createElement('select')
+  codexThread.style.cssText = 'padding:6px 8px;border:1px solid #c7d9f7;border-radius:8px;font:inherit;color:#1d3f8f;'
+  /* queue 只递话勾选（拍板 4/5）：只对「已有线程」开放；新建线程一律 live（工作流 C）。 */
+  const codexQueueToggle = doc.createElement('label')
+  codexQueueToggle.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:12px;color:#1d3f8f;cursor:pointer;opacity:0.55;'
+  const codexQueueCheck = doc.createElement('input')
+  codexQueueCheck.type = 'checkbox'
+  codexQueueCheck.disabled = true
+  codexQueueToggle.append(codexQueueCheck, doc.createTextNode('queue 只递话（桌面持锁旧线程；叫停/直播不可用）'))
+  const codexCwd = doc.createElement('input')
+  codexCwd.type = 'text'
+  codexCwd.placeholder = '工作目录（绝对路径）= 审批边界'
+  codexCwd.style.cssText = 'padding:7px 10px;border:1px solid #c7d9f7;border-radius:8px;font:inherit;color:#1d3f8f;'
+  const codexLabel = doc.createElement('input')
+  codexLabel.type = 'text'
+  codexLabel.placeholder = '显示名（默认 Codex 外援）'
+  codexLabel.style.cssText = 'padding:7px 10px;border:1px solid #c7d9f7;border-radius:8px;font:inherit;color:#1d3f8f;'
+  const codexTip = doc.createElement('div')
+  codexTip.style.cssText = 'font-size:11px;color:#5b7bb5;line-height:1.6;'
+  codexTip.textContent = '推荐「＋ 新建线程」（工作流 C：可叫停/直播，审批桥按 cwd 边界自动答）。桌面正占用的旧线程勾 queue 只递话。A2 降级备案：桌面内嵌 app-server 是 stdio 子进程，外部接不进正在跑的线程（架构事实）——本接入自起 app-server 共享 ~/.codex，新线程全可控，桌面旧线程只能递话＋事后看账。出站只到群主。'
+  codexForm.append(codexThread, codexQueueToggle, codexCwd, codexLabel, codexTip)
+  ovLeft.append(codexToggle, codexForm)
+  const syncCodexQueueState = (): void => {
+    const existing = codexThread.value !== ''
+    codexQueueCheck.disabled = !existing
+    if (!existing) codexQueueCheck.checked = false
+    codexQueueToggle.style.opacity = existing ? '1' : '0.55'
+  }
+  codexThread.addEventListener('change', syncCodexQueueState)
   const ovRight = doc.createElement('div')
   ovRight.style.cssText = 'flex:1;display:flex;flex-direction:column;gap:6px;min-width:0;'
   const pickBox = doc.createElement('div')
@@ -734,7 +786,7 @@ const msgs = doc.createElement('div')
           ? el('div', 'width:26px;height:26px;border-radius:50%;background:#cfe0ff;background-image:url(' + JSON.stringify(member.avatar) + ');background-size:cover;background-position:center;flex:0 0 auto;')
           : initial
       const info = el('div', 'min-width:0;flex:1;')
-      const nameRow = el('div', 'font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;', (group.owner === member.sessionId ? '👑 ' : '') + name)
+      const nameRow = el('div', 'font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;', (group.owner === member.sessionId ? '👑 ' : '') + name + (member.kind === 'codex' ? (member.codex?.mode === 'queue' ? ' ⚡外部·递话' : ' ⚡外部') : ''))
       const roleRow = el('div', 'font-size:11px;color:#5b7bb5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;',
         typeof member.role === 'string' && member.role.trim() !== '' ? member.role : '未设身份')
       info.append(nameRow, roleRow)
@@ -811,6 +863,39 @@ const msgs = doc.createElement('div')
     }, POLL_MS)
   }
 
+  /*
+   * queue 事后看账（2026-12-08 拍板 4/6）：thread/items/list 倒序最近 20 条，弹只读列表。
+   * 桌面持锁线程没有直播/通知流，账目只能事后拉——这里是面板侧的看账口（工具侧 group_codex_items）。
+   */
+  const openCodexItems = async (threadId: string, who: string): Promise<void> => {
+    if (threadId === '') { hint.textContent = '这个成员没有线程 id，看不了账'; return }
+    hint.textContent = '拉取 Codex 账目…'
+    const answer = await call(CODEX_ITEMS_ROUTE, { threadId, limit: 20 })
+    if (answer.ok !== true) { hint.textContent = '看账失败：' + String(answer.message ?? '未知原因'); return }
+    const items = Array.isArray(answer.items) ? (answer.items as Array<{ item?: Record<string, unknown>; turnId?: string }>) : []
+    const box = el('div', 'position:fixed;inset:0;background:rgba(13,30,66,.35);display:flex;align-items:center;justify-content:center;z-index:10000;')
+    const card = el('div', 'background:#fff;border-radius:12px;max-width:640px;width:92%;max-height:80vh;display:flex;flex-direction:column;padding:14px 16px;gap:8px;')
+    const title = el('div', 'font-size:13px;font-weight:600;color:#1d3f8f;', 'Codex 账目 · ' + who + '（最近 ' + items.length + ' 条，倒序）')
+    const list = el('div', 'overflow:auto;display:flex;flex-direction:column;gap:6px;font-size:12px;color:#223354;')
+    for (const entry of items) {
+      const item = entry.item ?? {}
+      const type = String(item.type ?? 'unknown')
+      const body = type === 'agentMessage' ? String(item.text ?? '')
+        : type === 'commandExecution' ? String(item.command ?? '') + ' → ' + String(item.status ?? '') + '（退出码 ' + String(item.exitCode ?? '—') + '）'
+        : type === 'fileChange' ? '文件变更 ' + JSON.stringify(item.changes ?? []).slice(0, 400)
+        : JSON.stringify(item).slice(0, 300)
+      list.appendChild(el('div', 'border:1px solid #e3ecfa;border-radius:8px;padding:6px 8px;white-space:pre-wrap;word-break:break-all;', '【' + type + '】' + body.slice(0, 2000)))
+    }
+    if (items.length === 0) list.appendChild(el('div', 'color:#9aa7bd;', '（没有 item 记录）'))
+    const close = el('button', 'align-self:flex-end;border:0;background:#1d3f8f;color:#fff;border-radius:8px;padding:6px 14px;cursor:pointer;font:inherit;', '关闭')
+    close.addEventListener('click', () => box.remove())
+    box.addEventListener('click', (ev) => { if (ev.target === box) box.remove() })
+    card.append(title, list, close)
+    box.appendChild(card)
+    doc.body.appendChild(box)
+    hint.textContent = '账目已拉取（' + items.length + ' 条）'
+  }
+
   /* ── 右键菜单 ─────────────────────────────────────────── */
   const hideCtx = (): void => {
     ctxMenu.style.display = 'none'
@@ -852,6 +937,29 @@ const msgs = doc.createElement('div')
         await refresh()
       })()
     })
+    // 外部 Codex 成员：叫停当前回合（修正③：无二次确认，手机远程够得到）
+    const codexMemberView = group.members.find((row) => row.sessionId === sessionId)
+    if (codexMemberView?.kind === 'codex') {
+      if (codexMemberView.codex?.mode === 'queue') {
+        // queue 只递话（拍板 4）：叫停/直播置灰＋标原因——桌面持有线程，外部不可控
+        const disabled = el('button', 'display:block;width:100%;text-align:left;border:0;background:#f3f6fc;padding:6px 10px;font-size:12.5px;border-radius:6px;color:#9aa7bd;cursor:not-allowed;', '叫停当前回合（Codex·不可用）')
+        disabled.title = CODEX_QUEUE_LOCKED_TEXT
+        disabled.addEventListener('click', () => { hint.textContent = CODEX_QUEUE_LOCKED_TEXT })
+        ctxMenu.appendChild(disabled)
+        ctxMenu.appendChild(el('div', 'padding:2px 10px 6px;font-size:11px;color:#9aa7bd;line-height:1.5;', CODEX_QUEUE_LOCKED_TEXT + '——直播/审批桥同样不可用'))
+      } else {
+        mk('叫停当前回合（Codex）', () => {
+          void (async () => {
+            const answer = await call(CODEX_INTERRUPT_ROUTE, { groupId: group.id, memberId: sessionId })
+            hint.textContent = answer.ok === true ? '已叫停外部 Codex 成员' : '叫停失败：' + String(answer.message ?? '未知原因')
+            await refresh()
+          })()
+        }, true)
+      }
+      mk('看账（最近 items）', () => {
+        void openCodexItems(codexMemberView.codex?.threadId ?? '', codexMemberView.name ?? shortId(sessionId))
+      })
+    }
     mk('移出本群', () => {
       void (async () => {
         await call(REMOVE_ROUTE, { groupId: group.id, sessionId })
@@ -1063,6 +1171,11 @@ const msgs = doc.createElement('div')
     ovTitle.textContent = mode === 'create' ? '创建群' : '把会话拉进群'
     ovOk.textContent = mode === 'create' ? '创建群' : '加入本群'
     ovTip.textContent = ''
+    codexToggle.style.display = mode === 'invite' ? 'flex' : 'none'
+    codexCheck.checked = false
+    codexQueueCheck.checked = false
+    codexForm.style.display = 'none'
+    pickBox.style.display = 'block'
     overlay.style.display = 'flex'
     void (async () => {
       await loadSessions()
@@ -1076,6 +1189,34 @@ const msgs = doc.createElement('div')
       renderPicks(candidates)
     })()
   }
+
+  /* 勾「邀请外部 Codex 成员」→ 拉线程列表填下拉，隐藏会话选择框。 */
+  const loadCodexThreads = async (): Promise<void> => {
+    codexThread.replaceChildren()
+    const fresh = doc.createElement('option')
+    fresh.value = ''
+    fresh.textContent = '＋ 新建线程'
+    codexThread.appendChild(fresh)
+    const answer = await call(CODEX_THREADS_ROUTE)
+    const threads = Array.isArray(answer.threads) ? (answer.threads as Array<{ id: string; title?: string; cwd?: string }>) : []
+    for (const thread of threads) {
+      const option = doc.createElement('option')
+      option.value = thread.id
+      option.textContent = (thread.title?.trim() || thread.id.slice(0, 8)) + (thread.cwd ? ' · ' + thread.cwd : '')
+      codexThread.appendChild(option)
+    }
+    if (answer.ok !== true && threads.length === 0) {
+      codexTip.textContent = 'Codex 线程列表拉不到：' + String(answer.message ?? '接入域可能没起来') + '（仍可新建线程）'
+    }
+    syncCodexQueueState()
+  }
+  codexCheck.addEventListener('change', () => {
+    const on = codexCheck.checked
+    codexForm.style.display = on ? 'flex' : 'none'
+    pickBox.style.display = on ? 'none' : 'block'
+    ovCount.textContent = on ? '外部 Codex 成员' : '已选 ' + pickOrder.length + ' 个'
+    if (on) void loadCodexThreads()
+  })
 
   newGroupBtn.addEventListener('click', () => openOverlay('create'))
   addMemberBtn.addEventListener('click', () => openOverlay('invite'))
@@ -1100,6 +1241,24 @@ const msgs = doc.createElement('div')
         }
         const id = (created.group as { id?: string } | undefined)?.id
         if (typeof id === 'string') currentId = id
+      } else if (codexCheck.checked) {
+        const group = current()
+        if (group === undefined) { ovCount.textContent = '先选一个群'; return }
+        const cwd = codexCwd.value.trim()
+        if (cwd === '') { ovCount.textContent = '填工作目录（绝对路径）'; return }
+        const threadId = codexThread.value
+        if (codexQueueCheck.checked && threadId === '') { ovCount.textContent = 'queue 只递话要选一个已有线程（新建线程用默认 live）'; return }
+        const answer = await call(CODEX_INVITE_ROUTE, {
+          groupId: group.id,
+          cwd,
+          ...(threadId === '' ? {} : { threadId }),
+          ...(codexQueueCheck.checked ? { mode: 'queue' } : {}),
+          ...(codexLabel.value.trim() === '' ? {} : { label: codexLabel.value.trim() }),
+        })
+        if (answer.ok !== true) {
+          ovCount.textContent = '拉外部成员失败：' + String(answer.message ?? '未知原因')
+          return
+        }
       } else {
         const group = current()
         if (group === undefined || pickOrder.length === 0) {

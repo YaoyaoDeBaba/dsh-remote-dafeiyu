@@ -60,6 +60,7 @@ import { startSubagents, type SubagentsHandle } from './subagents/start.js'
 // 一键转生 / 一键分身（0.9.0.53）：三条回环路由 + 一个作业管理器。
 import { startHandoff, type HandoffHandle } from './handoff/start.js'
 import { startGroups, type GroupsHandle } from './groups/start.js'
+import { startCodex, type CodexHandle } from './codex/start.js'
 // 联网搜索（2026-11-20）：五个工具（web_search_fy / paper_search / paper_read / repo_search /
 // websearch_guide），只软探测 tools 服务，没有路由也没有后台任务。
 import { startWebsearch, type WebsearchHandle } from './websearch/start.js'
@@ -1177,6 +1178,8 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
     handoff: softProbe.handoff ?? { started: 'no' },
     subagents: softProbe.subagents ?? { started: 'no' },
     groups: softProbe.groups ?? { started: 'no' },
+    // 外部 Codex 成员域（2026-12-08，199）：连接起没起来在这一格。
+    codex: softProbe.codex ?? { started: 'no' },
     // 联网搜索的软探测（2026-11-20）：tools 挂没挂上、本机有没有 fetch，都在这两格里。
     websearch: softProbe.websearch ?? { started: 'no' },
     // 本机中继（2026-11-24）：service / routes / autostart 三格，一眼看出「点不动」卡在哪一步。
@@ -1402,6 +1405,7 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
     handoff?: Record<string, string>
     subagents?: Record<string, string>
     groups?: Record<string, string>
+  codex?: Record<string, string>
     websearch?: Record<string, string>
     /** 肥鱼写需求（request 域）：tools 探测结果与检索是否挂上。 */
     request?: Record<string, string>
@@ -1571,6 +1575,8 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
    */
   let groupsHandle: GroupsHandle | undefined
   let handoffHandle: HandoffHandle | undefined
+  /** 外部 Codex 成员域（2026-12-08，199）：groups 的桥/投递口都在调用时懒读它（同 handoff 教训）。 */
+  let codexHandle: CodexHandle | undefined
   try {
     handoffHandle = startHandoff(ctx as never, {
       dshHome: resolveDshHome(process.env),
@@ -1847,6 +1853,37 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
       titleOf: (id) => groupTitleCache.get(id),
       refreshTitles: refreshGroupTitles,
       /*
+       * 外部 Codex 成员（199）：投递口与桥都**调用时**懒读 codexHandle——
+       * codex 域在 groups 之后 start，建 deps 这会儿它还没赋值。
+       */
+      deliverCodex: async (groupId, member, text) => {
+        const svc = codexHandle?.service
+        if (svc === undefined) return { ok: false, message: 'Codex 接入域没起来，外部成员投递不了。' }
+        return svc.deliver(groupId, member, text)
+      },
+      codex: {
+        inviteExternal: async (input) => {
+          const svc = codexHandle?.service
+          if (svc === undefined) return { ok: false, message: 'Codex 接入域没起来，拉不了外部成员。' }
+          return svc.inviteExternal(input)
+        },
+        interrupt: async (groupId, memberId) => {
+          const svc = codexHandle?.service
+          if (svc === undefined) return { ok: false, message: 'Codex 接入域没起来，叫停不了。' }
+          return svc.interrupt(groupId, memberId)
+        },
+        listThreads: async (limit) => {
+          const svc = codexHandle?.service
+          if (svc === undefined) throw new Error('Codex 接入域没起来。')
+          return svc.listThreads(limit)
+        },
+        listThreadItems: async (threadId, limit) => {
+          const svc = codexHandle?.service
+          if (svc === undefined) throw new Error('Codex 接入域没起来。')
+          return svc.listThreadItems(threadId, limit)
+        },
+      },
+      /*
        * 投递要能**唤醒**空闲会话（2026-11-19 真机）：只 sendPrompt 时，空闲的 agent 不会开新一轮，
        * 入群通知就一直躺着——表现是"agent 不知道自己进群了，得用户喊一声"。
        * 与转生/收件箱同一套：正在跑 → agent.inject 排队；空闲/冷 → sendPrompt 等于替用户按下发送。
@@ -1922,6 +1959,24 @@ if (!hasImages && agent && typeof agent.inject === 'function' && agent.status ==
     })
   }
   softProbe.groups = groupsHandle?.probe
+
+  /**
+   * 外部 Codex 成员域（2026-12-08，199）：A2 接桌面 app-server（control socket + proxy + WS）。
+   * 起不来只影响外部成员工具，远控/群聊/转生一行不受影响（整段 try/catch，skill 模板）。
+   */
+  try {
+    codexHandle = startCodex({
+      dshHome: resolveDshHome(process.env),
+      log,
+      getGroups: () => groupsHandle?.service,
+    })
+  } catch (error) {
+    codexHandle = undefined
+    log('Codex 外部成员接入起不来（远控/群聊不受影响）', {
+      message: String((error as Error)?.message ?? error).slice(0, 200),
+    })
+  }
+  softProbe.codex = codexHandle?.probe
 
   /**
    * 联网搜索（2026-11-20）：web_search_fy / paper_search / paper_read / repo_search / websearch_guide。
@@ -2121,6 +2176,11 @@ if (!hasImages && agent && typeof agent.inject === 'function' && agent.status ==
       }
       try {
         groupsHandle?.stop()
+      } catch {
+        /* 停机动作不许拖住停机 */
+      }
+      try {
+        codexHandle?.stop()
       } catch {
         /* 停机动作不许拖住停机 */
       }

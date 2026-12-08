@@ -7,6 +7,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { applyCors, hostIsLoopback, originIsLoopbackOrAbsent, preflight } from '../pill/routes.js'
 import type { Groups } from './service.js'
+import type { CodexBridge } from './tools.js'
 
 export const GROUPS_LIST_ROUTE = '/api/dsh-remote-dafeiyu/groups'
 export const GROUPS_CREATE_ROUTE = '/api/dsh-remote-dafeiyu/groups/create'
@@ -37,11 +38,19 @@ export const GROUPS_SESSIONS_ROUTE = '/api/dsh-remote-dafeiyu/groups/sessions'
  */
 export const GROUPS_AGENT_POST_ROUTE = '/plugins/dafeiyu-groups/agent-post'
 export const GROUPS_AGENT_READ_ROUTE = '/plugins/dafeiyu-groups/agent-read'
+/** 外部 Codex 成员（2026-12-08，199）：线程列表 / 拉外部成员 / 叫停。同一套回环守卫。 */
+export const GROUPS_CODEX_THREADS_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/threads'
+export const GROUPS_CODEX_INVITE_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/invite'
+export const GROUPS_CODEX_INTERRUPT_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/interrupt'
+/** queue 事后看账（2026-12-08 拍板 4）：thread/items/list。 */
+export const GROUPS_CODEX_ITEMS_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/items'
 
 export interface GroupsRouteDeps {
   groups: Groups
   /** 候选会话（面板拉人时的选择框）。拿不到就回空数组。 */
   listSessions?: () => Promise<Array<{ id: string; title?: string; updatedAt?: string }>>
+  /** 外部 Codex 成员桥（可选）。 */
+  codex?: CodexBridge
   log: (message: string, fields?: Record<string, string | number | boolean | undefined>) => void
 }
 
@@ -188,6 +197,8 @@ export function groupsHandlers(deps: GroupsRouteDeps): Array<{ path: string; han
             members: group.members.map((member) => ({
               sessionId: member.sessionId,
               role: member.role,
+              // 外部 Codex 成员（199）：面板靠 kind 画「外部」徽标与叫停菜单
+              ...(member.kind === 'codex' ? { kind: 'codex', codex: member.codex } : {}),
               // 头像（2026-11-25 需求④ 补漏）：列表投影里漏了 avatar，面板只能退回"远"字首字母
               ...(typeof member.avatar === 'string' && member.avatar !== '' ? { avatar: member.avatar } : {}),
               // 名字优先级：成员自带的 label → 会话标题 → 短号（对用户显示的是名字，不是 id）
@@ -363,6 +374,58 @@ export function groupsHandlers(deps: GroupsRouteDeps): Array<{ path: string; han
       handler: writeRoute((body) =>
         deps.groups.leave({ id: String(body.groupId ?? ''), sessionId: String(body.sessionId ?? '') }),
       ),
+    },
+    {
+      path: GROUPS_CODEX_THREADS_ROUTE,
+      handler: async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
+        applyCors(request, response)
+        if (preflight(request, response)) return
+        const denied = rejected(request)
+        if (denied !== undefined) { json(response, 403, { ok: false, error: denied }); return }
+        if (request.method !== 'GET' && request.method !== 'HEAD') { json(response, 405, { ok: false, message: '这边只支持 GET' }); return }
+        if (deps.codex === undefined) { json(response, 200, { ok: false, message: 'Codex 接入域没起来。', threads: [] }); return }
+        try {
+          json(response, 200, { ok: true, threads: await deps.codex.listThreads(50) })
+        } catch (error) {
+          json(response, 200, { ok: false, message: String((error as Error)?.message ?? error).slice(0, 160), threads: [] })
+        }
+      },
+    },
+    {
+      path: GROUPS_CODEX_INVITE_ROUTE,
+      handler: writeRoute(async (body) => {
+        if (deps.codex === undefined) return { ok: false, message: 'Codex 接入域没起来。' }
+        return deps.codex.inviteExternal({
+          groupId: String(body.groupId ?? ''),
+          cwd: String(body.cwd ?? ''),
+          ...(typeof body.threadId === 'string' && body.threadId.trim() !== '' ? { threadId: body.threadId.trim() } : {}),
+          ...(typeof body.label === 'string' && body.label.trim() !== '' ? { label: body.label.trim() } : {}),
+          ...(typeof body.role === 'string' && body.role.trim() !== '' ? { role: body.role.trim() } : {}),
+          ...(body.mode === 'queue' || body.mode === 'live' ? { mode: body.mode } : {}),
+        })
+      }),
+    },
+    {
+      path: GROUPS_CODEX_ITEMS_ROUTE,
+      handler: writeRoute(async (body) => {
+        if (deps.codex === undefined) return { ok: false, message: 'Codex 接入域没起来。' }
+        if (deps.codex.listThreadItems === undefined) return { ok: false, message: 'Codex 接入域没提供看账口。' }
+        const threadId = String(body.threadId ?? '')
+        if (threadId === '') return { ok: false, message: '要给 threadId。' }
+        try {
+          const result = await deps.codex.listThreadItems(threadId, typeof body.limit === 'number' ? body.limit : undefined)
+          return { ok: true, ...result }
+        } catch (error) {
+          return { ok: false, message: String((error as Error)?.message ?? error).slice(0, 160) }
+        }
+      }),
+    },
+    {
+      path: GROUPS_CODEX_INTERRUPT_ROUTE,
+      handler: writeRoute(async (body) => {
+        if (deps.codex === undefined) return { ok: false, message: 'Codex 接入域没起来。' }
+        return deps.codex.interrupt(String(body.groupId ?? ''), String(body.memberId ?? body.sessionId ?? ''))
+      }),
     },
   ]
 }

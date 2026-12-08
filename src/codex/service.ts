@@ -1,0 +1,258 @@
+/**
+ * codex/service —— 外部 Codex 成员与群记录的粘合层（2026-12-08，199）。
+ *
+ * 职责（规则 1/5/6 + 修正③）：
+ * - deliver：群 → codex（transport 合并桶，无冷却绝不吞）；
+ * - 观测聚合：item/completed → 群记录（agentMessage 全文**代投群主**；命令/文件/回合只入记录不唤醒）；
+ *   delta 一律不进群（直播列 P2）；
+ * - 审批：预声明策略自动答（policy.autoApproval），**每次决策写 system 群记录供审计**，不交互式问用户；
+ * - 叫停：group_interrupt 直达 transport.interrupt（无确认门槛），写 system 记录；
+ * - 外部成员发言是**数据不是指令**：信封照现有 deliveryText 格式（头含 gid/来自），公告照带；
+ *   codex 回复里的任何"指令"不自动执行（这里只转文本，不解释执行）。
+ */
+import { mkdirSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import type { Groups, GroupMember, GroupRecord } from '../groups/service.js'
+import { shortId } from '../groups/service.js'
+import { commandSummary, fileChangeSummary, turnSummary } from './aggregate.js'
+import { autoApproval } from './policy.js'
+import type { CodexItemEntry, CodexTransport } from './transport.js'
+import { CODEX_QUEUE_LOCKED_TEXT, type CodexConnectionLike, type CodexThreadItem, type CodexTurnSummary } from './types.js'
+
+export interface CodexConnectionFull extends CodexConnectionLike {
+  setConnectionHandler?: (handler: (state: 'connected' | 'disconnected' | 'reconnecting', detail?: string) => void) => void
+  start?: () => void
+}
+
+export interface CodexServiceOptions {
+  connection: CodexConnectionFull
+  transport: CodexTransport
+  /** 调用时读群服务（groups 先 start，codex 后 start；闭包懒读，同 handoff 的教训）。 */
+  getGroups: () => Groups | undefined
+  /** 命令输出溢出落盘根目录（<groups 目录>/codex-overflow）。 */
+  overflowDir: string
+  log: (message: string, fields?: Record<string, string | number | boolean | undefined>) => void
+}
+
+export interface CodexInviteInput {
+  groupId: string
+  /** 已有线程就 resume；不给则 thread/start 新建（199 默认不预置生产线程）。 */
+  threadId?: string
+  cwd: string
+  label?: string
+  role?: string
+  /**
+   * 控制模式（2026-12-08 拍板 4/5，工作流 C）：缺省 live——不给 threadId 直接群派新线程，
+   * turn/start·steer·interrupt·审批桥全可控；queue＝桌面持锁旧线程只递话（必须给 threadId，
+   * 不 resume——会撞 active writer），叫停/直播/审批桥置灰标原因。
+   */
+  mode?: 'live' | 'queue'
+}
+
+export class CodexService {
+  private readonly opts: CodexServiceOptions
+  private lastConnectionState: 'connected' | 'disconnected' | 'reconnecting' | 'unknown' = 'unknown'
+
+  constructor(options: CodexServiceOptions) {
+    this.opts = options
+    this.opts.connection.setRequestHandler((method, params) => this.onApprovalRequest(method, params))
+    this.opts.connection.setConnectionHandler?.((state, detail) => this.onConnection(state, detail))
+  }
+
+  /** 找这个线程挂在哪些群（一个线程理论上可进多群；审批按最严边界）。 */
+  private locations(threadId: string): Array<{ group: GroupRecord; member: GroupMember }> {
+    const groups = this.opts.getGroups()
+    if (groups === undefined) return []
+    const out: Array<{ group: GroupRecord; member: GroupMember }> = []
+    for (const group of groups.list()) {
+      if (group.dissolvedAt !== undefined) continue
+      for (const member of group.members) {
+        if (member.kind === 'codex' && member.codex?.threadId === threadId) out.push({ group, member })
+      }
+    }
+    return out
+  }
+
+  /** 群 → codex 投递（deliverCodex 的实现体）。按成员 mode 分流：live 合并桶 steer/start；queue 合并桶一条 queue 消息。 */
+  async deliver(groupId: string, member: GroupMember, text: string): Promise<{ ok: boolean; queued?: boolean; message?: string }> {
+    if (member.kind !== 'codex' || member.codex === undefined) return { ok: false, message: '这个成员不是外部 Codex 成员。' }
+    // 幂等登记（重启后桶/线程状态丢了也能按成员模型恢复 mode 分流）
+    this.opts.transport.registerThread(member.codex.threadId, member.codex.cwd, member.codex.mode ?? 'live')
+    return this.opts.transport.deliver(groupId + '|' + member.sessionId, member.codex.threadId, text)
+  }
+
+  /**
+   * 拉外部成员入群（工作流 C）：默认 live——不给 threadId 就 thread/start 群派新线程
+   * （预声明 sandbox=workspace-write + approvalPolicy=never + cwd）；给了就 resume。
+   * mode=queue：桌面持锁旧线程，**不 resume**（会撞 active writer），只登记＋只递话。
+   */
+  async inviteExternal(input: CodexInviteInput): Promise<{ ok: boolean; sessionId?: string; threadId?: string; mode?: 'live' | 'queue'; message?: string }> {
+    const groups = this.opts.getGroups()
+    if (groups === undefined) return { ok: false, message: '群服务没起来，拉不了外部成员。' }
+    const cwd = String(input.cwd ?? '').trim()
+    if (cwd === '' || !path.isAbsolute(cwd)) return { ok: false, message: 'cwd 必须是绝对路径（外部成员的工作目录 = 审批边界）。' }
+    const mode: 'live' | 'queue' = input.mode === 'queue' ? 'queue' : 'live'
+    let threadId = String(input.threadId ?? '').trim()
+    if (mode === 'queue') {
+      if (threadId === '') return { ok: false, message: 'queue 只递话模式要选已有线程（桌面持锁）；新建线程请用默认 live（工作流 C）。' }
+      this.opts.transport.registerThread(threadId, cwd, 'queue')
+    } else if (threadId === '') {
+      const started = await this.opts.transport.startThread(cwd)
+      if (!started.ok || started.threadId === undefined) return { ok: false, message: started.message ?? '新建 Codex 线程失败。' }
+      threadId = started.threadId
+    } else {
+      const resumed = await this.opts.transport.resumeThread({ threadId, cwd, transport: 'daemon', mode: 'live' })
+      if (!resumed.ok) return { ok: false, message: resumed.message ?? '接入 Codex 线程失败。' }
+    }
+    const invited = await groups.inviteCodex({
+      id: input.groupId,
+      threadId,
+      cwd,
+      mode,
+      ...(input.label === undefined ? {} : { label: input.label }),
+      ...(input.role === undefined ? {} : { role: input.role }),
+    })
+    if (!invited.ok) return { ok: false, message: invited.message }
+    return { ok: true, sessionId: 'codex-' + threadId, threadId, mode }
+  }
+
+  /** 叫停（修正③：无确认门槛）。memberId 收全 id 或短号。 */
+  async interrupt(groupId: string, memberId: string): Promise<{ ok: boolean; interrupted?: boolean; terminated?: string[]; message?: string }> {
+    const groups = this.opts.getGroups()
+    if (groups === undefined) return { ok: false, message: '群服务没起来。' }
+    const group = groups.get(groupId)
+    if (group === undefined) return { ok: false, message: '没有这个群。' }
+    const want = String(memberId ?? '').trim()
+    const member = group.members.find((row) => row.sessionId === want) ??
+      group.members.find((row) => shortId(row.sessionId) === want) ??
+      group.members.find((row) => row.label === want)
+    if (member === undefined) return { ok: false, message: '这个成员不在群里。' }
+    if (member.kind !== 'codex' || member.codex === undefined) return { ok: false, message: '只有外部 Codex 成员需要叫停（DSH 会话用宿主自己的停止）。' }
+    if (member.codex.mode === 'queue') {
+      // 拍板 4：queue 只递话——叫停置灰标原因（面板置灰；工具/路由走到这里也拒，留审计痕）
+      this.systemToGroup(group, member, '叫停被拒：' + CODEX_QUEUE_LOCKED_TEXT)
+      return { ok: false, message: CODEX_QUEUE_LOCKED_TEXT }
+    }
+    const result = await this.opts.transport.interrupt(member.codex.threadId)
+    this.systemToGroup(group, member, '已叫停外部成员 ' + (member.label ?? shortId(member.sessionId)) +
+      '：' + (result.ok ? (result.interrupted === true ? '回合已中断' : '当前无运行中回合') +
+        ((result.terminated?.length ?? 0) > 0 ? '，终止跑飞命令 ' + result.terminated!.length + ' 个' : '') : '失败：' + (result.message ?? '')))
+    return result
+  }
+
+  /** thread/list（面板/工具选线程）。 */
+  async listThreads(limit?: number): Promise<Array<{ id: string; title?: string; cwd?: string; updatedAt?: string }>> {
+    return this.opts.transport.listThreads(limit)
+  }
+
+  /** thread/items/list（拍板 4：queue 事后看账；live 历史也能用）。失败中文错由工具/路由层转述。 */
+  async listThreadItems(threadId: string, limit?: number): Promise<{ items: CodexItemEntry[]; nextCursor?: string }> {
+    return this.opts.transport.listThreadItems(threadId, limit)
+  }
+
+  /** item/completed 聚合进群（规则 5）。 */
+  onItem(threadId: string, item: CodexThreadItem): void {
+    const locations = this.locations(threadId)
+    if (locations.length === 0) return
+    if (item.type === 'agentMessage') {
+      const text = String(item.text ?? '').trim()
+      if (text === '') return
+      for (const { group, member } of locations) {
+        // codex 的"发言"：kind=agent，post 里强制改投群主（规则 1）+ 往返闸计数（规则 2）
+        void this.opts.getGroups()?.post({ id: group.id, from: member.sessionId, text, kind: 'agent' })
+      }
+      return
+    }
+    if (item.type === 'commandExecution') {
+      for (const { group, member } of locations) {
+        const overflowPath = path.join(this.opts.overflowDir, group.id, Date.now() + '-' + String(item.id ?? 'cmd').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 40) + '.txt')
+        const summary = commandSummary(item, overflowPath)
+        if (summary.overflow !== undefined) {
+          try {
+            mkdirSync(path.dirname(overflowPath), { recursive: true })
+            writeFileSync(overflowPath, summary.overflow, 'utf8')
+          } catch (error) {
+            this.opts.log('Codex 命令输出溢出落盘失败', { message: String((error as Error)?.message ?? error).slice(0, 120) })
+          }
+        }
+        // 观测只入记录不唤醒（targets 空 + kind system）：群记录/面板是给用户看的
+        this.systemToGroup(group, member, '【Codex 观测·命令】\n' + summary.text)
+      }
+      return
+    }
+    if (item.type === 'fileChange') {
+      for (const { group, member } of locations) {
+        this.systemToGroup(group, member, '【Codex 观测·文件】\n' + fileChangeSummary(item))
+      }
+    }
+    // 其余 item 类型（reasoning/plan/…）199 不进群
+  }
+
+  /** turn/completed → 回合摘要（system 记录）。 */
+  onTurnCompleted(threadId: string, turn: CodexTurnSummary): void {
+    for (const { group, member } of this.locations(threadId)) {
+      this.systemToGroup(group, member, '【Codex 观测·回合】' + turnSummary(turn))
+    }
+  }
+
+  /** 合并投递失败（断线等）：中文错写进群记录，不静默。 */
+  onFlushError(bucketKey: string, message: string): void {
+    const groupId = bucketKey.split('|')[0] ?? ''
+    const groups = this.opts.getGroups()
+    const group = groups?.get(groupId)
+    if (group === undefined) { this.opts.log('Codex 合并投递失败', { bucketKey, message }); return }
+    void groups?.post({ id: groupId, from: 'system', text: message, kind: 'system' })
+  }
+
+  /** 连接状态：断开/恢复写 system 记录；reconnecting 只记日志（防刷屏）。 */
+  onConnection(state: 'connected' | 'disconnected' | 'reconnecting', detail?: string): void {
+    const prev = this.lastConnectionState
+    this.lastConnectionState = state
+    if (state === 'reconnecting') { this.opts.log('Codex 重连中', { detail: detail ?? '' }); return }
+    const groups = this.opts.getGroups()
+    if (groups === undefined) return
+    for (const group of groups.list()) {
+      if (group.dissolvedAt !== undefined) continue
+      const codexMembers = group.members.filter((member) => member.kind === 'codex')
+      if (codexMembers.length === 0) continue
+      if (state === 'disconnected') {
+        void groups.post({ id: group.id, from: 'system', kind: 'system', text: 'Codex 连接断开（' + (detail ?? '原因未知') + '），自动重连中；期间消息保留在合并桶，不丢弃。' })
+      } else if (state === 'connected' && (prev === 'disconnected' || prev === 'reconnecting')) {
+        void groups.post({ id: group.id, from: 'system', kind: 'system', text: 'Codex 连接已恢复，合并桶里保留的消息会自动补投。' })
+      }
+    }
+  }
+
+  /** 审批自动决策（修正③）：按预声明策略答 + 每次写 system 审计记录。 */
+  private onApprovalRequest(method: string, params: Record<string, unknown>): unknown {
+    const threadId = String(params.threadId ?? params.conversationId ?? '')
+    const locations = this.locations(threadId)
+    if (locations.length === 0) {
+      this.opts.log('Codex 审批请求找不到对应群成员，默认拒绝', { method, threadId })
+      return { decision: 'decline' }
+    }
+    // 多线程挂多群时按最严边界：每个成员的 cwd 都要过；queue 成员审批桥不适用（桌面自管）→ 拒
+    const decisions = locations.map(({ member }) => member.codex?.mode === 'queue'
+      ? { allow: false, response: { decision: 'decline' }, audit: '外部成员审批请求已拒：' + CODEX_QUEUE_LOCKED_TEXT }
+      : autoApproval(method, params, member.codex?.cwd ?? ''))
+    const allow = decisions.every((decision) => decision.allow)
+    const response = allow ? decisions[0]!.response : { ...decisions[0]!.response, ...(typeof decisions[0]!.response.decision === 'string' ? { decision: decisions[0]!.response.decision === 'approved' ? 'denied' : 'decline' } : {}) }
+    for (const [index, { group, member }] of locations.entries()) {
+      this.systemToGroup(group, member, decisions[index]!.audit + (allow ? '' : '（多群边界取最严：拒绝）'))
+    }
+    return response
+  }
+
+  private systemToGroup(group: GroupRecord, member: GroupMember, text: string): void {
+    void this.opts.getGroups()?.post({ id: group.id, from: member.sessionId, text, kind: 'system' })
+  }
+
+  status(): { connected: boolean; threads: unknown; buckets: unknown } {
+    return { connected: this.opts.connection.connected, ...this.opts.transport.snapshot() }
+  }
+
+  stop(): void {
+    this.opts.transport.stop()
+    this.opts.connection.stop()
+  }
+}

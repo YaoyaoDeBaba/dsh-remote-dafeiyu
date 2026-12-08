@@ -7,7 +7,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import { createGroups, type Groups } from './service.js'
-import { buildGroupTools } from './tools.js'
+import { buildGroupTools, type CodexBridge } from './tools.js'
 import { groupsHandlers, type GroupsRouteDeps } from './routes.js'
 import { readGroupsSkillBody } from './skill.js'
 
@@ -43,12 +43,16 @@ export interface GroupsStartInput {
   titleOf?: (sessionId: string) => string | undefined
   /** 投递前异步刷新标题缓存（可选；失败保留旧缓存，见 service.deliverEach）。 */
   refreshTitles?: () => Promise<void>
+  /** 外部 codex 成员投递口（合并桶在 codex transport；可选）。 */
+  deliverCodex?: (groupId: string, member: import('./service.js').GroupMember, text: string) => Promise<{ ok: boolean; queued?: boolean; message?: string }>
   /** 候选会话（面板拉人用，可选）。 */
   listSessions?: () => Promise<Array<{ id: string; title?: string; updatedAt?: string }>>
   /** 包根目录（读 assets/skills/dafeiyu-groups/SKILL.md）。 */
   packageRoot: string
   /** 群聊纪律是否已挂成常驻 system 段（方案 A）：true 时消息尾巴精简成一行。 */
   sectionReady?: () => boolean
+  /** 外部 Codex 成员桥（2026-12-08，199；codex 域没起来时不给）。 */
+  codex?: CodexBridge
 }
 
 export function startGroups(ctx: LooseContext, input: GroupsStartInput): GroupsHandle {
@@ -59,6 +63,7 @@ export function startGroups(ctx: LooseContext, input: GroupsStartInput): GroupsH
     // 合批窗口 400ms：连发几条只唤醒一次（省唤醒、省 token，也和缓存更友好）
     batchMs: 400,
     deliver: async (sessionId, text) => input.deliver(sessionId, text),
+    ...(input.deliverCodex === undefined ? {} : { deliverCodex: input.deliverCodex }),
     ...(input.titleOf === undefined ? {} : { titleOf: input.titleOf }),
     ...(input.refreshTitles === undefined ? {} : { refreshTitles: input.refreshTitles }),
     ...(input.sectionReady === undefined ? {} : { sectionReady: input.sectionReady }),
@@ -83,6 +88,7 @@ export function startGroups(ctx: LooseContext, input: GroupsStartInput): GroupsH
         groups,
         guideBody: () => readGroupsSkillBody(skillDir),
         log: input.log,
+        ...(input.codex === undefined ? {} : { codex: input.codex }),
       })
       for (const definition of definitions) host.register(definition)
       toolsRegistered = true
@@ -136,6 +142,7 @@ export function startGroups(ctx: LooseContext, input: GroupsStartInput): GroupsH
   const routeDeps: GroupsRouteDeps = {
     groups,
     ...(input.listSessions === undefined ? {} : { listSessions: input.listSessions }),
+    ...(input.codex === undefined ? {} : { codex: input.codex }),
     log: input.log,
   }
   const tryRoutes = (): void => {

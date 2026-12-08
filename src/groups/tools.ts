@@ -47,13 +47,30 @@ function summarize(value: unknown): unknown {
   }
 }
 
+/**
+ * 外部 Codex 成员桥（2026-12-08，199）：codex 域实现，groups 工具/路由经它调用。
+ * 结构化形状（不 import codex 域，依赖方向 codex → groups）。
+ */
+export interface CodexBridge {
+  inviteExternal(input: { groupId: string; threadId?: string; cwd: string; label?: string; role?: string; mode?: 'live' | 'queue' }): Promise<{ ok: boolean; sessionId?: string; threadId?: string; mode?: 'live' | 'queue'; message?: string }>
+  interrupt(groupId: string, memberId: string): Promise<{ ok: boolean; interrupted?: boolean; terminated?: string[]; message?: string }>
+  listThreads(limit?: number): Promise<Array<{ id: string; title?: string; cwd?: string; updatedAt?: string }>>
+  /** thread/items/list 事后看账（queue 只递话模式的观测口；可选：老桥没有时工具报中文错）。 */
+  listThreadItems?(threadId: string, limit?: number): Promise<{
+    items: Array<{ item: Record<string, unknown>; turnId?: string; startedAtMs?: number | null; completedAtMs?: number | null }>
+    nextCursor?: string
+  }>
+}
+
 export function buildGroupTools(deps: {
   groups: Groups
   /** skill 正文（单一真源，别在这里复制文案）。 */
   guideBody: () => string
   log: (message: string, fields?: Record<string, string | number | boolean | undefined>) => void
+  /** 外部 Codex 成员桥（可选：codex 域没起来时相关工具报中文错）。 */
+  codex?: CodexBridge
 }): Array<Record<string, unknown>> {
-  return [
+  const core: Array<Record<string, unknown>> = [
     {
       name: 'group_create',
       description: '新建群并把顶层会话拉进来（默认含自己），成员上限 12。建完给成员发入群通知。返回 groupId。',
@@ -374,6 +391,118 @@ export function buildGroupTools(deps: {
       timeoutMs: 15_000,
       async execute(): Promise<string> {
         return deps.guideBody()
+      },
+    },
+  ]
+  // 外部 Codex 成员工具（199）：**只在 codex 桥接上时注册**——核心 14 个 group_* 工具与
+  // groups-guardrails 的口径（14 个、描述预算、形状快照）一字不动；codex 是可选扩展，域没起来就不出现。
+  if (deps.codex === undefined) return core
+  return [...core, ...buildCodexGroupTools(deps.codex, deps.log)]
+}
+
+/** 外部 Codex 成员四工具（199）：桥存在才注册。描述保持精简（详情在 SKILL.md）。 */
+function buildCodexGroupTools(codex: CodexBridge, log: (message: string, fields?: Record<string, string | number | boolean | undefined>) => void): Array<Record<string, unknown>> {
+  return [
+    {
+      name: 'group_invite_codex',
+      description: '把外部 Codex 线程拉进群当成员。**默认工作流 C：不给 threadId 直接群派新线程**（thread/start 预声明 sandbox=workspace-write 限定 cwd、approval_policy=never；可叫停/直播，审批桥按 cwd 边界自动答并写 system 审计，不交互式问用户）。给了 threadId 就 resume（桌面正占用报 active writer 中文错——改 mode=queue 或新建线程）。mode=queue＝桌面持锁旧线程只递话：合并后一条 codex queue 消息，叫停/直播/审批桥不可用（桌面持有线程，外部不可控），看账用 group_codex_items。外部成员严格 hub-and-spoke：出站一律只投群主，入站只在被群主/用户点名时投递；无 60s 冷却，消息合并绝不吞；连续 agent↔agent 往返 6 次自动暂停（用户再 @ 恢复）。199 默认不预置生产线程。',
+      parameters: {
+        type: 'object',
+        properties: {
+          groupId: { type: 'string', description: '群 id。' },
+          cwd: { type: 'string', description: '外部成员工作目录（绝对路径）= 审批边界。' },
+          threadId: { type: 'string', description: '已有 codex 线程 id（group_codex_threads 查）；不填 = 新建线程。' },
+          label: { type: 'string', description: '显示名（默认「Codex 外援」）。' },
+          role: { type: 'string', description: '身份备注（≤20 字）。' },
+          mode: { type: 'string', enum: ['live', 'queue'], description: '控制模式，缺省 live（工作流 C，推荐直接新建线程）。queue＝桌面持锁旧线程只递话（必须给 threadId；叫停/直播/审批桥不可用）。' },
+        },
+        required: ['groupId', 'cwd'],
+      },
+      output: OUT,
+      timeoutMs: 120_000,
+      async execute(args: unknown): Promise<string> {
+        const input = (args ?? {}) as { groupId?: unknown; cwd?: unknown; threadId?: unknown; label?: unknown; role?: unknown; mode?: unknown }
+        if (codex === undefined) return JSON.stringify({ ok: false, message: 'Codex 接入域没起来（看状态快照 codex 段），拉不了外部成员。' })
+        const modeRaw = asString(input.mode)
+        if (modeRaw !== '' && modeRaw !== 'live' && modeRaw !== 'queue') return JSON.stringify({ ok: false, message: 'mode 只认 live/queue（缺省 live＝工作流 C 新建线程）。' })
+        const result = await codex.inviteExternal({
+          groupId: asString(input.groupId),
+          cwd: asString(input.cwd),
+          ...(asString(input.threadId) === '' ? {} : { threadId: asString(input.threadId) }),
+          ...(asString(input.label) === '' ? {} : { label: asString(input.label) }),
+          ...(asString(input.role) === '' ? {} : { role: asString(input.role) }),
+          ...(modeRaw === '' ? {} : { mode: modeRaw as 'live' | 'queue' }),
+        })
+        log('拉外部 Codex 成员', { ok: String(result.ok) })
+        return JSON.stringify(result)
+      },
+    },
+    {
+      name: 'group_interrupt',
+      description: '叫停外部 Codex 成员的当前回合（turn/interrupt；有跑飞命令顺手 command/exec/terminate）。**无需二次确认**（用户在手机远程指挥，够不到确认面）；写一条 system 群记录。只对 kind=codex 且 mode=live 成员有效；queue 只递话成员会被拒（桌面持有线程，外部不可控）。',
+      parameters: {
+        type: 'object',
+        properties: {
+          groupId: { type: 'string', description: '群 id。' },
+          memberId: { type: 'string', description: '外部成员会话 id / 短号 / 显示名。' },
+        },
+        required: ['groupId', 'memberId'],
+      },
+      output: OUT,
+      timeoutMs: 60_000,
+      async execute(args: unknown): Promise<string> {
+        const input = (args ?? {}) as { groupId?: unknown; memberId?: unknown }
+        if (codex === undefined) return JSON.stringify({ ok: false, message: 'Codex 接入域没起来，叫停不了。' })
+        const result = await codex.interrupt(asString(input.groupId), asString(input.memberId))
+        log('叫停外部成员', { ok: String(result.ok) })
+        return JSON.stringify(result)
+      },
+    },
+    {
+      name: 'group_codex_threads',
+      description: '列桌面 Codex 的线程（thread/list，选线程入群用）。只读；生产线程别拿来做实验。',
+      parameters: {
+        type: 'object',
+        properties: { limit: { type: 'integer', minimum: 1, maximum: 100, description: '取几条，默认 30。' } },
+      },
+      output: OUT,
+      timeoutMs: 45_000,
+      async execute(args: unknown): Promise<string> {
+        const input = (args ?? {}) as { limit?: unknown }
+        if (codex === undefined) return JSON.stringify({ ok: false, message: 'Codex 接入域没起来。' })
+        try {
+          const threads = await codex.listThreads(typeof input.limit === 'number' ? input.limit : undefined)
+          return JSON.stringify({ ok: true, threads })
+        } catch (error) {
+          return JSON.stringify({ ok: false, message: String((error as Error)?.message ?? error).slice(0, 160) })
+        }
+      },
+    },
+    {
+      name: 'group_codex_items',
+      description: '看 Codex 线程的 item 账目（thread/items/list，倒序最近 N 条）。**queue 只递话模式的事后观测口**：桌面持锁线程没有直播/通知流，靠这里看账（agentMessage 全文、命令、文件变更等）。只读；返回 items 与 nextCursor。live 线程历史也能用。',
+      parameters: {
+        type: 'object',
+        properties: {
+          threadId: { type: 'string', description: 'codex 线程 id（group_codex_threads 查）。' },
+          limit: { type: 'integer', minimum: 1, maximum: 100, description: '取几条，默认 20。' },
+        },
+        required: ['threadId'],
+      },
+      output: OUT,
+      timeoutMs: 45_000,
+      async execute(args: unknown): Promise<string> {
+        const input = (args ?? {}) as { threadId?: unknown; limit?: unknown }
+        if (codex === undefined) return JSON.stringify({ ok: false, message: 'Codex 接入域没起来。' })
+        if (codex.listThreadItems === undefined) return JSON.stringify({ ok: false, message: 'Codex 接入域没提供看账口（listThreadItems 缺失）。' })
+        const threadId = asString(input.threadId)
+        if (threadId === '') return JSON.stringify({ ok: false, message: '要给 threadId（group_codex_threads 查）。' })
+        try {
+          const result = await codex.listThreadItems(threadId, typeof input.limit === 'number' ? input.limit : undefined)
+          return JSON.stringify({ ok: true, ...result })
+        } catch (error) {
+          return JSON.stringify({ ok: false, message: '看账失败：' + String((error as Error)?.message ?? error).slice(0, 160) })
+        }
       },
     },
   ]
