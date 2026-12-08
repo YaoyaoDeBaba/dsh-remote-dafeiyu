@@ -56,12 +56,14 @@ export const CODEX_FAILURE_COMMAND_CHARS = 120
 export const CODEX_FAILURE_TAIL_LINES = 3
 export const CODEX_FAILURE_TAIL_CHARS = 300
 
-/** 往返闸（规则 2）：同一群同一 codex 成员，连续 agent↔agent 投递达 6 次且期间无 user 消息 → 暂停。 */
-export const CODEX_ROUNDTRIP_LIMIT = 6
-/** 往返闸暂停时写进 system 记录的口径（用户拍板的原文）。 */
-export const CODEX_ROUNDTRIP_PAUSE_TEXT = '外部成员往返已暂停（防烧额度），用户再 @ 可恢复'
+/**
+ * 往返闸（规则 2；203 上限改可配）：同一群同一 codex 成员，连续 agent↔agent 投递达本群
+ * `codexRoundCap` 次且期间无 user 消息 → 暂停。缺省 20（原写死 6）；改值走 group_codex_guard。
+ * 与 src/groups/service.ts 的同名缺省**一字不差**（groups 不 import codex 域，判据钉 parity）。
+ */
+export const CODEX_ROUNDTRIP_CAP_DEFAULT = 20
 
-/** 合并投递（修正②）：turn 运行中累积，最长等待 30s（可配）；空闲合批窗口默认 400ms。 */
+/** 合并投递（修正②）：turn 运行中累积，最长等待 30s（203 起按群 meta codexMergeWaitMs 可配）；空闲合批窗口默认 400ms。 */
 export const CODEX_MAX_WAIT_MS = 30_000
 export const CODEX_IDLE_BATCH_MS = 400
 

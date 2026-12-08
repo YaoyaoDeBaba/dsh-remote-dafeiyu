@@ -60,6 +60,11 @@ interface Bucket {
   timer?: TimerHandle
   /** 运行中累积的最长等待计时器（first item 入桶时上弦）。 */
   maxWaitTimer?: TimerHandle
+  /**
+   * 本桶的最长等待（203 按群 meta codexMergeWaitMs 可配）：每次 deliver 用最新值覆盖；
+   * 定时器已上弦的那一轮仍按上弦时的毫秒数走（改值从下一条消息起生效，不重排已在跑的计时器）。
+   */
+  maxWaitMs?: number
   flushing: boolean
 }
 
@@ -179,12 +184,15 @@ export class CodexTransport {
    * 投递入桶（修正②）。bucketKey = groupId|memberSessionId。
    * 立刻返回入队结果；真正的 flush 异步发生，失败不丢消息。
    */
-  deliver(bucketKey: string, threadId: string, text: string): DeliverOutcome {
+  deliver(bucketKey: string, threadId: string, text: string, options?: { maxWaitMs?: number }): DeliverOutcome {
     if (this.stopped) return { ok: false, message: 'Codex 接入已停止。' }
     const bucket = this.buckets.get(bucketKey) ?? { threadId, items: [], flushing: false }
     bucket.threadId = threadId
+    // 203：合并最长等待按群 meta 传进来（缺省沿用构造参数）；覆盖即从这一条起生效
+    if (options?.maxWaitMs !== undefined) bucket.maxWaitMs = Math.max(0, Math.round(options.maxWaitMs))
     bucket.items.push(text)
     this.buckets.set(bucketKey, bucket)
+    const maxWaitMs = bucket.maxWaitMs ?? this.maxWaitMs
     const state = this.threads.get(threadId)
     const queueMode = state?.mode === 'queue'
     // queue 只递话：桌面持锁，没有 turn 状态可追（通知不会流到我们这条连接），一律走空闲合批窗口
@@ -195,7 +203,7 @@ export class CodexTransport {
         bucket.maxWaitTimer = this.schedule(() => {
           bucket.maxWaitTimer = undefined
           void this.flush(bucketKey)
-        }, this.maxWaitMs)
+        }, maxWaitMs)
       }
     } else if (bucket.timer === undefined && !bucket.flushing) {
       bucket.timer = this.schedule(() => {
@@ -208,7 +216,7 @@ export class CodexTransport {
       return { ok: true, queued: true, message: '已入合并桶（queue 只递话，' + this.idleBatchMs + 'ms 窗口合并成一条 queue 消息；' + CODEX_QUEUE_LOCKED_TEXT + '）' }
     }
     return this.conn.connected
-      ? { ok: true, queued: true, message: running ? 'Codex 回合运行中，消息已入合并桶（回合结束或最长 ' + Math.round(this.maxWaitMs / 1000) + 's 后一条 steer 投出）' : '已入合并桶（' + this.idleBatchMs + 'ms 窗口）' }
+      ? { ok: true, queued: true, message: running ? 'Codex 回合运行中，消息已入合并桶（回合结束或最长 ' + Math.round(maxWaitMs / 1000) + 's 后一条 steer 投出）' : '已入合并桶（' + this.idleBatchMs + 'ms 窗口）' }
       : { ok: true, queued: true, message: 'Codex 连接断开，消息已保留在合并桶，重连后自动补投（不丢弃）' }
   }
 

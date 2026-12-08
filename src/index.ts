@@ -1866,10 +1866,11 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
        * 外部 Codex 成员（199）：投递口与桥都**调用时**懒读 codexHandle——
        * codex 域在 groups 之后 start，建 deps 这会儿它还没赋值。
        */
-      deliverCodex: async (groupId, member, text) => {
+      deliverCodex: async (groupId, member, text, options) => {
         const svc = codexHandle?.service
         if (svc === undefined) return { ok: false, message: 'Codex 接入域没起来，外部成员投递不了。' }
-        return svc.deliver(groupId, member, text)
+        // 203：options.mergeWaitMs = 本群 codexMergeWaitMs（合并最长等待），透传进 transport 的桶
+        return svc.deliver(groupId, member, text, options)
       },
       codex: {
         inviteExternal: async (input) => {
@@ -1903,6 +1904,12 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
           const svc = codexHandle?.service
           if (svc === undefined) return { ok: false, message: 'Codex 接入域没起来，切不了观测档位。' }
           return svc.setObserveLevel(input)
+        },
+        // 防烧闸（203 放宽）：群 meta codexRoundCap（缺省 20）/ codexMergeWaitMs（缺省 30000）
+        setCodexGuard: async (input) => {
+          const svc = codexHandle?.service
+          if (svc === undefined) return { ok: false, message: 'Codex 接入域没起来，改不了防烧闸。' }
+          return svc.setGuard(input)
         },
       },
       /*

@@ -62,6 +62,11 @@ export interface CodexBridge {
    * 可选：老桥没有时 group_codex_observe 报中文错，不静默。
    */
   setCodexObserve?(input: { groupId: string; level: 'turn' | 'item' }): Promise<{ ok: boolean; level?: 'turn' | 'item'; message?: string }>
+  /**
+   * 防烧闸参数（2026-12-09，203 放宽）：roundCap＝往返闸上限（1~200，缺省 20）；
+   * mergeWaitMs＝合并最长等待（0~120000ms，缺省 30000）。可选：老桥没有时工具报中文错。
+   */
+  setCodexGuard?(input: { groupId: string; roundCap?: number; mergeWaitMs?: number }): Promise<{ ok: boolean; roundCap?: number; mergeWaitMs?: number; message?: string }>
   /** thread/items/list 事后看账（queue 只递话模式的观测口；可选：老桥没有时工具报中文错）。 */
   listThreadItems?(threadId: string, limit?: number): Promise<{
     items: Array<{ item: Record<string, unknown>; turnId?: string; startedAtMs?: number | null; completedAtMs?: number | null }>
@@ -412,7 +417,7 @@ function buildCodexGroupTools(codex: CodexBridge, log: (message: string, fields?
   return [
     {
       name: 'group_invite_codex',
-      description: '把外部 Codex 线程拉进群当成员。**默认工作流 C：不给 threadId 直接群派新线程**（thread/start 预声明 sandbox=workspace-write 限定 cwd、approval_policy=never；可叫停/直播，审批桥按 cwd 边界自动答并写 system 审计，不交互式问用户）。给了 threadId 就 resume（桌面正占用报 active writer 中文错——改 mode=queue 或新建线程）。mode=queue＝桌面持锁旧线程只递话：合并后一条 codex queue 消息，叫停/直播/审批桥不可用（桌面持有线程，外部不可控），看账用 group_codex_items。外部成员严格 hub-and-spoke：出站一律只投群主，入站只在被群主/用户点名时投递；无 60s 冷却，消息合并绝不吞；连续 agent↔agent 往返 6 次自动暂停（用户再 @ 恢复）。199 默认不预置生产线程。',
+      description: '把外部 Codex 线程拉进群当成员。**默认工作流 C：不给 threadId 直接群派新线程**（thread/start 预声明 sandbox=workspace-write 限定 cwd、approval_policy=never；可叫停/直播，审批桥按 cwd 边界自动答并写 system 审计，不交互式问用户）。给了 threadId 就 resume（桌面正占用报 active writer 中文错——改 mode=queue 或新建线程）。mode=queue＝桌面持锁旧线程只递话：合并后一条 codex queue 消息，叫停/直播/审批桥不可用（桌面持有线程，外部不可控），看账用 group_codex_items。外部成员严格 hub-and-spoke：出站一律只投群主，入站只在被群主/用户点名时投递；无 60s 冷却，消息合并绝不吞；连续 agent↔agent 往返达本群上限（缺省 20，group_codex_guard 可调）自动暂停（用户再 @ 恢复）。199 默认不预置生产线程。',
       parameters: {
         type: 'object',
         properties: {
@@ -558,6 +563,50 @@ function buildCodexGroupTools(codex: CodexBridge, log: (message: string, fields?
         if (level !== 'turn' && level !== 'item') return JSON.stringify({ ok: false, message: 'level 只认 turn（默认降噪档）/ item（199 旧全量档）。' })
         const result = await codex.setCodexObserve({ groupId: asString(input.groupId), level })
         log('切 Codex 观测档位', { ok: String(result.ok), level })
+        return JSON.stringify(result)
+      },
+    },
+    {
+      name: 'group_codex_guard',
+      description: '调本群外部 Codex 成员的防烧闸（放宽/收紧，203）。roundCap＝往返闸上限：同一 codex 成员连续 agent↔agent 投递达这么多次且期间无 user 消息就暂停（1~200，缺省 20；原写死 6 太早）；mergeWaitMs＝合并最长等待：回合运行中累积的群消息最多等这么久就合并成**一条 steer**（0~120000ms，缺省 30000）。写群 meta ＋一条 system 审计记录；改 roundCap 会重置本群计数（新上限立即生效）；user 消息仍重置计数；**合并绝不吞**语义不变（桶里消息一条不丢）。只传一个参数时另一个保持不变；想知道当前值用 group_list / group_read（system 审计里也有）。',
+      parameters: {
+        type: 'object',
+        properties: {
+          groupId: { type: 'string', description: '群 id。' },
+          roundCap: { type: 'integer', minimum: 1, maximum: 200, description: '往返闸上限（1~200），缺省 20。' },
+          mergeWaitMs: { type: 'integer', minimum: 0, maximum: 120000, description: '合并最长等待毫秒（0~120000），缺省 30000。' },
+        },
+        required: ['groupId'],
+      },
+      output: OUT,
+      timeoutMs: 15_000,
+      async execute(args: unknown): Promise<string> {
+        const input = (args ?? {}) as { groupId?: unknown; roundCap?: unknown; mergeWaitMs?: unknown }
+        if (codex === undefined) return JSON.stringify({ ok: false, message: 'Codex 接入域没起来，改不了防烧闸。' })
+        if (codex.setCodexGuard === undefined) return JSON.stringify({ ok: false, message: '这个 Codex 桥没有防烧闸口（旧版本），先升级插件。' })
+        const groupId = asString(input.groupId)
+        if (groupId === '') return JSON.stringify({ ok: false, message: '要给 groupId。' })
+        const hasCap = input.roundCap !== undefined && input.roundCap !== null
+        const hasWait = input.mergeWaitMs !== undefined && input.mergeWaitMs !== null
+        if (!hasCap && !hasWait) return JSON.stringify({ ok: false, message: '至少给一个：roundCap（1~200，缺省 20）/ mergeWaitMs（0~120000ms，缺省 30000）。' })
+        let roundCap: number | undefined
+        if (hasCap) {
+          const raw = Number(input.roundCap)
+          if (!Number.isFinite(raw) || raw < 1 || raw > 200) return JSON.stringify({ ok: false, message: 'roundCap 只认 1~200（缺省 20）。' })
+          roundCap = Math.round(raw)
+        }
+        let mergeWaitMs: number | undefined
+        if (hasWait) {
+          const raw = Number(input.mergeWaitMs)
+          if (!Number.isFinite(raw) || raw < 0 || raw > 120_000) return JSON.stringify({ ok: false, message: 'mergeWaitMs 只认 0~120000ms（缺省 30000）。' })
+          mergeWaitMs = Math.round(raw)
+        }
+        const result = await codex.setCodexGuard({
+          groupId,
+          ...(roundCap === undefined ? {} : { roundCap }),
+          ...(mergeWaitMs === undefined ? {} : { mergeWaitMs }),
+        })
+        log('调 Codex 防烧闸', { ok: String(result.ok), roundCap: String(result.roundCap ?? ''), mergeWaitMs: String(result.mergeWaitMs ?? '') })
         return JSON.stringify(result)
       },
     },

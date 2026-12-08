@@ -44,7 +44,7 @@ export interface GroupsStartInput {
   /** 投递前异步刷新标题缓存（可选；失败保留旧缓存，见 service.deliverEach）。 */
   refreshTitles?: () => Promise<void>
   /** 外部 codex 成员投递口（合并桶在 codex transport；可选）。 */
-  deliverCodex?: (groupId: string, member: import('./service.js').GroupMember, text: string) => Promise<{ ok: boolean; queued?: boolean; message?: string }>
+  deliverCodex?: (groupId: string, member: import('./service.js').GroupMember, text: string, options?: { mergeWaitMs?: number }) => Promise<{ ok: boolean; queued?: boolean; message?: string }>
   /** 候选会话（面板拉人用，可选）。 */
   listSessions?: () => Promise<Array<{ id: string; title?: string; updatedAt?: string }>>
   /** 包根目录（读 assets/skills/dafeiyu-groups/SKILL.md）。 */

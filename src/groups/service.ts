@@ -89,6 +89,17 @@ export interface GroupRecord {
    * 旧群文件没有这个字段 ⇒ 缺省 turn（读的时候不要凭空写进去）。
    */
   codexObserve?: 'turn' | 'item'
+  /**
+   * 往返闸上限（2026-12-09，203 放宽防烧闸）：同一群同一 codex 成员连续 agent↔agent 投递
+   * 达 N 次且期间无 user 消息 → 暂停。缺省见 CODEX_ROUNDTRIP_CAP_DEFAULT（20，原 6）。
+   * 改值走 group_codex_guard；改完重置本群闸计数（新上限立即生效）。
+   */
+  codexRoundCap?: number
+  /**
+   * 合并最长等待（203）：codex 回合运行中累积的群消息，最多等这么久就合并成**一条 steer**
+   * （turn 结束则提前 flush）。缺省 CODEX_MERGE_WAIT_DEFAULT（30000ms 保持）。改值走 group_codex_guard。
+   */
+  codexMergeWaitMs?: number
 }
 
 export type EntryKind = 'user' | 'agent' | 'system'
@@ -148,7 +159,13 @@ export interface GroupsDeps {
    * 外部 codex 成员的投递口（2026-12-08，199）：kind='codex' 的成员不走 sendPrompt，
    * 走 codex transport 的合并桶（修正②：无冷却、绝不吞）。未提供时 codex 投递报中文错。
    */
-  deliverCodex?: (groupId: string, member: GroupMember, text: string) => Promise<{ ok: boolean; queued?: boolean; message?: string }>
+  deliverCodex?: (
+    groupId: string,
+    member: GroupMember,
+    text: string,
+    /** 203：合并最长等待（群 meta codexMergeWaitMs，缺省 30000ms）；undefined = 走 transport 缺省。 */
+    options?: { mergeWaitMs?: number },
+  ) => Promise<{ ok: boolean; queued?: boolean; message?: string }>
   /** 会话标题（可注入；用于名单里显示名字，拿不到就用短号）。 */
   titleOf?: (sessionId: string) => string | undefined
   /**
@@ -189,12 +206,25 @@ export const ANNOUNCEMENT_BRIEF_HINT = '……（完整公告见 group_read）'
 /** 群主一轮最多派几个活（防它一次把整群人点一遍）。 */
 export const MAX_DISPATCH_TARGETS = 5
 /**
- * 外部 codex 成员往返闸（2026-12-08 用户拍板，规则 2）：同一群同一 codex 成员，
- * 连续 agent↔agent 投递（owner→codex 与 codex→owner 都算）达 6 次且期间无 user 消息 →
- * 停止向 codex 投递并写 system 记录；user 消息重置计数并恢复。
+ * 外部 codex 成员往返闸（2026-12-08 用户拍板，规则 2；**2026-12-09 203 放宽可配**）：
+ * 同一群同一 codex 成员，连续 agent↔agent 投递（owner→codex 与 codex→owner 都算）达
+ * 群 meta `codexRoundCap` 次且期间无 user 消息 → 停止向 codex 投递并写 system 记录；
+ * user 消息重置计数并恢复。缺省 20（原写死 6：用户真机反馈 6 次太早，正常协作被砍）。
  */
-export const CODEX_ROUNDTRIP_LIMIT = 6
-export const CODEX_ROUNDTRIP_PAUSE_TEXT = '外部成员往返已暂停（防烧额度），用户再 @ 可恢复'
+export const CODEX_ROUNDTRIP_CAP_DEFAULT = 20
+export const CODEX_ROUNDTRIP_CAP_MIN = 1
+export const CODEX_ROUNDTRIP_CAP_MAX = 200
+/** 合并最长等待（203 可配）：群 meta `codexMergeWaitMs`；缺省 30000ms 保持 199 口径。 */
+export const CODEX_MERGE_WAIT_DEFAULT = 30_000
+export const CODEX_MERGE_WAIT_MIN = 0
+export const CODEX_MERGE_WAIT_MAX = 120_000
+/**
+ * 暂停文案（带**当前上限值**）：用户拍板 203 要求 system 记录里能看出这次是按多少停的，
+ * 否则运维看不出是"闸太紧"还是"真死循环"。上限可配 ⇒ 文案只能由函数生成，不能写死常量。
+ */
+export function codexRoundtripPauseText(cap: number): string {
+  return '外部成员往返已暂停（防烧额度：连续 ' + cap + ' 次无用户介入），用户再 @ 可恢复'
+}
 /** 外部成员出站被强制改投群主时的留痕（hub-and-spoke，规则 1）。 */
 export const CODEX_HUB_REWRITE_TEXT = '外部成员出站已按 hub-and-spoke 强制改投群主'
 /** 名单里外部成员的标记（信封/面板都靠它认出 codex）。 */
@@ -366,6 +396,15 @@ export function readGroup(dir: string, id: string): GroupRecord | undefined {
         : {}),
       // 观测档位（201）：只认这两个值；旧群文件没有/写坏 ⇒ 不带字段 ⇒ 调用方按 turn 缺省处理
       ...(parsed.codexObserve === 'turn' || parsed.codexObserve === 'item' ? { codexObserve: parsed.codexObserve } : {}),
+      // 防烧闸参数（203）：范围外的值当没写过（宁可用缺省，也不把坏 meta 当真上限）
+      ...(typeof parsed.codexRoundCap === 'number' && Number.isFinite(parsed.codexRoundCap) &&
+        parsed.codexRoundCap >= CODEX_ROUNDTRIP_CAP_MIN && parsed.codexRoundCap <= CODEX_ROUNDTRIP_CAP_MAX
+        ? { codexRoundCap: Math.round(parsed.codexRoundCap) }
+        : {}),
+      ...(typeof parsed.codexMergeWaitMs === 'number' && Number.isFinite(parsed.codexMergeWaitMs) &&
+        parsed.codexMergeWaitMs >= CODEX_MERGE_WAIT_MIN && parsed.codexMergeWaitMs <= CODEX_MERGE_WAIT_MAX
+        ? { codexMergeWaitMs: Math.round(parsed.codexMergeWaitMs) }
+        : {}),
     }
   } catch {
     return undefined
@@ -644,6 +683,16 @@ export function unavailableNotice(group: GroupRecord, reason: 'dissolved' | 'rem
 
 export function createGroups(deps: GroupsDeps) {
   const now = deps.now ?? (() => Date.now())
+  /** 该群当前的往返闸上限（群 meta 优先，缺省 CODEX_ROUNDTRIP_CAP_DEFAULT）。 */
+  const roundCapOf = (group: GroupRecord): number => {
+    const cap = group.codexRoundCap
+    return typeof cap === 'number' && Number.isFinite(cap) ? cap : CODEX_ROUNDTRIP_CAP_DEFAULT
+  }
+  /** 该群当前的合并最长等待（群 meta 优先，缺省 CODEX_MERGE_WAIT_DEFAULT）。 */
+  const mergeWaitOf = (group: GroupRecord): number => {
+    const wait = group.codexMergeWaitMs
+    return typeof wait === 'number' && Number.isFinite(wait) ? wait : CODEX_MERGE_WAIT_DEFAULT
+  }
   const titleOf = deps.titleOf
   // 群图片落在 `<groups 目录>/images/<群id>/`（saveImages 是模块级函数，靠这个指针拿根目录）
   imagesRoot = path.join(deps.dir, 'images')
@@ -713,7 +762,8 @@ export function createGroups(deps: GroupsDeps) {
       if (targetMember.kind === 'codex') {
         const gate = codexGates.get(group.id + '|' + target)
         if (gate?.paused === true) {
-          out.push({ sessionId: target, ok: false, message: CODEX_ROUNDTRIP_PAUSE_TEXT })
+          // 文案带**当时按多少停的**（203）：上限可配后，只写"已暂停"看不出闸紧不紧
+          out.push({ sessionId: target, ok: false, message: codexRoundtripPauseText(gate.cap || roundCapOf(group)) })
           continue
         }
         const briefCodex = group.briefed?.[target] !== undefined
@@ -722,7 +772,7 @@ export function createGroups(deps: GroupsDeps) {
           : deliveryText(group, from, text, targets, titleOf, target, briefCodex, sectionReady)
         const resultCodex = deps.deliverCodex === undefined
           ? { ok: false, message: 'Codex 接入未启用（缺 deliverCodex），外部成员投递不了。' }
-          : await deps.deliverCodex(group.id, targetMember, bodyCodex).catch((error: unknown) => ({
+          : await deps.deliverCodex(group.id, targetMember, bodyCodex, { mergeWaitMs: mergeWaitOf(group) }).catch((error: unknown) => ({
               ok: false,
               message: String((error as Error)?.message ?? error),
             }))
@@ -815,26 +865,29 @@ export function createGroups(deps: GroupsDeps) {
   const lastDeliveryAt = new Map<string, number>()
 
   /*
-   * 外部 codex 成员往返闸（规则 2，2026-12-08）：
-   * 同一群同一 codex 成员，连续 agent↔agent 投递达 CODEX_ROUNDTRIP_LIMIT 次且期间无 user 消息 → 暂停。
-   * user 消息（post kind='user'）重置计数并恢复。内存态：宿主重启自然清零（宁松勿死锁）。
+   * 外部 codex 成员往返闸（规则 2，2026-12-08；203 上限改可配，缺省 20）：
+   * 同一群同一 codex 成员，连续 agent↔agent 投递达**本群 codexRoundCap** 次且期间无 user 消息 → 暂停。
+   * user 消息（post kind='user'）重置计数并恢复；group_codex_guard 改上限也重置（新值立即生效）。
+   * 内存态：宿主重启自然清零（宁松勿死锁）。
    */
-  const codexGates = new Map<string, { count: number; paused: boolean }>()
+  const codexGates = new Map<string, { count: number; paused: boolean; cap: number }>()
   const bumpCodexRoundtrip = (group: GroupRecord, codexId: string): void => {
     const key = group.id + '|' + codexId
-    const gate = codexGates.get(key) ?? { count: 0, paused: false }
+    const cap = roundCapOf(group)
+    const gate = codexGates.get(key) ?? { count: 0, paused: false, cap }
     if (gate.paused) return
+    gate.cap = cap
     gate.count += 1
-    if (gate.count >= CODEX_ROUNDTRIP_LIMIT) {
+    if (gate.count >= cap) {
       gate.paused = true
       const member = group.members.find((row) => row.sessionId === codexId)
       append(group.id, {
         at: now(),
         kind: 'system',
         from: 'system',
-        text: CODEX_ROUNDTRIP_PAUSE_TEXT + '（' + (member?.label?.trim() || shortId(codexId)) + '）',
+        text: codexRoundtripPauseText(cap) + '（' + (member?.label?.trim() || shortId(codexId)) + '）',
       })
-      deps.log('外部成员往返闸暂停', { id: group.id, member: codexId, count: gate.count })
+      deps.log('外部成员往返闸暂停', { id: group.id, member: codexId, count: gate.count, cap })
     }
     codexGates.set(key, gate)
   }
@@ -851,7 +904,7 @@ export function createGroups(deps: GroupsDeps) {
   ): Promise<{ ok: boolean; message?: string }> => {
     if (member.kind === 'codex') {
       if (deps.deliverCodex === undefined) return { ok: false, message: 'Codex 接入未启用（缺 deliverCodex）。' }
-      return deps.deliverCodex(group.id, member, text)
+      return deps.deliverCodex(group.id, member, text, { mergeWaitMs: mergeWaitOf(group) })
     }
     return deps.deliver(member.sessionId, text)
   }
@@ -1325,6 +1378,76 @@ export function createGroups(deps: GroupsDeps) {
           (level === 'item' ? '（命令逐条进群，刷屏会回来；历史条目不清）' : '（正常命令不再进群，细节去看账）'),
       })
       return { ok: true, group, level }
+    },
+
+    /**
+     * 防烧闸参数（2026-12-09，203 放宽防烧闸）：群 meta `codexRoundCap` 与 `codexMergeWaitMs`。
+     *
+     * 口径（用户 2026-12-09 02:1x 拍板）：往返闸原本写死 6 次就暂停，正常协作被砍太早 ⇒ 上限改可配、
+     * 缺省 20；合并最长等待 30s 保持不变但也可配。**合并绝不吞**语义不变（transport 的桶照旧不丢消息）。
+     * 落盘随群记录走 + 写一条 system 审计（看得出谁把闸放宽到多少）；历史条目一条不清。
+     * roundCap 变了 ⇒ 本群闸计数清零（新上限立即生效，不然旧计数会按旧上限立刻触发）。
+     */
+    setCodexGuard(input: { id: string; roundCap?: number; mergeWaitMs?: number }): {
+      ok: boolean
+      group?: GroupRecord
+      roundCap?: number
+      mergeWaitMs?: number
+      message?: string
+    } {
+      const alive = live(input.id)
+      if (alive.group === undefined) return { ok: false, message: alive.message }
+      const group = alive.group
+      const hasCap = input.roundCap !== undefined
+      const hasWait = input.mergeWaitMs !== undefined
+      if (!hasCap && !hasWait) {
+        return {
+          ok: false,
+          message: '至少给一个：roundCap（往返闸上限 ' + CODEX_ROUNDTRIP_CAP_MIN + '~' + CODEX_ROUNDTRIP_CAP_MAX +
+            '，缺省 ' + CODEX_ROUNDTRIP_CAP_DEFAULT + '）/ mergeWaitMs（合并最长等待 ' + CODEX_MERGE_WAIT_MIN + '~' +
+            CODEX_MERGE_WAIT_MAX + 'ms，缺省 ' + CODEX_MERGE_WAIT_DEFAULT + '）。',
+        }
+      }
+      let roundCap: number | undefined
+      if (hasCap) {
+        const raw = Number(input.roundCap)
+        if (!Number.isFinite(raw) || raw < CODEX_ROUNDTRIP_CAP_MIN || raw > CODEX_ROUNDTRIP_CAP_MAX) {
+          return { ok: false, message: 'roundCap 只认 ' + CODEX_ROUNDTRIP_CAP_MIN + '~' + CODEX_ROUNDTRIP_CAP_MAX + '（缺省 ' + CODEX_ROUNDTRIP_CAP_DEFAULT + '）。' }
+        }
+        roundCap = Math.round(raw)
+      }
+      let mergeWaitMs: number | undefined
+      if (hasWait) {
+        const raw = Number(input.mergeWaitMs)
+        if (!Number.isFinite(raw) || raw < CODEX_MERGE_WAIT_MIN || raw > CODEX_MERGE_WAIT_MAX) {
+          return { ok: false, message: 'mergeWaitMs 只认 ' + CODEX_MERGE_WAIT_MIN + '~' + CODEX_MERGE_WAIT_MAX + 'ms（缺省 ' + CODEX_MERGE_WAIT_DEFAULT + '）。' }
+        }
+        mergeWaitMs = Math.round(raw)
+      }
+      const beforeCap = roundCapOf(group)
+      const beforeWait = mergeWaitOf(group)
+      const capChanged = roundCap !== undefined && roundCap !== beforeCap
+      const waitChanged = mergeWaitMs !== undefined && mergeWaitMs !== beforeWait
+      if (!capChanged && !waitChanged) {
+        // 值没变：不写盘、不刷审计（重复调同一个数不该把群记录刷满）
+        return { ok: true, group, roundCap: beforeCap, mergeWaitMs: beforeWait }
+      }
+      if (roundCap !== undefined) group.codexRoundCap = roundCap
+      if (mergeWaitMs !== undefined) group.codexMergeWaitMs = mergeWaitMs
+      group.updatedAt = now()
+      if (!save(group)) return { ok: false, message: '防烧闸参数没写进去（目录不可写）。' }
+      if (capChanged) resetCodexGates(group)
+      const parts: string[] = []
+      if (capChanged) parts.push('往返上限：' + beforeCap + ' → ' + roundCap)
+      if (waitChanged) parts.push('合并最长等待：' + beforeWait + 'ms → ' + mergeWaitMs + 'ms')
+      append(group.id, {
+        at: now(),
+        kind: 'system',
+        from: 'system',
+        text: '【Codex 防烧闸】' + parts.join('；') +
+          '（user 消息仍重置计数；合并绝不吞语义不变）',
+      })
+      return { ok: true, group, roundCap: roundCapOf(group), mergeWaitMs: mergeWaitOf(group) }
     },
 
     /**

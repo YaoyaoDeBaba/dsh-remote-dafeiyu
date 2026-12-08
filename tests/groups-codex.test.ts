@@ -5,7 +5,7 @@
  * · 规则1 hub-and-spoke：codex 出站强制改投群主（即使 to=别人）；入站只在群主/用户点名时投；
  * · 修正①：DSH-DSH 路由**一字不改**（默认回群主、成员↔成员 60s 冷却、群主豁免）——回归判据；
  * · 修正②：codex 投递对无 60s 冷却（合并桶在 transport，这里只验不冷却）；
- * · 规则2 往返闸：连续 agent↔agent 6 次暂停 + system 记录；user 消息重置恢复；
+ * · 规则2 往返闸（203 放宽可配）：默认上限 20 次，连续 agent↔agent 达上限暂停 + system 记录带上限值；user 消息重置恢复；
  * · inviteCodex 成员模型落盘 + 名单〔外部codex〕标记 + 信封带 gid/公告。
  * 全程假 deliver/deliverCodex + 假时钟，不起进程。
  */
@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import {
   createGroups,
-  CODEX_ROUNDTRIP_PAUSE_TEXT,
+  codexRoundtripPauseText,
   CODEX_HUB_REWRITE_TEXT,
   CODEX_QUEUE_LOCKED_TEXT,
   CODEX_ROSTER_TAG,
@@ -101,24 +101,50 @@ test('修正②：codex 投递对无 60s 冷却——群主连发两条都立刻
   } finally { rmSync(h.dir, { recursive: true, force: true }) }
 })
 
-test('规则2：往返闸——owner↔codex 连续 6 次 agent 投递后暂停 + system 记录，第 7 次被拦', async () => {
+test('规则2：往返闸默认上限 20——owner↔codex 连续 20 腿后暂停 + system 记录带「20」，下一次被拦', async () => {
   const h = harness()
   try {
     const id = h.groups.create({ name: '联调', me: 'session-lead', members: ['session-a'] }).group!.id
     await h.groups.inviteCodex({ id, threadId: 'th1', cwd: 'D:/proj', label: 'Codex 外援' })
     h.codexSent.length = 0
-    // 3 个往返 = 6 腿（owner→codex 与 codex→owner 各 3）
-    for (let i = 0; i < 3; i++) {
+    // 10 个往返 = 20 腿（owner→codex 与 codex→owner 各 10）——203：默认上限从 6 放宽到 20
+    for (let i = 0; i < 10; i++) {
       await h.groups.post({ id, from: 'session-lead', text: '派活' + i, targets: ['codex-th1'], kind: 'agent' })
       await h.groups.post({ id, from: 'codex-th1', text: '回报' + i, kind: 'agent' })
     }
-    assert.equal(h.codexSent.length, 3, '前 3 次 owner→codex 都投了')
+    assert.equal(h.codexSent.length, 10, '前 10 次 owner→codex 全投（旧上限 6 时第 4 次就该被拦）')
     const sys = h.groups.read({ id }).messages!.filter((m) => m.kind === 'system')
-    assert.ok(sys.some((m) => m.text.includes(CODEX_ROUNDTRIP_PAUSE_TEXT)), '达 6 次要写暂停 system 记录')
-    // 第 7 次 owner→codex 被拦
+    const pause = sys.find((m) => m.text.includes('外部成员往返已暂停'))
+    assert.ok(pause, '达 20 腿要写暂停 system 记录')
+    assert.ok(pause!.text.includes(codexRoundtripPauseText(20)), '文案按当前上限生成')
+    assert.ok(pause!.text.includes('连续 20 次'), '暂停文案要带当前上限值：' + pause!.text)
+    // 第 21 腿 owner→codex 被拦
     const blocked = await h.groups.post({ id, from: 'session-lead', text: '再派', targets: ['codex-th1'], kind: 'agent' })
-    assert.equal(h.codexSent.length, 3, '暂停后不再向 codex 投递')
-    assert.ok(blocked.failed?.some((f) => f.sessionId === 'codex-th1' && String(f.message).includes(CODEX_ROUNDTRIP_PAUSE_TEXT)), '被拦要报中文原因')
+    assert.equal(h.codexSent.length, 10, '暂停后不再向 codex 投递')
+    assert.ok(blocked.failed?.some((f) => f.sessionId === 'codex-th1' && String(f.message).includes('连续 20 次')), '被拦要报中文原因（含上限）')
+  } finally { rmSync(h.dir, { recursive: true, force: true }) }
+})
+
+test('规则2：群 meta codexRoundCap 覆盖默认——设 4 则 4 腿即暂停，改值重置计数', async () => {
+  const h = harness()
+  try {
+    const id = h.groups.create({ name: '联调', me: 'session-lead', members: ['session-a'] }).group!.id
+    await h.groups.inviteCodex({ id, threadId: 'th1', cwd: 'D:/proj' })
+    const set = h.groups.setCodexGuard({ id, roundCap: 4 })
+    assert.equal(set.ok, true)
+    h.codexSent.length = 0
+    for (let i = 0; i < 2; i++) {
+      await h.groups.post({ id, from: 'session-lead', text: '派' + i, targets: ['codex-th1'], kind: 'agent' })
+      await h.groups.post({ id, from: 'codex-th1', text: '回' + i, kind: 'agent' })
+    }
+    const blocked = await h.groups.post({ id, from: 'session-lead', text: '再派', targets: ['codex-th1'], kind: 'agent' })
+    assert.equal(h.codexSent.length, 2, '按 meta 的 4 腿就停，不再按默认 20')
+    assert.ok(blocked.failed?.some((f) => String(f.message).includes('连续 4 次')), '拦人文案用 meta 值')
+    // 改上限 ⇒ 计数清零、按新值继续（不用等 user 消息）
+    h.groups.setCodexGuard({ id, roundCap: 8 })
+    const resumed = await h.groups.post({ id, from: 'session-lead', text: '继续', targets: ['codex-th1'], kind: 'agent' })
+    assert.equal(h.codexSent.length, 3, '上调上限后立即恢复投递')
+    assert.equal(resumed.failed?.length ?? 0, 0)
   } finally { rmSync(h.dir, { recursive: true, force: true }) }
 })
 
@@ -127,7 +153,8 @@ test('规则2：user 消息重置往返闸，恢复向 codex 投递', async () =
   try {
     const id = h.groups.create({ name: '联调', me: 'session-lead', members: ['session-a'] }).group!.id
     await h.groups.inviteCodex({ id, threadId: 'th1', cwd: 'D:/proj' })
-    for (let i = 0; i < 3; i++) {
+    h.groups.setCodexGuard({ id, roundCap: 4 })
+    for (let i = 0; i < 2; i++) {
       await h.groups.post({ id, from: 'session-lead', text: '派' + i, targets: ['codex-th1'], kind: 'agent' })
       await h.groups.post({ id, from: 'codex-th1', text: '回' + i, kind: 'agent' })
     }

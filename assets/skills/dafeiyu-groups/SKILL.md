@@ -127,10 +127,13 @@ description: 用「肥鱼拉群」把几个顶层会话放进一个群互相同�
   **入站只在被群主/用户点名时投递**，普通 DSH 成员 `to`=codex 会被摘掉。整群流不喂给它。
   > 这条**只约束外部 codex 成员**；DSH 成员之间维持现状（默认回群主、允许 1对1、成员↔成员 60s 冷却、群主豁免）。
 - **无冷却、消息合并、绝不吞**：codex 投递对没有 60s 冷却。每 (群, codex成员) 一个出站桶：
-  turn 空闲→短窗口合并成一次 `turn/start`；turn 运行中→累积，回合结束或最长 30s 合并成**一条 `turn/steer`**。任何消息不丢。
+  turn 空闲→短窗口合并成一次 `turn/start`；turn 运行中→累积，回合结束或最长等待（缺省 **30s**，群 meta
+  `codexMergeWaitMs` 可配 0~120000）合并成**一条 `turn/steer`**。任何消息不丢。
   queue 模式同样合并：窗口内攒成**一条 queue 消息**再递（绝不吞）。
-- **往返闸（防烧额度）**：同一群同一 codex 成员，连续 agent↔agent 往返达 **6 次**且期间无 user 消息 →
-  停止向 codex 投递并写 system 记录「外部成员往返已暂停（防烧额度），用户再 @ 可恢复」；**user 消息重置计数并恢复**。
+- **往返闸（防烧额度，203 起可配）**：同一群同一 codex 成员，连续 agent↔agent 往返达本群上限
+  `codexRoundCap`（**缺省 20**，范围 1~200；原写死 6）且期间无 user 消息 → 停止向 codex 投递并写
+  system 记录「外部成员往返已暂停（防烧额度：连续 N 次无用户介入），用户再 @ 可恢复」；**user 消息重置计数并恢复**。
+  调松紧用 `group_codex_guard(groupId, roundCap?, mergeWaitMs?)`：写群 meta ＋一条 system 审计，改 roundCap 会清零本群计数。
 - **叫停**：`group_interrupt(groupId, memberId)` 直接 `turn/interrupt`（有跑飞命令顺手 `command/exec/terminate`）。
   **无需二次确认**——用户在手机远程指挥群主，够不到确认面。面板里右键外部成员也有「叫停当前回合」。
   **queue 只递话成员会被拒**（桌面持有线程，外部不可控），面板置灰标原因。

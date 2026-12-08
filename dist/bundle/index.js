@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.202" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.203" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -38329,8 +38329,15 @@ var MAX_ANNOUNCEMENT_CHARS = 500;
 var ANNOUNCEMENT_BRIEF_CHARS = 60;
 var ANNOUNCEMENT_BRIEF_HINT = "\u2026\u2026\uFF08\u5B8C\u6574\u516C\u544A\u89C1 group_read\uFF09";
 var MAX_DISPATCH_TARGETS = 5;
-var CODEX_ROUNDTRIP_LIMIT = 6;
-var CODEX_ROUNDTRIP_PAUSE_TEXT = "\u5916\u90E8\u6210\u5458\u5F80\u8FD4\u5DF2\u6682\u505C\uFF08\u9632\u70E7\u989D\u5EA6\uFF09\uFF0C\u7528\u6237\u518D @ \u53EF\u6062\u590D";
+var CODEX_ROUNDTRIP_CAP_DEFAULT = 20;
+var CODEX_ROUNDTRIP_CAP_MIN = 1;
+var CODEX_ROUNDTRIP_CAP_MAX = 200;
+var CODEX_MERGE_WAIT_DEFAULT = 3e4;
+var CODEX_MERGE_WAIT_MIN = 0;
+var CODEX_MERGE_WAIT_MAX = 12e4;
+function codexRoundtripPauseText(cap) {
+  return "\u5916\u90E8\u6210\u5458\u5F80\u8FD4\u5DF2\u6682\u505C\uFF08\u9632\u70E7\u989D\u5EA6\uFF1A\u8FDE\u7EED " + cap + " \u6B21\u65E0\u7528\u6237\u4ECB\u5165\uFF09\uFF0C\u7528\u6237\u518D @ \u53EF\u6062\u590D";
+}
 var CODEX_HUB_REWRITE_TEXT = "\u5916\u90E8\u6210\u5458\u51FA\u7AD9\u5DF2\u6309 hub-and-spoke \u5F3A\u5236\u6539\u6295\u7FA4\u4E3B";
 var CODEX_ROSTER_TAG = "\u3014\u5916\u90E8codex\u3015";
 var CODEX_QUEUE_LOCKED_TEXT = "\u684C\u9762\u6301\u6709\u7EBF\u7A0B\uFF0C\u5916\u90E8\u4E0D\u53EF\u63A7\uFF08queue \u53EA\u9012\u8BDD\u6A21\u5F0F\uFF09";
@@ -38418,7 +38425,10 @@ function readGroup(dir, id) {
       // 旧群文件没有 announcement：判类型 + 判空，读不到就当没有公告（不写空字段）
       ...typeof parsed.announcement === "string" && parsed.announcement.trim() !== "" ? { announcement: normalizeAnnouncement(parsed.announcement) } : {},
       // 观测档位（201）：只认这两个值；旧群文件没有/写坏 ⇒ 不带字段 ⇒ 调用方按 turn 缺省处理
-      ...parsed.codexObserve === "turn" || parsed.codexObserve === "item" ? { codexObserve: parsed.codexObserve } : {}
+      ...parsed.codexObserve === "turn" || parsed.codexObserve === "item" ? { codexObserve: parsed.codexObserve } : {},
+      // 防烧闸参数（203）：范围外的值当没写过（宁可用缺省，也不把坏 meta 当真上限）
+      ...typeof parsed.codexRoundCap === "number" && Number.isFinite(parsed.codexRoundCap) && parsed.codexRoundCap >= CODEX_ROUNDTRIP_CAP_MIN && parsed.codexRoundCap <= CODEX_ROUNDTRIP_CAP_MAX ? { codexRoundCap: Math.round(parsed.codexRoundCap) } : {},
+      ...typeof parsed.codexMergeWaitMs === "number" && Number.isFinite(parsed.codexMergeWaitMs) && parsed.codexMergeWaitMs >= CODEX_MERGE_WAIT_MIN && parsed.codexMergeWaitMs <= CODEX_MERGE_WAIT_MAX ? { codexMergeWaitMs: Math.round(parsed.codexMergeWaitMs) } : {}
     };
   } catch {
     return void 0;
@@ -38584,6 +38594,14 @@ function unavailableNotice(group, reason) {
 }
 function createGroups(deps) {
   const now = deps.now ?? (() => Date.now());
+  const roundCapOf = (group) => {
+    const cap = group.codexRoundCap;
+    return typeof cap === "number" && Number.isFinite(cap) ? cap : CODEX_ROUNDTRIP_CAP_DEFAULT;
+  };
+  const mergeWaitOf = (group) => {
+    const wait4 = group.codexMergeWaitMs;
+    return typeof wait4 === "number" && Number.isFinite(wait4) ? wait4 : CODEX_MERGE_WAIT_DEFAULT;
+  };
   const titleOf = deps.titleOf;
   imagesRoot = path18.join(deps.dir, "images");
   const save = (group) => {
@@ -38622,12 +38640,12 @@ function createGroups(deps) {
       if (targetMember.kind === "codex") {
         const gate = codexGates.get(group.id + "|" + target);
         if (gate?.paused === true) {
-          out.push({ sessionId: target, ok: false, message: CODEX_ROUNDTRIP_PAUSE_TEXT });
+          out.push({ sessionId: target, ok: false, message: codexRoundtripPauseText(gate.cap || roundCapOf(group)) });
           continue;
         }
         const briefCodex = group.briefed?.[target] !== void 0;
         const bodyCodex = raw ? text2 : deliveryText(group, from, text2, targets, titleOf, target, briefCodex, sectionReady);
-        const resultCodex = deps.deliverCodex === void 0 ? { ok: false, message: "Codex \u63A5\u5165\u672A\u542F\u7528\uFF08\u7F3A deliverCodex\uFF09\uFF0C\u5916\u90E8\u6210\u5458\u6295\u9012\u4E0D\u4E86\u3002" } : await deps.deliverCodex(group.id, targetMember, bodyCodex).catch((error62) => ({
+        const resultCodex = deps.deliverCodex === void 0 ? { ok: false, message: "Codex \u63A5\u5165\u672A\u542F\u7528\uFF08\u7F3A deliverCodex\uFF09\uFF0C\u5916\u90E8\u6210\u5458\u6295\u9012\u4E0D\u4E86\u3002" } : await deps.deliverCodex(group.id, targetMember, bodyCodex, { mergeWaitMs: mergeWaitOf(group) }).catch((error62) => ({
           ok: false,
           message: String(error62?.message ?? error62)
         }));
@@ -38691,19 +38709,21 @@ function createGroups(deps) {
   const codexGates = /* @__PURE__ */ new Map();
   const bumpCodexRoundtrip = (group, codexId) => {
     const key = group.id + "|" + codexId;
-    const gate = codexGates.get(key) ?? { count: 0, paused: false };
+    const cap = roundCapOf(group);
+    const gate = codexGates.get(key) ?? { count: 0, paused: false, cap };
     if (gate.paused) return;
+    gate.cap = cap;
     gate.count += 1;
-    if (gate.count >= CODEX_ROUNDTRIP_LIMIT) {
+    if (gate.count >= cap) {
       gate.paused = true;
       const member = group.members.find((row) => row.sessionId === codexId);
       append(group.id, {
         at: now(),
         kind: "system",
         from: "system",
-        text: CODEX_ROUNDTRIP_PAUSE_TEXT + "\uFF08" + (member?.label?.trim() || shortId2(codexId)) + "\uFF09"
+        text: codexRoundtripPauseText(cap) + "\uFF08" + (member?.label?.trim() || shortId2(codexId)) + "\uFF09"
       });
-      deps.log("\u5916\u90E8\u6210\u5458\u5F80\u8FD4\u95F8\u6682\u505C", { id: group.id, member: codexId, count: gate.count });
+      deps.log("\u5916\u90E8\u6210\u5458\u5F80\u8FD4\u95F8\u6682\u505C", { id: group.id, member: codexId, count: gate.count, cap });
     }
     codexGates.set(key, gate);
   };
@@ -38715,7 +38735,7 @@ function createGroups(deps) {
   const deliverToMember = async (group, member, text2) => {
     if (member.kind === "codex") {
       if (deps.deliverCodex === void 0) return { ok: false, message: "Codex \u63A5\u5165\u672A\u542F\u7528\uFF08\u7F3A deliverCodex\uFF09\u3002" };
-      return deps.deliverCodex(group.id, member, text2);
+      return deps.deliverCodex(group.id, member, text2, { mergeWaitMs: mergeWaitOf(group) });
     }
     return deps.deliver(member.sessionId, text2);
   };
@@ -39109,6 +39129,65 @@ function createGroups(deps) {
         text: "Codex \u89C2\u6D4B\u6863\u4F4D\uFF1A\u300C" + before + "\u300D\u2192\u300C" + level + "\u300D" + (level === "item" ? "\uFF08\u547D\u4EE4\u9010\u6761\u8FDB\u7FA4\uFF0C\u5237\u5C4F\u4F1A\u56DE\u6765\uFF1B\u5386\u53F2\u6761\u76EE\u4E0D\u6E05\uFF09" : "\uFF08\u6B63\u5E38\u547D\u4EE4\u4E0D\u518D\u8FDB\u7FA4\uFF0C\u7EC6\u8282\u53BB\u770B\u8D26\uFF09")
       });
       return { ok: true, group, level };
+    },
+    /**
+     * 防烧闸参数（2026-12-09，203 放宽防烧闸）：群 meta `codexRoundCap` 与 `codexMergeWaitMs`。
+     *
+     * 口径（用户 2026-12-09 02:1x 拍板）：往返闸原本写死 6 次就暂停，正常协作被砍太早 ⇒ 上限改可配、
+     * 缺省 20；合并最长等待 30s 保持不变但也可配。**合并绝不吞**语义不变（transport 的桶照旧不丢消息）。
+     * 落盘随群记录走 + 写一条 system 审计（看得出谁把闸放宽到多少）；历史条目一条不清。
+     * roundCap 变了 ⇒ 本群闸计数清零（新上限立即生效，不然旧计数会按旧上限立刻触发）。
+     */
+    setCodexGuard(input2) {
+      const alive = live(input2.id);
+      if (alive.group === void 0) return { ok: false, message: alive.message };
+      const group = alive.group;
+      const hasCap = input2.roundCap !== void 0;
+      const hasWait = input2.mergeWaitMs !== void 0;
+      if (!hasCap && !hasWait) {
+        return {
+          ok: false,
+          message: "\u81F3\u5C11\u7ED9\u4E00\u4E2A\uFF1AroundCap\uFF08\u5F80\u8FD4\u95F8\u4E0A\u9650 " + CODEX_ROUNDTRIP_CAP_MIN + "~" + CODEX_ROUNDTRIP_CAP_MAX + "\uFF0C\u7F3A\u7701 " + CODEX_ROUNDTRIP_CAP_DEFAULT + "\uFF09/ mergeWaitMs\uFF08\u5408\u5E76\u6700\u957F\u7B49\u5F85 " + CODEX_MERGE_WAIT_MIN + "~" + CODEX_MERGE_WAIT_MAX + "ms\uFF0C\u7F3A\u7701 " + CODEX_MERGE_WAIT_DEFAULT + "\uFF09\u3002"
+        };
+      }
+      let roundCap;
+      if (hasCap) {
+        const raw = Number(input2.roundCap);
+        if (!Number.isFinite(raw) || raw < CODEX_ROUNDTRIP_CAP_MIN || raw > CODEX_ROUNDTRIP_CAP_MAX) {
+          return { ok: false, message: "roundCap \u53EA\u8BA4 " + CODEX_ROUNDTRIP_CAP_MIN + "~" + CODEX_ROUNDTRIP_CAP_MAX + "\uFF08\u7F3A\u7701 " + CODEX_ROUNDTRIP_CAP_DEFAULT + "\uFF09\u3002" };
+        }
+        roundCap = Math.round(raw);
+      }
+      let mergeWaitMs;
+      if (hasWait) {
+        const raw = Number(input2.mergeWaitMs);
+        if (!Number.isFinite(raw) || raw < CODEX_MERGE_WAIT_MIN || raw > CODEX_MERGE_WAIT_MAX) {
+          return { ok: false, message: "mergeWaitMs \u53EA\u8BA4 " + CODEX_MERGE_WAIT_MIN + "~" + CODEX_MERGE_WAIT_MAX + "ms\uFF08\u7F3A\u7701 " + CODEX_MERGE_WAIT_DEFAULT + "\uFF09\u3002" };
+        }
+        mergeWaitMs = Math.round(raw);
+      }
+      const beforeCap = roundCapOf(group);
+      const beforeWait = mergeWaitOf(group);
+      const capChanged = roundCap !== void 0 && roundCap !== beforeCap;
+      const waitChanged = mergeWaitMs !== void 0 && mergeWaitMs !== beforeWait;
+      if (!capChanged && !waitChanged) {
+        return { ok: true, group, roundCap: beforeCap, mergeWaitMs: beforeWait };
+      }
+      if (roundCap !== void 0) group.codexRoundCap = roundCap;
+      if (mergeWaitMs !== void 0) group.codexMergeWaitMs = mergeWaitMs;
+      group.updatedAt = now();
+      if (!save(group)) return { ok: false, message: "\u9632\u70E7\u95F8\u53C2\u6570\u6CA1\u5199\u8FDB\u53BB\uFF08\u76EE\u5F55\u4E0D\u53EF\u5199\uFF09\u3002" };
+      if (capChanged) resetCodexGates(group);
+      const parts = [];
+      if (capChanged) parts.push("\u5F80\u8FD4\u4E0A\u9650\uFF1A" + beforeCap + " \u2192 " + roundCap);
+      if (waitChanged) parts.push("\u5408\u5E76\u6700\u957F\u7B49\u5F85\uFF1A" + beforeWait + "ms \u2192 " + mergeWaitMs + "ms");
+      append(group.id, {
+        at: now(),
+        kind: "system",
+        from: "system",
+        text: "\u3010Codex \u9632\u70E7\u95F8\u3011" + parts.join("\uFF1B") + "\uFF08user \u6D88\u606F\u4ECD\u91CD\u7F6E\u8BA1\u6570\uFF1B\u5408\u5E76\u7EDD\u4E0D\u541E\u8BED\u4E49\u4E0D\u53D8\uFF09"
+      });
+      return { ok: true, group, roundCap: roundCapOf(group), mergeWaitMs: mergeWaitOf(group) };
     },
     /**
      * 头像积分记账（2026-11-25 需求④）：**每个 agent 60 积分**，记在本群目录的 `avatar-budget.json`。
@@ -40511,7 +40590,7 @@ function buildCodexGroupTools(codex, log) {
   return [
     {
       name: "group_invite_codex",
-      description: "\u628A\u5916\u90E8 Codex \u7EBF\u7A0B\u62C9\u8FDB\u7FA4\u5F53\u6210\u5458\u3002**\u9ED8\u8BA4\u5DE5\u4F5C\u6D41 C\uFF1A\u4E0D\u7ED9 threadId \u76F4\u63A5\u7FA4\u6D3E\u65B0\u7EBF\u7A0B**\uFF08thread/start \u9884\u58F0\u660E sandbox=workspace-write \u9650\u5B9A cwd\u3001approval_policy=never\uFF1B\u53EF\u53EB\u505C/\u76F4\u64AD\uFF0C\u5BA1\u6279\u6865\u6309 cwd \u8FB9\u754C\u81EA\u52A8\u7B54\u5E76\u5199 system \u5BA1\u8BA1\uFF0C\u4E0D\u4EA4\u4E92\u5F0F\u95EE\u7528\u6237\uFF09\u3002\u7ED9\u4E86 threadId \u5C31 resume\uFF08\u684C\u9762\u6B63\u5360\u7528\u62A5 active writer \u4E2D\u6587\u9519\u2014\u2014\u6539 mode=queue \u6216\u65B0\u5EFA\u7EBF\u7A0B\uFF09\u3002mode=queue\uFF1D\u684C\u9762\u6301\u9501\u65E7\u7EBF\u7A0B\u53EA\u9012\u8BDD\uFF1A\u5408\u5E76\u540E\u4E00\u6761 codex queue \u6D88\u606F\uFF0C\u53EB\u505C/\u76F4\u64AD/\u5BA1\u6279\u6865\u4E0D\u53EF\u7528\uFF08\u684C\u9762\u6301\u6709\u7EBF\u7A0B\uFF0C\u5916\u90E8\u4E0D\u53EF\u63A7\uFF09\uFF0C\u770B\u8D26\u7528 group_codex_items\u3002\u5916\u90E8\u6210\u5458\u4E25\u683C hub-and-spoke\uFF1A\u51FA\u7AD9\u4E00\u5F8B\u53EA\u6295\u7FA4\u4E3B\uFF0C\u5165\u7AD9\u53EA\u5728\u88AB\u7FA4\u4E3B/\u7528\u6237\u70B9\u540D\u65F6\u6295\u9012\uFF1B\u65E0 60s \u51B7\u5374\uFF0C\u6D88\u606F\u5408\u5E76\u7EDD\u4E0D\u541E\uFF1B\u8FDE\u7EED agent\u2194agent \u5F80\u8FD4 6 \u6B21\u81EA\u52A8\u6682\u505C\uFF08\u7528\u6237\u518D @ \u6062\u590D\uFF09\u3002199 \u9ED8\u8BA4\u4E0D\u9884\u7F6E\u751F\u4EA7\u7EBF\u7A0B\u3002",
+      description: "\u628A\u5916\u90E8 Codex \u7EBF\u7A0B\u62C9\u8FDB\u7FA4\u5F53\u6210\u5458\u3002**\u9ED8\u8BA4\u5DE5\u4F5C\u6D41 C\uFF1A\u4E0D\u7ED9 threadId \u76F4\u63A5\u7FA4\u6D3E\u65B0\u7EBF\u7A0B**\uFF08thread/start \u9884\u58F0\u660E sandbox=workspace-write \u9650\u5B9A cwd\u3001approval_policy=never\uFF1B\u53EF\u53EB\u505C/\u76F4\u64AD\uFF0C\u5BA1\u6279\u6865\u6309 cwd \u8FB9\u754C\u81EA\u52A8\u7B54\u5E76\u5199 system \u5BA1\u8BA1\uFF0C\u4E0D\u4EA4\u4E92\u5F0F\u95EE\u7528\u6237\uFF09\u3002\u7ED9\u4E86 threadId \u5C31 resume\uFF08\u684C\u9762\u6B63\u5360\u7528\u62A5 active writer \u4E2D\u6587\u9519\u2014\u2014\u6539 mode=queue \u6216\u65B0\u5EFA\u7EBF\u7A0B\uFF09\u3002mode=queue\uFF1D\u684C\u9762\u6301\u9501\u65E7\u7EBF\u7A0B\u53EA\u9012\u8BDD\uFF1A\u5408\u5E76\u540E\u4E00\u6761 codex queue \u6D88\u606F\uFF0C\u53EB\u505C/\u76F4\u64AD/\u5BA1\u6279\u6865\u4E0D\u53EF\u7528\uFF08\u684C\u9762\u6301\u6709\u7EBF\u7A0B\uFF0C\u5916\u90E8\u4E0D\u53EF\u63A7\uFF09\uFF0C\u770B\u8D26\u7528 group_codex_items\u3002\u5916\u90E8\u6210\u5458\u4E25\u683C hub-and-spoke\uFF1A\u51FA\u7AD9\u4E00\u5F8B\u53EA\u6295\u7FA4\u4E3B\uFF0C\u5165\u7AD9\u53EA\u5728\u88AB\u7FA4\u4E3B/\u7528\u6237\u70B9\u540D\u65F6\u6295\u9012\uFF1B\u65E0 60s \u51B7\u5374\uFF0C\u6D88\u606F\u5408\u5E76\u7EDD\u4E0D\u541E\uFF1B\u8FDE\u7EED agent\u2194agent \u5F80\u8FD4\u8FBE\u672C\u7FA4\u4E0A\u9650\uFF08\u7F3A\u7701 20\uFF0Cgroup_codex_guard \u53EF\u8C03\uFF09\u81EA\u52A8\u6682\u505C\uFF08\u7528\u6237\u518D @ \u6062\u590D\uFF09\u3002199 \u9ED8\u8BA4\u4E0D\u9884\u7F6E\u751F\u4EA7\u7EBF\u7A0B\u3002",
       parameters: {
         type: "object",
         properties: {
@@ -40657,6 +40736,50 @@ function buildCodexGroupTools(codex, log) {
         if (level !== "turn" && level !== "item") return JSON.stringify({ ok: false, message: "level \u53EA\u8BA4 turn\uFF08\u9ED8\u8BA4\u964D\u566A\u6863\uFF09/ item\uFF08199 \u65E7\u5168\u91CF\u6863\uFF09\u3002" });
         const result2 = await codex.setCodexObserve({ groupId: asString(input2.groupId), level });
         log("\u5207 Codex \u89C2\u6D4B\u6863\u4F4D", { ok: String(result2.ok), level });
+        return JSON.stringify(result2);
+      }
+    },
+    {
+      name: "group_codex_guard",
+      description: "\u8C03\u672C\u7FA4\u5916\u90E8 Codex \u6210\u5458\u7684\u9632\u70E7\u95F8\uFF08\u653E\u5BBD/\u6536\u7D27\uFF0C203\uFF09\u3002roundCap\uFF1D\u5F80\u8FD4\u95F8\u4E0A\u9650\uFF1A\u540C\u4E00 codex \u6210\u5458\u8FDE\u7EED agent\u2194agent \u6295\u9012\u8FBE\u8FD9\u4E48\u591A\u6B21\u4E14\u671F\u95F4\u65E0 user \u6D88\u606F\u5C31\u6682\u505C\uFF081~200\uFF0C\u7F3A\u7701 20\uFF1B\u539F\u5199\u6B7B 6 \u592A\u65E9\uFF09\uFF1BmergeWaitMs\uFF1D\u5408\u5E76\u6700\u957F\u7B49\u5F85\uFF1A\u56DE\u5408\u8FD0\u884C\u4E2D\u7D2F\u79EF\u7684\u7FA4\u6D88\u606F\u6700\u591A\u7B49\u8FD9\u4E48\u4E45\u5C31\u5408\u5E76\u6210**\u4E00\u6761 steer**\uFF080~120000ms\uFF0C\u7F3A\u7701 30000\uFF09\u3002\u5199\u7FA4 meta \uFF0B\u4E00\u6761 system \u5BA1\u8BA1\u8BB0\u5F55\uFF1B\u6539 roundCap \u4F1A\u91CD\u7F6E\u672C\u7FA4\u8BA1\u6570\uFF08\u65B0\u4E0A\u9650\u7ACB\u5373\u751F\u6548\uFF09\uFF1Buser \u6D88\u606F\u4ECD\u91CD\u7F6E\u8BA1\u6570\uFF1B**\u5408\u5E76\u7EDD\u4E0D\u541E**\u8BED\u4E49\u4E0D\u53D8\uFF08\u6876\u91CC\u6D88\u606F\u4E00\u6761\u4E0D\u4E22\uFF09\u3002\u53EA\u4F20\u4E00\u4E2A\u53C2\u6570\u65F6\u53E6\u4E00\u4E2A\u4FDD\u6301\u4E0D\u53D8\uFF1B\u60F3\u77E5\u9053\u5F53\u524D\u503C\u7528 group_list / group_read\uFF08system \u5BA1\u8BA1\u91CC\u4E5F\u6709\uFF09\u3002",
+      parameters: {
+        type: "object",
+        properties: {
+          groupId: { type: "string", description: "\u7FA4 id\u3002" },
+          roundCap: { type: "integer", minimum: 1, maximum: 200, description: "\u5F80\u8FD4\u95F8\u4E0A\u9650\uFF081~200\uFF09\uFF0C\u7F3A\u7701 20\u3002" },
+          mergeWaitMs: { type: "integer", minimum: 0, maximum: 12e4, description: "\u5408\u5E76\u6700\u957F\u7B49\u5F85\u6BEB\u79D2\uFF080~120000\uFF09\uFF0C\u7F3A\u7701 30000\u3002" }
+        },
+        required: ["groupId"]
+      },
+      output: OUT3,
+      timeoutMs: 15e3,
+      async execute(args) {
+        const input2 = args ?? {};
+        if (codex === void 0) return JSON.stringify({ ok: false, message: "Codex \u63A5\u5165\u57DF\u6CA1\u8D77\u6765\uFF0C\u6539\u4E0D\u4E86\u9632\u70E7\u95F8\u3002" });
+        if (codex.setCodexGuard === void 0) return JSON.stringify({ ok: false, message: "\u8FD9\u4E2A Codex \u6865\u6CA1\u6709\u9632\u70E7\u95F8\u53E3\uFF08\u65E7\u7248\u672C\uFF09\uFF0C\u5148\u5347\u7EA7\u63D2\u4EF6\u3002" });
+        const groupId = asString(input2.groupId);
+        if (groupId === "") return JSON.stringify({ ok: false, message: "\u8981\u7ED9 groupId\u3002" });
+        const hasCap = input2.roundCap !== void 0 && input2.roundCap !== null;
+        const hasWait = input2.mergeWaitMs !== void 0 && input2.mergeWaitMs !== null;
+        if (!hasCap && !hasWait) return JSON.stringify({ ok: false, message: "\u81F3\u5C11\u7ED9\u4E00\u4E2A\uFF1AroundCap\uFF081~200\uFF0C\u7F3A\u7701 20\uFF09/ mergeWaitMs\uFF080~120000ms\uFF0C\u7F3A\u7701 30000\uFF09\u3002" });
+        let roundCap;
+        if (hasCap) {
+          const raw = Number(input2.roundCap);
+          if (!Number.isFinite(raw) || raw < 1 || raw > 200) return JSON.stringify({ ok: false, message: "roundCap \u53EA\u8BA4 1~200\uFF08\u7F3A\u7701 20\uFF09\u3002" });
+          roundCap = Math.round(raw);
+        }
+        let mergeWaitMs;
+        if (hasWait) {
+          const raw = Number(input2.mergeWaitMs);
+          if (!Number.isFinite(raw) || raw < 0 || raw > 12e4) return JSON.stringify({ ok: false, message: "mergeWaitMs \u53EA\u8BA4 0~120000ms\uFF08\u7F3A\u7701 30000\uFF09\u3002" });
+          mergeWaitMs = Math.round(raw);
+        }
+        const result2 = await codex.setCodexGuard({
+          groupId,
+          ...roundCap === void 0 ? {} : { roundCap },
+          ...mergeWaitMs === void 0 ? {} : { mergeWaitMs }
+        });
+        log("\u8C03 Codex \u9632\u70E7\u95F8", { ok: String(result2.ok), roundCap: String(result2.roundCap ?? ""), mergeWaitMs: String(result2.mergeWaitMs ?? "") });
         return JSON.stringify(result2);
       }
     }
@@ -41869,11 +41992,19 @@ var CodexService = class {
     }
     return out;
   }
-  /** 群 → codex 投递（deliverCodex 的实现体）。按成员 mode 分流：live 合并桶 steer/start；queue 合并桶一条 queue 消息。 */
-  async deliver(groupId, member, text2) {
+  /**
+   * 群 → codex 投递（deliverCodex 的实现体）。按成员 mode 分流：live 合并桶 steer/start；queue 合并桶一条 queue 消息。
+   * 203：options.mergeWaitMs = 本群 codexMergeWaitMs（合并最长等待，缺省 30000ms），只影响本桶。
+   */
+  async deliver(groupId, member, text2, options) {
     if (member.kind !== "codex" || member.codex === void 0) return { ok: false, message: "\u8FD9\u4E2A\u6210\u5458\u4E0D\u662F\u5916\u90E8 Codex \u6210\u5458\u3002" };
     this.opts.transport.registerThread(member.codex.threadId, member.codex.cwd, member.codex.mode ?? "live");
-    return this.opts.transport.deliver(groupId + "|" + member.sessionId, member.codex.threadId, text2);
+    return this.opts.transport.deliver(
+      groupId + "|" + member.sessionId,
+      member.codex.threadId,
+      text2,
+      options?.mergeWaitMs === void 0 ? void 0 : { maxWaitMs: options.mergeWaitMs }
+    );
   }
   /**
    * 拉外部成员入群（工作流 C）：默认 live——不给 threadId 就 thread/start 群派新线程
@@ -41992,6 +42123,23 @@ var CodexService = class {
       void groups.post({ id: group.id, from: codexMember?.sessionId ?? "system", text: text2, kind: "system" });
     }
     return { ok: true, level: input2.level };
+  }
+  /**
+   * 防烧闸参数（2026-12-09，203）：group_codex_guard 的落地体。
+   *
+   * 群 meta 的写盘与 system 审计都归 groups.setCodexGuard（一处真源），这里只做"桥有没有"的中文错兜底。
+   * 注意：跑飞/卡死仍走 group_interrupt；这里只调闸的松紧，不动"合并绝不吞"。
+   */
+  async setGuard(input2) {
+    const groups = this.opts.getGroups();
+    if (groups === void 0) return { ok: false, message: "\u7FA4\u670D\u52A1\u6CA1\u8D77\u6765\uFF0C\u6539\u4E0D\u4E86\u9632\u70E7\u95F8\u3002" };
+    const updated = groups.setCodexGuard({ id: input2.groupId, roundCap: input2.roundCap, mergeWaitMs: input2.mergeWaitMs });
+    if (!updated.ok) return { ok: false, message: updated.message };
+    return {
+      ok: true,
+      ...updated.roundCap === void 0 ? {} : { roundCap: updated.roundCap },
+      ...updated.mergeWaitMs === void 0 ? {} : { mergeWaitMs: updated.mergeWaitMs }
+    };
   }
   /**
    * item/completed 聚合进群（规则 5；201 按群 meta 档位分流）。
@@ -42204,12 +42352,14 @@ var CodexTransport = class {
    * 投递入桶（修正②）。bucketKey = groupId|memberSessionId。
    * 立刻返回入队结果；真正的 flush 异步发生，失败不丢消息。
    */
-  deliver(bucketKey, threadId, text2) {
+  deliver(bucketKey, threadId, text2, options) {
     if (this.stopped) return { ok: false, message: "Codex \u63A5\u5165\u5DF2\u505C\u6B62\u3002" };
     const bucket = this.buckets.get(bucketKey) ?? { threadId, items: [], flushing: false };
     bucket.threadId = threadId;
+    if (options?.maxWaitMs !== void 0) bucket.maxWaitMs = Math.max(0, Math.round(options.maxWaitMs));
     bucket.items.push(text2);
     this.buckets.set(bucketKey, bucket);
+    const maxWaitMs = bucket.maxWaitMs ?? this.maxWaitMs;
     const state = this.threads.get(threadId);
     const queueMode = state?.mode === "queue";
     const running = !queueMode && state?.runningTurnId !== void 0;
@@ -42218,7 +42368,7 @@ var CodexTransport = class {
         bucket.maxWaitTimer = this.schedule(() => {
           bucket.maxWaitTimer = void 0;
           void this.flush(bucketKey);
-        }, this.maxWaitMs);
+        }, maxWaitMs);
       }
     } else if (bucket.timer === void 0 && !bucket.flushing) {
       bucket.timer = this.schedule(() => {
@@ -42229,7 +42379,7 @@ var CodexTransport = class {
     if (queueMode) {
       return { ok: true, queued: true, message: "\u5DF2\u5165\u5408\u5E76\u6876\uFF08queue \u53EA\u9012\u8BDD\uFF0C" + this.idleBatchMs + "ms \u7A97\u53E3\u5408\u5E76\u6210\u4E00\u6761 queue \u6D88\u606F\uFF1B" + CODEX_QUEUE_LOCKED_TEXT2 + "\uFF09" };
     }
-    return this.conn.connected ? { ok: true, queued: true, message: running ? "Codex \u56DE\u5408\u8FD0\u884C\u4E2D\uFF0C\u6D88\u606F\u5DF2\u5165\u5408\u5E76\u6876\uFF08\u56DE\u5408\u7ED3\u675F\u6216\u6700\u957F " + Math.round(this.maxWaitMs / 1e3) + "s \u540E\u4E00\u6761 steer \u6295\u51FA\uFF09" : "\u5DF2\u5165\u5408\u5E76\u6876\uFF08" + this.idleBatchMs + "ms \u7A97\u53E3\uFF09" } : { ok: true, queued: true, message: "Codex \u8FDE\u63A5\u65AD\u5F00\uFF0C\u6D88\u606F\u5DF2\u4FDD\u7559\u5728\u5408\u5E76\u6876\uFF0C\u91CD\u8FDE\u540E\u81EA\u52A8\u8865\u6295\uFF08\u4E0D\u4E22\u5F03\uFF09" };
+    return this.conn.connected ? { ok: true, queued: true, message: running ? "Codex \u56DE\u5408\u8FD0\u884C\u4E2D\uFF0C\u6D88\u606F\u5DF2\u5165\u5408\u5E76\u6876\uFF08\u56DE\u5408\u7ED3\u675F\u6216\u6700\u957F " + Math.round(maxWaitMs / 1e3) + "s \u540E\u4E00\u6761 steer \u6295\u51FA\uFF09" : "\u5DF2\u5165\u5408\u5E76\u6876\uFF08" + this.idleBatchMs + "ms \u7A97\u53E3\uFF09" } : { ok: true, queued: true, message: "Codex \u8FDE\u63A5\u65AD\u5F00\uFF0C\u6D88\u606F\u5DF2\u4FDD\u7559\u5728\u5408\u5E76\u6876\uFF0C\u91CD\u8FDE\u540E\u81EA\u52A8\u8865\u6295\uFF08\u4E0D\u4E22\u5F03\uFF09" };
   }
   /** 合并 flush：运行中 → 一条 turn/steer；空闲 → turn/start。失败留桶重试，绝不吞。 */
   async flush(bucketKey) {
@@ -51486,10 +51636,10 @@ function applyInner(ctx, injected, clock) {
        * 外部 Codex 成员（199）：投递口与桥都**调用时**懒读 codexHandle——
        * codex 域在 groups 之后 start，建 deps 这会儿它还没赋值。
        */
-      deliverCodex: async (groupId, member, text2) => {
+      deliverCodex: async (groupId, member, text2, options) => {
         const svc = codexHandle?.service;
         if (svc === void 0) return { ok: false, message: "Codex \u63A5\u5165\u57DF\u6CA1\u8D77\u6765\uFF0C\u5916\u90E8\u6210\u5458\u6295\u9012\u4E0D\u4E86\u3002" };
-        return svc.deliver(groupId, member, text2);
+        return svc.deliver(groupId, member, text2, options);
       },
       codex: {
         inviteExternal: async (input2) => {
@@ -51523,6 +51673,12 @@ function applyInner(ctx, injected, clock) {
           const svc = codexHandle?.service;
           if (svc === void 0) return { ok: false, message: "Codex \u63A5\u5165\u57DF\u6CA1\u8D77\u6765\uFF0C\u5207\u4E0D\u4E86\u89C2\u6D4B\u6863\u4F4D\u3002" };
           return svc.setObserveLevel(input2);
+        },
+        // 防烧闸（203 放宽）：群 meta codexRoundCap（缺省 20）/ codexMergeWaitMs（缺省 30000）
+        setCodexGuard: async (input2) => {
+          const svc = codexHandle?.service;
+          if (svc === void 0) return { ok: false, message: "Codex \u63A5\u5165\u57DF\u6CA1\u8D77\u6765\uFF0C\u6539\u4E0D\u4E86\u9632\u70E7\u95F8\u3002" };
+          return svc.setGuard(input2);
         }
       },
       /*

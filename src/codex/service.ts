@@ -77,12 +77,25 @@ export class CodexService {
     return out
   }
 
-  /** 群 → codex 投递（deliverCodex 的实现体）。按成员 mode 分流：live 合并桶 steer/start；queue 合并桶一条 queue 消息。 */
-  async deliver(groupId: string, member: GroupMember, text: string): Promise<{ ok: boolean; queued?: boolean; message?: string }> {
+  /**
+   * 群 → codex 投递（deliverCodex 的实现体）。按成员 mode 分流：live 合并桶 steer/start；queue 合并桶一条 queue 消息。
+   * 203：options.mergeWaitMs = 本群 codexMergeWaitMs（合并最长等待，缺省 30000ms），只影响本桶。
+   */
+  async deliver(
+    groupId: string,
+    member: GroupMember,
+    text: string,
+    options?: { mergeWaitMs?: number },
+  ): Promise<{ ok: boolean; queued?: boolean; message?: string }> {
     if (member.kind !== 'codex' || member.codex === undefined) return { ok: false, message: '这个成员不是外部 Codex 成员。' }
     // 幂等登记（重启后桶/线程状态丢了也能按成员模型恢复 mode 分流）
     this.opts.transport.registerThread(member.codex.threadId, member.codex.cwd, member.codex.mode ?? 'live')
-    return this.opts.transport.deliver(groupId + '|' + member.sessionId, member.codex.threadId, text)
+    return this.opts.transport.deliver(
+      groupId + '|' + member.sessionId,
+      member.codex.threadId,
+      text,
+      options?.mergeWaitMs === undefined ? undefined : { maxWaitMs: options.mergeWaitMs },
+    )
   }
 
   /**
@@ -233,6 +246,29 @@ export class CodexService {
       void groups.post({ id: group.id, from: codexMember?.sessionId ?? 'system', text, kind: 'system' })
     }
     return { ok: true, level: input.level }
+  }
+
+  /**
+   * 防烧闸参数（2026-12-09，203）：group_codex_guard 的落地体。
+   *
+   * 群 meta 的写盘与 system 审计都归 groups.setCodexGuard（一处真源），这里只做"桥有没有"的中文错兜底。
+   * 注意：跑飞/卡死仍走 group_interrupt；这里只调闸的松紧，不动"合并绝不吞"。
+   */
+  async setGuard(input: { groupId: string; roundCap?: number; mergeWaitMs?: number }): Promise<{
+    ok: boolean
+    roundCap?: number
+    mergeWaitMs?: number
+    message?: string
+  }> {
+    const groups = this.opts.getGroups()
+    if (groups === undefined) return { ok: false, message: '群服务没起来，改不了防烧闸。' }
+    const updated = groups.setCodexGuard({ id: input.groupId, roundCap: input.roundCap, mergeWaitMs: input.mergeWaitMs })
+    if (!updated.ok) return { ok: false, message: updated.message }
+    return {
+      ok: true,
+      ...(updated.roundCap === undefined ? {} : { roundCap: updated.roundCap }),
+      ...(updated.mergeWaitMs === undefined ? {} : { mergeWaitMs: updated.mergeWaitMs }),
+    }
   }
 
   /**
