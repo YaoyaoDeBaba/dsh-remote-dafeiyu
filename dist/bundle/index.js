@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.199" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.200" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -39031,6 +39031,34 @@ function createGroups(deps) {
       deps.log("\u7FA4\u516C\u544A\u66F4\u65B0", { id: group.id, chars: next.length });
       return { ok: true, announcement: next, group };
     },
+    /**
+     * 改成员的显示名（2026-12-08，200 用户拍板①：改名两边同步的"群这一半"）。
+     *
+     * 由 codex service 在 thread/name/set 成功之后调；**只动 label，不动 role**（改备注另走 setMemberRole）。
+     * 落盘 + 写 system 记录：群里能看见「谁改成什么」，成员名单/消息头/@候选立即按新名字渲染。
+     */
+    setMemberLabel(input2) {
+      const alive = live(input2.id);
+      if (alive.group === void 0) return { ok: false, message: alive.message };
+      const group = alive.group;
+      const want = String(input2.sessionId ?? "").trim();
+      const member = group.members.find((row) => row.sessionId === want) ?? group.members.find((row) => shortId2(row.sessionId) === want);
+      if (member === void 0) return { ok: false, message: "\u8FD9\u4E2A\u4EBA\u4E0D\u5728\u7FA4\u91CC\u3002" };
+      const next = String(input2.label ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+      if (next === "") return { ok: false, message: "\u540D\u5B57\u4E0D\u80FD\u4E3A\u7A7A" };
+      const before = member.label?.trim() || shortId2(member.sessionId);
+      if (before === next) return { ok: true, group };
+      member.label = next;
+      group.updatedAt = now();
+      if (!save(group)) return { ok: false, message: "\u540D\u5B57\u6CA1\u5199\u8FDB\u53BB\uFF08\u76EE\u5F55\u4E0D\u53EF\u5199\uFF09\u3002" };
+      append(group.id, {
+        at: now(),
+        kind: "system",
+        from: "system",
+        text: "\u300C" + before + "\u300D\u6539\u540D\u4E3A\u300C" + next + "\u300D" + (member.kind === "codex" ? "\uFF08Codex \u7EBF\u7A0B\u540D\u5DF2\u540C\u6B65\uFF09" : "")
+      });
+      return { ok: true, group };
+    },
     /** 设置某个成员的身份（用户可在面板改；agent 走 group_set_role 工具，权限由调用方把关）。 */
     setMemberRole(input2) {
       const alive = live(input2.id);
@@ -39146,6 +39174,17 @@ function createGroups(deps) {
       group.members = group.members.filter((member) => member.sessionId !== subject);
       group.updatedAt = now();
       save(group);
+      if (subjectMember.kind === "codex") {
+        const label = subjectMember.label?.trim() || shortId2(subject);
+        append(group.id, {
+          at: now(),
+          kind: "system",
+          from: "system",
+          text: "\u5916\u90E8 Codex \u6210\u5458\u300C" + label + "\u300D\u88AB\u79FB\u51FA\u672C\u7FA4\uFF08Codex \u7EBF\u7A0B\u4FDD\u7559\uFF0C\u672A\u5F52\u6863\u672A\u5220\u9664\uFF09"
+        });
+        const others2 = await notifyAll(group, subject, memberNotice(group, subject, "\u79BB\u5F00", titleOf));
+        return { ok: true, group, notified: others2 };
+      }
       append(group.id, { at: now(), kind: "system", from: "system", text: shortId2(subject) + " \u88AB\u79FB\u51FA\u4E86\u672C\u7FA4" });
       const notified = [];
       const kicked = await deliverToMember(group, subjectMember, unavailableNotice(group, "removed")).catch((error62) => ({
@@ -40364,7 +40403,7 @@ function buildGroupTools(deps) {
     },
     {
       name: "group_remove",
-      description: "\u628A\u6210\u5458\u79FB\u51FA\u7FA4\uFF1A\u4ED6\u6536\u5230\u300C\u672C\u7FA4\u5BF9\u4F60\u4E0D\u518D\u53EF\u7528\u300D\uFF0C\u5176\u4F59\u4EBA\u6536\u5230\u79BB\u5F00\u901A\u77E5\u3002",
+      description: "\u628A\u6210\u5458\u79FB\u51FA\u7FA4\uFF1A\u4ED6\u6536\u5230\u300C\u672C\u7FA4\u5BF9\u4F60\u4E0D\u518D\u53EF\u7528\u300D\uFF0C\u5176\u4F59\u4EBA\u6536\u5230\u79BB\u5F00\u901A\u77E5\u3002\u5916\u90E8 Codex \u6210\u5458\u53EA\u9000\u7FA4\uFF08\u7EBF\u7A0B\u4FDD\u7559\uFF0C\u4E0D\u5F52\u6863\u4E0D\u5220\u9664\uFF09\u3002",
       parameters: {
         type: "object",
         properties: {
@@ -40448,7 +40487,8 @@ function buildCodexGroupTools(codex, log) {
           groupId: { type: "string", description: "\u7FA4 id\u3002" },
           cwd: { type: "string", description: "\u5916\u90E8\u6210\u5458\u5DE5\u4F5C\u76EE\u5F55\uFF08\u7EDD\u5BF9\u8DEF\u5F84\uFF09= \u5BA1\u6279\u8FB9\u754C\u3002" },
           threadId: { type: "string", description: "\u5DF2\u6709 codex \u7EBF\u7A0B id\uFF08group_codex_threads \u67E5\uFF09\uFF1B\u4E0D\u586B = \u65B0\u5EFA\u7EBF\u7A0B\u3002" },
-          label: { type: "string", description: "\u663E\u793A\u540D\uFF08\u9ED8\u8BA4\u300CCodex \u5916\u63F4\u300D\uFF09\u3002" },
+          name: { type: "string", description: "\u663E\u793A\u540D\uFF081~40 \u5B57\uFF09\uFF1A\u7ED9\u4E86\u5C31**\u4E24\u8FB9\u540C\u6B65**\uFF08thread/name/set + \u7FA4\u91CC\u6210\u5458\u540D\uFF09\uFF1B\u4E0D\u7ED9\u7528\u9ED8\u8BA4\u540D\u3002" },
+          label: { type: "string", description: "\u663E\u793A\u540D\uFF08\u9ED8\u8BA4\u300CCodex \u5916\u63F4\u300D\uFF1Bname \u4F18\u5148\uFF0C\u4E24\u5904\u53EA\u4F20\u4E00\u4E2A\uFF09\u3002" },
           role: { type: "string", description: "\u8EAB\u4EFD\u5907\u6CE8\uFF08\u226420 \u5B57\uFF09\u3002" },
           mode: { type: "string", enum: ["live", "queue"], description: "\u63A7\u5236\u6A21\u5F0F\uFF0C\u7F3A\u7701 live\uFF08\u5DE5\u4F5C\u6D41 C\uFF0C\u63A8\u8350\u76F4\u63A5\u65B0\u5EFA\u7EBF\u7A0B\uFF09\u3002queue\uFF1D\u684C\u9762\u6301\u9501\u65E7\u7EBF\u7A0B\u53EA\u9012\u8BDD\uFF08\u5FC5\u987B\u7ED9 threadId\uFF1B\u53EB\u505C/\u76F4\u64AD/\u5BA1\u6279\u6865\u4E0D\u53EF\u7528\uFF09\u3002" }
         },
@@ -40465,6 +40505,7 @@ function buildCodexGroupTools(codex, log) {
           groupId: asString(input2.groupId),
           cwd: asString(input2.cwd),
           ...asString(input2.threadId) === "" ? {} : { threadId: asString(input2.threadId) },
+          ...asString(input2.name) === "" ? {} : { name: asString(input2.name) },
           ...asString(input2.label) === "" ? {} : { label: asString(input2.label) },
           ...asString(input2.role) === "" ? {} : { role: asString(input2.role) },
           ...modeRaw === "" ? {} : { mode: modeRaw }
@@ -40491,6 +40532,29 @@ function buildCodexGroupTools(codex, log) {
         if (codex === void 0) return JSON.stringify({ ok: false, message: "Codex \u63A5\u5165\u57DF\u6CA1\u8D77\u6765\uFF0C\u53EB\u505C\u4E0D\u4E86\u3002" });
         const result2 = await codex.interrupt(asString(input2.groupId), asString(input2.memberId));
         log("\u53EB\u505C\u5916\u90E8\u6210\u5458", { ok: String(result2.ok) });
+        return JSON.stringify(result2);
+      }
+    },
+    {
+      name: "group_codex_rename",
+      description: "\u6539\u5916\u90E8 Codex \u6210\u5458\u7684\u663E\u793A\u540D\uFF081~40 \u5B57\uFF09\uFF1A**\u4E24\u8FB9\u540C\u6B65**\u2014\u2014codex thread/name/set + \u7FA4\u91CC\u6210\u5458\u540D\uFF1B\u8EAB\u4EFD\u5907\u6CE8\uFF08role\uFF09\u4E0D\u52A8\u3002\u6295\u9012/\u53EB\u505C/\u770B\u8D26\u4E00\u5F8B\u6309 threadId\uFF0C\u6539\u540D\u4E0D\u5F71\u54CD\u4EFB\u4F55\u94FE\u8DEF\u3002\u9762\u677F\u53F3\u952E\u6539\u540D\u8D70\u540C\u4E00\u6761\u8DEF\u3002",
+      parameters: {
+        type: "object",
+        properties: {
+          groupId: { type: "string", description: "\u7FA4 id\u3002" },
+          memberId: { type: "string", description: "\u5916\u90E8\u6210\u5458\u4F1A\u8BDD id / \u77ED\u53F7 / \u5F53\u524D\u663E\u793A\u540D\u3002" },
+          name: { type: "string", description: "\u65B0\u540D\u5B57\uFF081~40 \u5B57\uFF0C\u53BB\u9996\u5C3E\u7A7A\u767D\uFF09\u3002" }
+        },
+        required: ["groupId", "memberId", "name"]
+      },
+      output: OUT3,
+      timeoutMs: 45e3,
+      async execute(args) {
+        const input2 = args ?? {};
+        if (codex === void 0) return JSON.stringify({ ok: false, message: "Codex \u63A5\u5165\u57DF\u6CA1\u8D77\u6765\uFF0C\u6539\u4E0D\u4E86\u5916\u90E8\u6210\u5458\u540D\u3002" });
+        if (codex.renameMember === void 0) return JSON.stringify({ ok: false, message: "\u8FD9\u4E2A Codex \u6865\u6CA1\u6709\u6539\u540D\u53E3\uFF08\u65E7\u7248\u672C\uFF09\uFF0C\u5148\u5347\u7EA7\u63D2\u4EF6\u3002" });
+        const result2 = await codex.renameMember({ groupId: asString(input2.groupId), memberId: asString(input2.memberId), name: asString(input2.name) });
+        log("\u6539\u5916\u90E8\u6210\u5458\u540D", { ok: String(result2.ok) });
         return JSON.stringify(result2);
       }
     },
@@ -40565,6 +40629,10 @@ var GROUPS_CODEX_THREADS_ROUTE = "/api/dsh-remote-dafeiyu/groups/codex/threads";
 var GROUPS_CODEX_INVITE_ROUTE = "/api/dsh-remote-dafeiyu/groups/codex/invite";
 var GROUPS_CODEX_INTERRUPT_ROUTE = "/api/dsh-remote-dafeiyu/groups/codex/interrupt";
 var GROUPS_CODEX_ITEMS_ROUTE = "/api/dsh-remote-dafeiyu/groups/codex/items";
+var GROUPS_CODEX_RENAME_ROUTE = "/api/dsh-remote-dafeiyu/groups/codex/rename";
+function visibleSessions(rows) {
+  return rows.filter((row) => row.archived !== true && row.state !== "archived");
+}
 function json7(response, status, body) {
   const payload = JSON.stringify(body);
   response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
@@ -40715,7 +40783,7 @@ function groupsHandlers(deps) {
           return;
         }
         const sessions = await (deps.listSessions?.() ?? Promise.resolve([])).catch(() => []);
-        json7(response, 200, { ok: true, sessions });
+        json7(response, 200, { ok: true, sessions: visibleSessions(sessions) });
       }
     },
     {
@@ -40897,6 +40965,18 @@ function groupsHandlers(deps) {
           ...typeof body.label === "string" && body.label.trim() !== "" ? { label: body.label.trim() } : {},
           ...typeof body.role === "string" && body.role.trim() !== "" ? { role: body.role.trim() } : {},
           ...body.mode === "queue" || body.mode === "live" ? { mode: body.mode } : {}
+        });
+      })
+    },
+    {
+      path: GROUPS_CODEX_RENAME_ROUTE,
+      handler: writeRoute(async (body) => {
+        if (deps.codex === void 0) return { ok: false, message: "Codex \u63A5\u5165\u57DF\u6CA1\u8D77\u6765\u3002" };
+        if (deps.codex.renameMember === void 0) return { ok: false, message: "\u8FD9\u4E2A Codex \u6865\u6CA1\u6709\u6539\u540D\u53E3\uFF08\u65E7\u7248\u672C\uFF09\u3002" };
+        return deps.codex.renameMember({
+          groupId: String(body.groupId ?? ""),
+          memberId: String(body.memberId ?? body.sessionId ?? ""),
+          name: String(body.name ?? "")
         });
       })
     },
@@ -41700,6 +41780,7 @@ var CodexService = class {
     const cwd = String(input2.cwd ?? "").trim();
     if (cwd === "" || !path24.isAbsolute(cwd)) return { ok: false, message: "cwd \u5FC5\u987B\u662F\u7EDD\u5BF9\u8DEF\u5F84\uFF08\u5916\u90E8\u6210\u5458\u7684\u5DE5\u4F5C\u76EE\u5F55 = \u5BA1\u6279\u8FB9\u754C\uFF09\u3002" };
     const mode = input2.mode === "queue" ? "queue" : "live";
+    const displayName = String(input2.name ?? input2.label ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
     let threadId = String(input2.threadId ?? "").trim();
     if (mode === "queue") {
       if (threadId === "") return { ok: false, message: "queue \u53EA\u9012\u8BDD\u6A21\u5F0F\u8981\u9009\u5DF2\u6709\u7EBF\u7A0B\uFF08\u684C\u9762\u6301\u9501\uFF09\uFF1B\u65B0\u5EFA\u7EBF\u7A0B\u8BF7\u7528\u9ED8\u8BA4 live\uFF08\u5DE5\u4F5C\u6D41 C\uFF09\u3002" };
@@ -41712,26 +41793,62 @@ var CodexService = class {
       const resumed = await this.opts.transport.resumeThread({ threadId, cwd, transport: "daemon", mode: "live" });
       if (!resumed.ok) return { ok: false, message: resumed.message ?? "\u63A5\u5165 Codex \u7EBF\u7A0B\u5931\u8D25\u3002" };
     }
+    if (displayName !== "") {
+      const renamed = await this.opts.transport.renameThread(threadId, displayName);
+      if (!renamed.ok) return { ok: false, message: renamed.message ?? "\u6539 Codex \u7EBF\u7A0B\u540D\u5931\u8D25\u3002" };
+    }
     const invited = await groups.inviteCodex({
       id: input2.groupId,
       threadId,
       cwd,
       mode,
-      ...input2.label === void 0 ? {} : { label: input2.label },
+      ...displayName === "" ? {} : { label: displayName },
       ...input2.role === void 0 ? {} : { role: input2.role }
     });
     if (!invited.ok) return { ok: false, message: invited.message };
     return { ok: true, sessionId: "codex-" + threadId, threadId, mode };
   }
-  /** 叫停（修正③：无确认门槛）。memberId 收全 id 或短号。 */
-  async interrupt(groupId, memberId) {
+  /** 成员定位（全 id / 短号 / 显示名）：改名、叫停共用一套口径。 */
+  findMember(groupId, memberId) {
     const groups = this.opts.getGroups();
-    if (groups === void 0) return { ok: false, message: "\u7FA4\u670D\u52A1\u6CA1\u8D77\u6765\u3002" };
+    if (groups === void 0) return { message: "\u7FA4\u670D\u52A1\u6CA1\u8D77\u6765\u3002" };
     const group = groups.get(groupId);
-    if (group === void 0) return { ok: false, message: "\u6CA1\u6709\u8FD9\u4E2A\u7FA4\u3002" };
+    if (group === void 0) return { message: "\u6CA1\u6709\u8FD9\u4E2A\u7FA4\u3002" };
     const want = String(memberId ?? "").trim();
     const member = group.members.find((row) => row.sessionId === want) ?? group.members.find((row) => shortId2(row.sessionId) === want) ?? group.members.find((row) => row.label === want);
-    if (member === void 0) return { ok: false, message: "\u8FD9\u4E2A\u6210\u5458\u4E0D\u5728\u7FA4\u91CC\u3002" };
+    if (member === void 0) return { group, message: "\u8FD9\u4E2A\u6210\u5458\u4E0D\u5728\u7FA4\u91CC\u3002" };
+    return { group, member };
+  }
+  /**
+   * 改名（2026-12-08，200 用户拍板①）：新工具 group_codex_rename 的落地体。
+   *
+   * **两边同步**：thread/name/set（Codex 线程名）＋ member.label（群里的显示名），
+   * 任一步失败就报中文错、不留半同步；role（身份备注）**不动**——改备注走 group_set_role。
+   * 投递/叫停/看账一律按 threadId，所以改名后旧名失效不影响任何链路。
+   */
+  async renameMember(input2) {
+    const found = this.findMember(input2.groupId, input2.memberId);
+    if (found.group === void 0 || found.member === void 0) return { ok: false, message: found.message };
+    const member = found.member;
+    if (member.kind !== "codex" || member.codex === void 0) {
+      return { ok: false, message: "\u53EA\u6709\u5916\u90E8 Codex \u6210\u5458\u652F\u6301\u6539\u540D\uFF08DSH \u4F1A\u8BDD\u8BF7\u7528\u5BBF\u4E3B\u81EA\u5DF1\u7684\u4F1A\u8BDD\u6539\u540D\uFF09\u3002" };
+    }
+    const name2 = String(input2.name ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+    if (name2 === "") return { ok: false, message: "\u540D\u5B57\u4E0D\u80FD\u4E3A\u7A7A\uFF081~40 \u5B57\uFF09\u3002" };
+    const threadId = member.codex.threadId;
+    const renamed = await this.opts.transport.renameThread(threadId, name2);
+    if (!renamed.ok) return { ok: false, message: renamed.message ?? "\u6539 Codex \u7EBF\u7A0B\u540D\u5931\u8D25\u3002" };
+    const synced = this.opts.getGroups()?.setMemberLabel({ id: found.group.id, sessionId: member.sessionId, label: name2 });
+    if (synced === void 0) return { ok: false, message: "\u7FA4\u670D\u52A1\u6CA1\u8D77\u6765\uFF0C\u6539\u4E0D\u4E86\u7FA4\u91CC\u7684\u663E\u793A\u540D\u3002" };
+    if (!synced.ok) return { ok: false, message: "\u7EBF\u7A0B\u540D\u5DF2\u6539\uFF08" + name2 + "\uFF09\uFF0C\u4F46\u7FA4\u91CC\u7684\u663E\u793A\u540D\u6CA1\u5199\u8FDB\u53BB\uFF1A" + (synced.message ?? "\u672A\u77E5\u539F\u56E0") };
+    return { ok: true, threadId, name: name2 };
+  }
+  /** 叫停（修正③：无确认门槛）。memberId 收全 id 或短号。 */
+  async interrupt(groupId, memberId) {
+    const found = this.findMember(groupId, memberId);
+    if (found.group === void 0 || found.member === void 0) return { ok: false, message: found.message };
+    const group = found.group;
+    const member = found.member;
     if (member.kind !== "codex" || member.codex === void 0) return { ok: false, message: "\u53EA\u6709\u5916\u90E8 Codex \u6210\u5458\u9700\u8981\u53EB\u505C\uFF08DSH \u4F1A\u8BDD\u7528\u5BBF\u4E3B\u81EA\u5DF1\u7684\u505C\u6B62\uFF09\u3002" };
     if (member.codex.mode === "queue") {
       this.systemToGroup(group, member, "\u53EB\u505C\u88AB\u62D2\uFF1A" + CODEX_QUEUE_LOCKED_TEXT2);
@@ -41912,12 +42029,35 @@ var CodexTransport = class {
       return { ok: false, message: "\u65B0\u5EFA Codex \u7EBF\u7A0B\u5931\u8D25\uFF1A" + String(error62?.message ?? error62).slice(0, 160) };
     }
   }
-  /** thread/list（面板/工具选线程用）。 */
+  /**
+   * 改名（2026-12-08，200 用户拍板①）：thread/name/set，**两边同步**的一半——
+   * 另一半是 groups 里的 member.label（service.renameMember 负责，两处一起改才算改完）。
+   * 名字只是显示；投递/叫停/看账一律用 threadId（queue --thread <id>），改完旧名失效也不影响投递。
+   */
+  async renameThread(threadId, name2) {
+    const id = String(threadId ?? "").trim();
+    const next = String(name2 ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+    if (id === "") return { ok: false, message: "\u6CA1\u6709 threadId\uFF0C\u6539\u4E0D\u4E86 Codex \u7EBF\u7A0B\u540D\u3002" };
+    if (next === "") return { ok: false, message: "\u540D\u5B57\u4E0D\u80FD\u4E3A\u7A7A\uFF081~40 \u5B57\uFF09\u3002" };
+    try {
+      await this.conn.request("thread/name/set", { threadId: id, name: next }, 3e4);
+      return { ok: true };
+    } catch (error62) {
+      return { ok: false, message: "\u6539 Codex \u7EBF\u7A0B\u540D\u5931\u8D25\uFF1A" + String(error62?.message ?? error62).slice(0, 160) };
+    }
+  }
+  /**
+   * thread/list（面板/工具选线程用）。
+   *
+   * 过滤已归档（200 用户拍板⑤）：schema 里 thread/list 有 archived 过滤（true=只看归档，
+   * false/null=只看非归档），所以显式传 archived:false；**再按行滤一次** archived===true
+   * （防上游忽略过滤参数 / 有一天行上真带这个字段），双保险——选择器里不该出现归档线程。
+   */
   async listThreads(limit = 30) {
-    const result2 = await this.conn.request("thread/list", { limit }, 3e4);
-    return (result2?.data ?? []).map((row) => ({
+    const result2 = await this.conn.request("thread/list", { limit, archived: false }, 3e4);
+    return (result2?.data ?? []).filter((row) => row.archived !== true).map((row) => ({
       id: String(row.id),
-      ...row.title ?? row.preview ? { title: String(row.title ?? row.preview).slice(0, 80) } : {},
+      ...row.name ?? row.title ?? row.preview ? { title: String(row.name ?? row.title ?? row.preview).slice(0, 80) } : {},
       ...row.cwd ? { cwd: String(row.cwd) } : {},
       ...row.updatedAt ? { updatedAt: String(row.updatedAt) } : {}
     }));
@@ -50673,7 +50813,9 @@ function applyInner(ctx, injected, clock) {
         return rows.map((row) => ({
           id: String(row?.summary?.id ?? ""),
           ...typeof row?.summary?.title === "string" ? { title: row.summary.title } : {},
-          ...typeof row?.summary?.updatedAt === "string" ? { updatedAt: row.summary.updatedAt } : {}
+          ...typeof row?.summary?.updatedAt === "string" ? { updatedAt: row.summary.updatedAt } : {},
+          // 归档标记（200 拍板⑤）：宿主 summary 的归档口径是 state:'archived'（SessionSummary 无 archived 字段），加人选择器据此过滤
+          ...typeof row?.summary?.state === "string" ? { state: row.summary.state } : {}
         })).filter((row) => row.id !== "");
       } catch {
         return [];
@@ -50718,6 +50860,12 @@ function applyInner(ctx, injected, clock) {
           const svc = codexHandle?.service;
           if (svc === void 0) return { ok: false, message: "Codex \u63A5\u5165\u57DF\u6CA1\u8D77\u6765\uFF0C\u53EB\u505C\u4E0D\u4E86\u3002" };
           return svc.interrupt(groupId, memberId);
+        },
+        // 改名两边同步（200 拍板①）：thread/name/set + member.label
+        renameMember: async (input2) => {
+          const svc = codexHandle?.service;
+          if (svc === void 0) return { ok: false, message: "Codex \u63A5\u5165\u57DF\u6CA1\u8D77\u6765\uFF0C\u6539\u4E0D\u4E86\u5916\u90E8\u6210\u5458\u540D\u3002" };
+          return svc.renameMember(input2);
         },
         listThreads: async (limit) => {
           const svc = codexHandle?.service;

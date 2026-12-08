@@ -44,11 +44,24 @@ export const GROUPS_CODEX_INVITE_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/i
 export const GROUPS_CODEX_INTERRUPT_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/interrupt'
 /** queue 事后看账（2026-12-08 拍板 4）：thread/items/list。 */
 export const GROUPS_CODEX_ITEMS_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/items'
+/** 外部成员改名（2026-12-08，200 拍板①）：thread/name/set + member.label 两边同步。 */
+export const GROUPS_CODEX_RENAME_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/rename'
+
+/**
+ * 会话列表过滤（200 拍板⑤：加人选择器不许出现已归档会话）。
+ *
+ * 先核过形状：宿主 listSessions 的 summary 里归档口径是 **state:'archived'**
+ * （platform/carrier-services.ts 的 sessionState：archivedSessionIds 命中 → state='archived'），
+ * 另有少数路径直接给 archived:true——两个都滤，别只认一个。
+ */
+export function visibleSessions<T extends { archived?: boolean; state?: string }>(rows: ReadonlyArray<T>): T[] {
+  return rows.filter((row) => row.archived !== true && row.state !== 'archived')
+}
 
 export interface GroupsRouteDeps {
   groups: Groups
   /** 候选会话（面板拉人时的选择框）。拿不到就回空数组。 */
-  listSessions?: () => Promise<Array<{ id: string; title?: string; updatedAt?: string }>>
+  listSessions?: () => Promise<Array<{ id: string; title?: string; updatedAt?: string; state?: string; archived?: boolean }>>
   /** 外部 Codex 成员桥（可选）。 */
   codex?: CodexBridge
   log: (message: string, fields?: Record<string, string | number | boolean | undefined>) => void
@@ -228,7 +241,8 @@ export function groupsHandlers(deps: GroupsRouteDeps): Array<{ path: string; han
           return
         }
         const sessions = await (deps.listSessions?.() ?? Promise.resolve([])).catch(() => [])
-        json(response, 200, { ok: true, sessions })
+        // 200 拍板⑤：已归档会话不进加人选择器（服务端先滤一遍，面板再滤一遍双保险）
+        json(response, 200, { ok: true, sessions: visibleSessions(sessions) })
       },
     },
     {
@@ -402,6 +416,18 @@ export function groupsHandlers(deps: GroupsRouteDeps): Array<{ path: string; han
           ...(typeof body.label === 'string' && body.label.trim() !== '' ? { label: body.label.trim() } : {}),
           ...(typeof body.role === 'string' && body.role.trim() !== '' ? { role: body.role.trim() } : {}),
           ...(body.mode === 'queue' || body.mode === 'live' ? { mode: body.mode } : {}),
+        })
+      }),
+    },
+    {
+      path: GROUPS_CODEX_RENAME_ROUTE,
+      handler: writeRoute(async (body) => {
+        if (deps.codex === undefined) return { ok: false, message: 'Codex 接入域没起来。' }
+        if (deps.codex.renameMember === undefined) return { ok: false, message: '这个 Codex 桥没有改名口（旧版本）。' }
+        return deps.codex.renameMember({
+          groupId: String(body.groupId ?? ''),
+          memberId: String(body.memberId ?? body.sessionId ?? ''),
+          name: String(body.name ?? ''),
         })
       }),
     },

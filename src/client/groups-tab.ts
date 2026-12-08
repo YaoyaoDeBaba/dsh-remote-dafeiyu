@@ -18,7 +18,8 @@ interface GroupView {
   dissolved?: boolean
   owner?: string
   ownerName?: string
-  members: Array<{ sessionId: string; name?: string }>
+  /** 外部 Codex 成员（200 拍板④）：名字同样玫红，这里只认 kind。 */
+  members: Array<{ sessionId: string; name?: string; kind?: 'codex' }>
 }
 
 interface SessionView {
@@ -293,11 +294,18 @@ export function buildGroupsTab(options: {
                         }),
                         createElement('div', {
                           style: hintStyle,
-                          children:
-                            (group.ownerName === undefined ? '群主：未设' : '群主：' + group.ownerName) +
-                            '　成员：' +
-                            group.members.map((member) => member.name ?? shortId(member.sessionId)).join('、') +
+                          children: [
+                            (group.ownerName === undefined ? '群主：未设' : '群主：' + group.ownerName) + '　成员：',
+                            // 200 拍板④：外部 Codex 成员名字玫红（DSH 成员继承外层颜色，不覆盖）
+                            ...group.members.map((member, index) =>
+                              createElement('span', {
+                                key: member.sessionId,
+                                ...(member.kind === 'codex' ? { style: { color: '#ff00ff' } } : {}),
+                                children: (index > 0 ? '、' : '') + (member.name ?? shortId(member.sessionId)),
+                              }),
+                            ),
                             '　id: ' + group.id,
+                          ],
                         }),
                         createElement('button', {
                           type: 'button',

@@ -51,6 +51,9 @@ interface EntryView {
 interface SessionView {
   id: string
   title?: string
+  /** 归档口径（200 拍板⑤）：宿主 summary.state='archived'，另有路径直接给 archived:true——两个都滤。 */
+  state?: string
+  archived?: boolean
 }
 
 const LIST_ROUTE = '/api/dsh-remote-dafeiyu/groups'
@@ -73,6 +76,13 @@ const CODEX_INVITE_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/invite'
 const CODEX_INTERRUPT_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/interrupt'
 /** queue 事后看账（2026-12-08 拍板 4）：thread/items/list。与 src/groups/routes.ts 同值（parity 判据钉）。 */
 const CODEX_ITEMS_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/items'
+/** 外部成员改名（2026-12-08，200 拍板①）：thread/name/set + 成员名两边同步。与 src/groups/routes.ts 同值。 */
+const CODEX_RENAME_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/rename'
+/**
+ * 外部 Codex 成员名字的玫红（200 拍板④）：成员列表、消息发送者标签、@ 候选、@ 胶囊
+ * 统一用这一个常量，**DSH 成员颜色不变**（保留各自的 #1d3f8f/#5b7bb5 那一套）。
+ */
+const CODEX_NAME_COLOR = '#ff00ff'
 /** queue 叫停/直播被拒口径：与 src/codex/types.ts、src/groups/service.ts 一字不差（tests/codex-panel.test.ts 钉 parity）。 */
 const CODEX_QUEUE_LOCKED_TEXT = '桌面持有线程，外部不可控（queue 只递话模式）'
 const POLL_MS = 3_000
@@ -366,6 +376,7 @@ const msgs = doc.createElement('div')
   rightTitle.textContent = '群成员'
   const addMemberBtn = doc.createElement('button')
   addMemberBtn.textContent = '+ 加人'
+  addMemberBtn.setAttribute('data-role', 'group-add-member')
   addMemberBtn.title = '把会话拉进这个群'
   addMemberBtn.style.cssText = 'border:1px solid #dbe6fb;background:#fff;color:#1d4ed8;border-radius:7px;padding:1px 8px;font-size:11.5px;cursor:pointer;'
   /*
@@ -420,46 +431,92 @@ const msgs = doc.createElement('div')
   nameInput.style.cssText = 'padding:7px 10px;border:1px solid #c7d9f7;border-radius:8px;font:inherit;color:#1d3f8f;'
   const ovTip = doc.createElement('div')
   ovTip.style.cssText = 'font-size:12px;color:#5b7bb5;line-height:1.7;'
-  ovLeft.append(nameInput, ovTip)
   /*
-   * 外部 Codex 成员邀请表单（2026-12-08，199）：invite 模式下显示一个切换勾选，
-   * 勾上就把「选会话」换成「选 codex 线程 / 新建 + cwd + 显示名」。预声明策略在后端定死，
-   * 这里只收 threadId/cwd/label。修正③：审批不交互式问，所以表单里没有审批选项。
+   * 加人分区（2026-12-08，200 拍板②）：+加入 弹层里分「DSH 会话 / 外部 Codex」两区。
+   * 199 的 codex 邀请表单本来写好了，但入口被 codexToggle 的 display:none 藏起来（等于不存在）；
+   * 现在解封成常驻分区：默认 DSH 会话，点「外部 Codex」切过去，**切换只切显示、不丢已填内容**。
+   * 预声明策略（sandbox/approvalPolicy）后端定死，这里没有审批选项（修正③：不交互式问）。
    */
-  const codexToggle = doc.createElement('label')
-  codexToggle.style.cssText = 'display:none;align-items:center;gap:6px;font-size:12px;color:#1d3f8f;cursor:pointer;'
-  const codexCheck = doc.createElement('input')
-  codexCheck.type = 'checkbox'
-  codexToggle.append(codexCheck, doc.createTextNode('邀请外部 Codex 成员（⚡）'))
+  const sectionBar = doc.createElement('div')
+  sectionBar.style.cssText = 'display:none;gap:6px;'
+  const dshSectionBtn = doc.createElement('button')
+  dshSectionBtn.type = 'button'
+  dshSectionBtn.setAttribute('data-role', 'group-add-section-dsh')
+  dshSectionBtn.textContent = 'DSH 会话'
+  const codexSectionBtn = doc.createElement('button')
+  codexSectionBtn.type = 'button'
+  codexSectionBtn.setAttribute('data-role', 'group-add-section-codex')
+  codexSectionBtn.textContent = '外部 Codex'
+  sectionBar.append(dshSectionBtn, codexSectionBtn)
+  /** 分区/接法二选一按钮的按下态（只改样式，不动已填内容）。 */
+  const paintChoice = (btn: HTMLElement, on: boolean, accent: string, bg: string): void => {
+    btn.style.cssText = 'border:1px solid ' + (on ? accent : '#dbe6fb') + ';background:' + (on ? bg : '#fff') + ';color:' + (on ? accent : '#5b7bb5') + ';border-radius:8px;padding:4px 9px;font-size:12px;cursor:pointer;'
+  }
+  const paintSections = (): void => {
+    paintChoice(dshSectionBtn, ovSection === 'dsh', '#1d4ed8', '#e8f0ff')
+    paintChoice(codexSectionBtn, ovSection === 'codex', CODEX_NAME_COLOR, '#fff0ff')
+  }
+  /*
+   * 外部 Codex 区：两种接法二选一——
+   * 「＋ 新建线程」= 工作流 C（cwd + 显示名，后端 thread/start 预声明策略，可叫停/直播）；
+   * 「接已有线程」= 选线程 + queue 勾选（queue 只递话只对已有线程开放）。
+   */
+  const codexModeBar = doc.createElement('div')
+  codexModeBar.style.cssText = 'display:flex;gap:6px;'
+  const codexNewBtn = doc.createElement('button')
+  codexNewBtn.type = 'button'
+  codexNewBtn.setAttribute('data-role', 'group-codex-mode-new')
+  codexNewBtn.textContent = '＋ 新建线程'
+  const codexExistingBtn = doc.createElement('button')
+  codexExistingBtn.type = 'button'
+  codexExistingBtn.setAttribute('data-role', 'group-codex-mode-existing')
+  codexExistingBtn.textContent = '接已有线程'
+  codexModeBar.append(codexNewBtn, codexExistingBtn)
+  const paintCodexMode = (): void => {
+    paintChoice(codexNewBtn, codexMode === 'new', CODEX_NAME_COLOR, '#fff0ff')
+    paintChoice(codexExistingBtn, codexMode === 'existing', CODEX_NAME_COLOR, '#fff0ff')
+  }
   const codexForm = doc.createElement('div')
   codexForm.style.cssText = 'display:none;flex-direction:column;gap:6px;'
   const codexThread = doc.createElement('select')
+  codexThread.setAttribute('data-role', 'group-codex-thread')
   codexThread.style.cssText = 'padding:6px 8px;border:1px solid #c7d9f7;border-radius:8px;font:inherit;color:#1d3f8f;'
   /* queue 只递话勾选（拍板 4/5）：只对「已有线程」开放；新建线程一律 live（工作流 C）。 */
   const codexQueueToggle = doc.createElement('label')
+  codexQueueToggle.setAttribute('data-role', 'group-codex-queue-toggle')
   codexQueueToggle.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:12px;color:#1d3f8f;cursor:pointer;opacity:0.55;'
   const codexQueueCheck = doc.createElement('input')
   codexQueueCheck.type = 'checkbox'
+  codexQueueCheck.setAttribute('data-role', 'group-codex-queue')
   codexQueueCheck.disabled = true
   codexQueueToggle.append(codexQueueCheck, doc.createTextNode('queue 只递话（桌面持锁旧线程；叫停/直播不可用）'))
   const codexCwd = doc.createElement('input')
   codexCwd.type = 'text'
+  codexCwd.setAttribute('data-role', 'group-codex-cwd')
   codexCwd.placeholder = '工作目录（绝对路径）= 审批边界'
   codexCwd.style.cssText = 'padding:7px 10px;border:1px solid #c7d9f7;border-radius:8px;font:inherit;color:#1d3f8f;'
   const codexLabel = doc.createElement('input')
   codexLabel.type = 'text'
-  codexLabel.placeholder = '显示名（默认 Codex 外援）'
+  codexLabel.setAttribute('data-role', 'group-codex-name')
+  codexLabel.placeholder = '显示名（会同步 Codex 线程名）'
   codexLabel.style.cssText = 'padding:7px 10px;border:1px solid #c7d9f7;border-radius:8px;font:inherit;color:#1d3f8f;'
   const codexTip = doc.createElement('div')
   codexTip.style.cssText = 'font-size:11px;color:#5b7bb5;line-height:1.6;'
   codexTip.textContent = '推荐「＋ 新建线程」（工作流 C：可叫停/直播，审批桥按 cwd 边界自动答）。桌面正占用的旧线程勾 queue 只递话。A2 降级备案：桌面内嵌 app-server 是 stdio 子进程，外部接不进正在跑的线程（架构事实）——本接入自起 app-server 共享 ~/.codex，新线程全可控，桌面旧线程只能递话＋事后看账。出站只到群主。'
-  codexForm.append(codexThread, codexQueueToggle, codexCwd, codexLabel, codexTip)
-  ovLeft.append(codexToggle, codexForm)
+  codexForm.append(codexModeBar, codexThread, codexQueueToggle, codexCwd, codexLabel, codexTip)
+  ovLeft.append(sectionBar, nameInput, ovTip, codexForm)
   const syncCodexQueueState = (): void => {
-    const existing = codexThread.value !== ''
+    const existing = codexMode === 'existing' && codexThread.value !== ''
     codexQueueCheck.disabled = !existing
     if (!existing) codexQueueCheck.checked = false
     codexQueueToggle.style.opacity = existing ? '1' : '0.55'
+  }
+  const syncCodexForm = (): void => {
+    const existing = codexMode === 'existing'
+    codexThread.style.display = existing ? 'block' : 'none'
+    codexQueueToggle.style.display = existing ? 'flex' : 'none'
+    paintCodexMode()
+    syncCodexQueueState()
   }
   codexThread.addEventListener('change', syncCodexQueueState)
   const ovRight = doc.createElement('div')
@@ -473,6 +530,7 @@ const msgs = doc.createElement('div')
   const ovCount = doc.createElement('span')
   ovCount.style.cssText = 'font-size:11.5px;color:#5b7bb5;'
   const ovOk = doc.createElement('button')
+  ovOk.setAttribute('data-role', 'group-overlay-ok')
   ovOk.style.cssText = 'border:0;border-radius:8px;background:#1d4ed8;color:#fff;padding:6px 14px;cursor:pointer;'
   ovFoot.append(ovCount, ovOk)
   overlay.append(ovHead, ovBody, ovFoot)
@@ -544,6 +602,21 @@ const msgs = doc.createElement('div')
   roleRow.append(roleCancel, roleSave)
   roleBox.append(roleTitle, roleInput, roleRow)
 
+  /*
+   * 改名复用这张小窗（2026-12-08，200 拍板①/③）：roleMode='rename' 时它收的是成员名，
+   * 保存走 /groups/codex/rename（thread/name/set + member.label 两边同步）；失败留在窗里不静默。
+   */
+  let roleMode: 'role' | 'rename' = 'role'
+  const openCodexRename = (member: MemberView): void => {
+    roleMode = 'rename'
+    roleTarget = member.sessionId
+    roleTitle.textContent = '改名 · ' + (member.name ?? shortId(member.sessionId))
+    roleInput.maxLength = 40
+    roleInput.value = member.name ?? ''
+    roleBox.style.display = 'block'
+    roleInput.focus()
+  }
+
   /* 群公告编辑区内容（2026-11-26）：textarea ≤500 字 + 字数 + 保存/取消；回车换行、Ctrl+Enter 提交 */
   const annoInput = doc.createElement('textarea')
   annoInput.setAttribute('data-role', 'group-announcement-input')
@@ -571,6 +644,7 @@ const msgs = doc.createElement('div')
 
   /* 右键菜单 */
   const ctxMenu = doc.createElement('div')
+  ctxMenu.setAttribute('data-role', 'group-ctx-menu')
   ctxMenu.style.cssText =
     'position:fixed;background:#fff;border:1px solid #c7d9f7;border-radius:9px;box-shadow:0 10px 24px rgba(20,50,120,.2);' +
     'padding:4px;display:none;z-index:2147483005;min-width:150px;'
@@ -642,6 +716,10 @@ const msgs = doc.createElement('div')
   let overlayMode: 'create' | 'invite' = 'create'
   let pickOrder: string[] = []
   let roleTarget = ''
+  /** 加人弹层的分区（200 拍板②）：默认 DSH 会话；切到 codex 只换显示，不清已填内容。 */
+  let ovSection: 'dsh' | 'codex' = 'dsh'
+  /** 外部 Codex 区的接法（200 拍板②）：new=工作流 C 新建线程；existing=接已有线程（queue 勾选只在这档可用）。 */
+  let codexMode: 'new' | 'existing' = 'new'
 
   const current = (): GroupView | undefined => groups.find((group) => group.id === currentId)
   const memberName = (group: GroupView | undefined, id: string): string => {
@@ -649,6 +727,9 @@ const msgs = doc.createElement('div')
     const name = member?.name?.trim()
     return name !== undefined && name !== '' ? name : shortId(id)
   }
+  /** 外部成员的颜色（200 拍板④）：玫红 #ff00ff；DSH 成员沿用原有颜色（空串＝不覆盖）。 */
+  const nameColor = (member: MemberView | undefined): string =>
+    member?.kind === 'codex' ? 'color:' + CODEX_NAME_COLOR + ';' : ''
 
   /* ── 渲染 ─────────────────────────────────────────────── */
   const el = (tag: string, css: string, text?: string): HTMLElement => {
@@ -737,8 +818,9 @@ const msgs = doc.createElement('div')
       const wrap = el('div', 'max-width:82%;min-width:0;' + (isUser ? 'margin-left:auto;' : ''))
       const who = el('div', 'font-size:11px;color:#5b7bb5;margin-bottom:2px;display:flex;gap:6px;align-items:center;' + (isUser ? 'justify-content:flex-end;' : ''))
       const whoName = isSystem ? '系统' : isUser ? '我' : memberName(group, row.from)
-      who.append(el('span', '', whoName))
       const member = group.members.find((m) => m.sessionId === row.from)
+      // 200 拍板④：外部成员的消息发送者标签也是玫红（其余人颜色不变）
+      who.append(el('span', nameColor(member), whoName))
       const tag = member === undefined ? undefined : roleTag(group, member)
       if (tag !== undefined && !isUser && !isSystem) who.append(tag)
       for (const target of row.targets ?? []) {
@@ -772,7 +854,9 @@ const msgs = doc.createElement('div')
     if (group === undefined) return
     for (const member of group.members) {
       const row = el('div', 'display:flex;gap:8px;align-items:center;padding:6px 7px;border-radius:8px;cursor:pointer;')
-      row.title = '右键：任命群主 / 设置身份 / 移出本群'
+      row.setAttribute('data-role', 'group-member-row')
+      row.setAttribute('data-member', member.sessionId)
+      row.title = '右键：改名 / 身份备注 / 移出本群'
       row.addEventListener('mouseenter', () => { row.style.background = '#eef4ff' })
       row.addEventListener('mouseleave', () => { row.style.background = 'transparent' })
       const name = member.name?.trim() || shortId(member.sessionId)
@@ -786,7 +870,8 @@ const msgs = doc.createElement('div')
           ? el('div', 'width:26px;height:26px;border-radius:50%;background:#cfe0ff;background-image:url(' + JSON.stringify(member.avatar) + ');background-size:cover;background-position:center;flex:0 0 auto;')
           : initial
       const info = el('div', 'min-width:0;flex:1;')
-      const nameRow = el('div', 'font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;', (group.owner === member.sessionId ? '👑 ' : '') + name + (member.kind === 'codex' ? (member.codex?.mode === 'queue' ? ' ⚡外部·递话' : ' ⚡外部') : ''))
+      // 200 拍板④：外部成员名字玫红（DSH 成员颜色不变）；头像入口对外部成员隐藏（右键菜单里不给）
+      const nameRow = el('div', 'font-size:12.5px;' + nameColor(member) + 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;', (group.owner === member.sessionId ? '👑 ' : '') + name + (member.kind === 'codex' ? (member.codex?.mode === 'queue' ? ' ⚡外部·递话' : ' ⚡外部') : ''))
       const roleRow = el('div', 'font-size:11px;color:#5b7bb5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;',
         typeof member.role === 'string' && member.role.trim() !== '' ? member.role : '未设身份')
       info.append(nameRow, roleRow)
@@ -811,7 +896,8 @@ const msgs = doc.createElement('div')
        * 每个被 @ 的人一颗可撤销的胶囊（2026-11-25 用户：@ 错人现在取消不掉）。
        * 点 × 只从本轮 targets 里摘掉，不动群成员关系；摘空就回到提示态。
        */
-      const chip = el('span', 'border:1px solid #1d4ed8;background:#e8f0ff;color:#1d4ed8;border-radius:999px;padding:1px 4px 1px 8px;font-size:11.5px;display:inline-flex;align-items:center;gap:4px;', '@' + memberName(group, id))
+      const chipMember = group.members.find((row) => row.sessionId === id)
+      const chip = el('span', 'border:1px solid #1d4ed8;background:#e8f0ff;color:#1d4ed8;border-radius:999px;padding:1px 4px 1px 8px;font-size:11.5px;display:inline-flex;align-items:center;gap:4px;' + nameColor(chipMember), '@' + memberName(group, id))
       const off = doc.createElement('button')
       off.textContent = '×'
       off.title = '取消 @ ' + memberName(group, id)
@@ -913,33 +999,46 @@ const msgs = doc.createElement('div')
       })
       ctxMenu.appendChild(button)
     }
-    mk('任命为群主', () => {
-      void (async () => {
-        await call(OWNER_ROUTE, { groupId: group.id, sessionId })
-        await refresh()
-      })()
-    })
-    mk('设置身份…', () => {
+    const memberView = group.members.find((row) => row.sessionId === sessionId)
+    /** 身份备注小窗（200 拍板③：外部成员这一项叫「改身份备注」，只动 role 不动名字）。 */
+    const openRole = (prefix: string): void => {
+      roleMode = 'role'
       roleTarget = sessionId
-      const member = group.members.find((row) => row.sessionId === sessionId)
-      roleTitle.textContent = '设置身份 · ' + (member?.name ?? shortId(sessionId))
-      roleInput.value = member?.role ?? ''
+      roleTitle.textContent = prefix + ' · ' + (memberView?.name ?? shortId(sessionId))
+      roleInput.maxLength = 20
+      roleInput.value = memberView?.role ?? ''
       roleBox.style.display = 'block'
       roleInput.focus()
-    })
-    mk('设置头像…', () => {
-      avatarTarget = sessionId
-      avatarPick.click()
-    })
-    mk('清除头像', () => {
-      void (async () => {
-        await call(AVATAR_ROUTE, { groupId: group.id, sessionId, avatar: '' })
-        await refresh()
-      })()
-    })
+    }
+    const codexMemberView = memberView?.kind === 'codex' ? memberView : undefined
+    if (codexMemberView !== undefined) {
+      /*
+       * 外部 Codex 成员右键（2026-12-08，200 拍板③）：改名（两边同步）／改身份备注／移出群
+       * ＋199 已有的叫停与看账。**头像入口对外部成员隐藏**（设置/清除头像、任命群主都是 DSH 专属）。
+       */
+      mk('改名（同步 Codex 线程名）…', () => { openCodexRename(codexMemberView) })
+      mk('改身份备注…', () => { openRole('改身份备注') })
+    } else {
+      mk('任命为群主', () => {
+        void (async () => {
+          await call(OWNER_ROUTE, { groupId: group.id, sessionId })
+          await refresh()
+        })()
+      })
+      mk('设置身份…', () => { openRole('设置身份') })
+      mk('设置头像…', () => {
+        avatarTarget = sessionId
+        avatarPick.click()
+      })
+      mk('清除头像', () => {
+        void (async () => {
+          await call(AVATAR_ROUTE, { groupId: group.id, sessionId, avatar: '' })
+          await refresh()
+        })()
+      })
+    }
     // 外部 Codex 成员：叫停当前回合（修正③：无二次确认，手机远程够得到）
-    const codexMemberView = group.members.find((row) => row.sessionId === sessionId)
-    if (codexMemberView?.kind === 'codex') {
+    if (codexMemberView !== undefined) {
       if (codexMemberView.codex?.mode === 'queue') {
         // queue 只递话（拍板 4）：叫停/直播置灰＋标原因——桌面持有线程，外部不可控
         const disabled = el('button', 'display:block;width:100%;text-align:left;border:0;background:#f3f6fc;padding:6px 10px;font-size:12.5px;border-radius:6px;color:#9aa7bd;cursor:not-allowed;', '叫停当前回合（Codex·不可用）')
@@ -962,7 +1061,12 @@ const msgs = doc.createElement('div')
     }
     mk('移出本群', () => {
       void (async () => {
+        /*
+         * 200 拍板③：移出群＝**只删群成员关系**——codex 线程保留（不归档不删除）。
+         * 后端 remove 对 kind=codex 成员跳过「本群不再可用」投递、写清「线程保留」的 system 记录。
+         */
         await call(REMOVE_ROUTE, { groupId: group.id, sessionId })
+        hint.textContent = codexMemberView === undefined ? '已移出本群' : '已移出本群（Codex 线程保留，未归档未删除）'
         await refresh()
       })()
     }, true)
@@ -1034,13 +1138,21 @@ const msgs = doc.createElement('div')
   roleCancel.addEventListener('click', () => { roleBox.style.display = 'none' })
   roleSave.addEventListener('click', () => {
     const group = current()
+    const value = roleInput.value.trim()
     if (group === undefined || roleTarget === '') {
       roleBox.style.display = 'none'
       return
     }
     void (async () => {
-      await call(ROLE_ROUTE, { groupId: group.id, sessionId: roleTarget, role: roleInput.value.trim() })
+      const answer = roleMode === 'rename'
+        ? await call(CODEX_RENAME_ROUTE, { groupId: group.id, memberId: roleTarget, name: value })
+        : await call(ROLE_ROUTE, { groupId: group.id, sessionId: roleTarget, role: value })
+      if (answer.ok !== true) {
+        hint.textContent = (roleMode === 'rename' ? '改名失败：' : '身份没设上：') + String(answer.message ?? '未知原因')
+        return
+      }
       roleBox.style.display = 'none'
+      if (roleMode === 'rename') hint.textContent = '已改名（Codex 线程名与群里显示名同步）'
       await refresh()
     })()
   })
@@ -1054,15 +1166,17 @@ const msgs = doc.createElement('div')
     const group = current()
     if (group === undefined) return
     atMenu.replaceChildren()
-    const rows: Array<{ label: string; ids: string[] }> = [
+    const rows: Array<{ label: string; ids: string[]; color?: string }> = [
       { label: '全体（' + group.members.length + ' 人）', ids: group.members.map((member) => member.sessionId) },
       ...group.members.map((member) => ({
         label: (member.name?.trim() || shortId(member.sessionId)) + (member.role === undefined ? '' : '（' + member.role + '）'),
         ids: [member.sessionId],
+        // 200 拍板④：@ 候选里外部成员的名字同样玫红（DSH 成员不动）
+        ...(member.kind === 'codex' ? { color: 'color:' + CODEX_NAME_COLOR + ';' } : {}),
       })),
     ]
     for (const row of rows) {
-      const item = el('button', 'display:block;width:100%;text-align:left;border:0;background:#fff;padding:6px 10px;cursor:pointer;font-size:12.5px;color:#1d3f8f;', row.label)
+      const item = el('button', 'display:block;width:100%;text-align:left;border:0;background:#fff;padding:6px 10px;cursor:pointer;font-size:12.5px;' + (row.color ?? 'color:#1d3f8f;'), row.label)
       item.addEventListener('mousedown', (event) => {
         event.preventDefault()
         for (const id of row.ids) targets.add(id)
@@ -1167,38 +1281,53 @@ const msgs = doc.createElement('div')
     pickOrder = []
     nameInput.value = ''
     nameInput.style.display = mode === 'create' ? 'block' : 'none'
-    ovLeft.style.display = mode === 'create' ? 'flex' : 'none'
-    ovTitle.textContent = mode === 'create' ? '创建群' : '把会话拉进群'
-    ovOk.textContent = mode === 'create' ? '创建群' : '加入本群'
-    ovTip.textContent = ''
-    codexToggle.style.display = mode === 'invite' ? 'flex' : 'none'
-    codexCheck.checked = false
+    // 加人分区（200 拍板②）：invite 时左栏常驻（两个分区按钮 + codex 表单），create 时只留群名
+    ovLeft.style.display = 'flex'
+    sectionBar.style.display = mode === 'invite' ? 'flex' : 'none'
+    ovSection = 'dsh'
+    codexMode = 'new'
+    codexLabel.value = ''
+    codexCwd.value = ''
     codexQueueCheck.checked = false
     codexForm.style.display = 'none'
     pickBox.style.display = 'block'
+    paintSections()
+    syncCodexForm()
+    ovTitle.textContent = mode === 'create' ? '创建群' : '把会话拉进群'
+    ovOk.textContent = mode === 'create' ? '创建群' : '加入本群'
+    ovTip.textContent = mode === 'create'
+      ? '默认把你算进群；第一个勾选的会话当群主（负责分工）。'
+      : '左栏两个分区：DSH 会话（普通群成员）/ 外部 Codex（真 Codex 线程当成员）。切换分区不清已填内容。'
     overlay.style.display = 'flex'
     void (async () => {
       await loadSessions()
       const group = current()
+      /*
+       * 200 拍板⑤：已归档会话不进选择器（服务端 /groups/sessions 已滤一遍，这里再滤一遍双保险）。
+       * 归档口径见 routes.visibleSessions：真正真源是宿主 summary.state==='archived'。
+       */
+      const alive = sessions.filter((session) => session.archived !== true && session.state !== 'archived')
       const candidates = mode === 'invite'
-        ? sessions.filter((session) => group?.members.every((member) => member.sessionId !== session.id))
-        : sessions
-      if (mode === 'create') {
-        ovTip.textContent = '默认把你算进群；第一个勾选的会话当群主（负责分工）。'
-      }
+        ? alive.filter((session) => group?.members.every((member) => member.sessionId !== session.id))
+        : alive
       renderPicks(candidates)
     })()
   }
 
-  /* 勾「邀请外部 Codex 成员」→ 拉线程列表填下拉，隐藏会话选择框。 */
+  /**
+   * 「接已有线程」的下拉：只列**非归档**线程（200 拍板⑤）。
+   * 服务端 thread/list 已按 archived:false 拉 + 按行滤了一遍；这里客户端再滤一次（双保险），
+   * 因为面板可能是旧 client + 新后端的混搭。
+   */
   const loadCodexThreads = async (): Promise<void> => {
     codexThread.replaceChildren()
     const fresh = doc.createElement('option')
     fresh.value = ''
-    fresh.textContent = '＋ 新建线程'
+    fresh.textContent = '选一个已有线程'
     codexThread.appendChild(fresh)
     const answer = await call(CODEX_THREADS_ROUTE)
-    const threads = Array.isArray(answer.threads) ? (answer.threads as Array<{ id: string; title?: string; cwd?: string }>) : []
+    const rows = Array.isArray(answer.threads) ? (answer.threads as Array<{ id: string; title?: string; cwd?: string; archived?: boolean }>) : []
+    const threads = rows.filter((thread) => thread.archived !== true)
     for (const thread of threads) {
       const option = doc.createElement('option')
       option.value = thread.id
@@ -1210,12 +1339,23 @@ const msgs = doc.createElement('div')
     }
     syncCodexQueueState()
   }
-  codexCheck.addEventListener('change', () => {
-    const on = codexCheck.checked
-    codexForm.style.display = on ? 'flex' : 'none'
-    pickBox.style.display = on ? 'none' : 'block'
-    ovCount.textContent = on ? '外部 Codex 成员' : '已选 ' + pickOrder.length + ' 个'
-    if (on) void loadCodexThreads()
+  /** 分区切换（200 拍板②）：只换显示——cwd / 显示名 / 已勾选会话一律保留。 */
+  const showSection = (section: 'dsh' | 'codex'): void => {
+    ovSection = section
+    paintSections()
+    const codexOn = section === 'codex'
+    codexForm.style.display = codexOn ? 'flex' : 'none'
+    pickBox.style.display = codexOn ? 'none' : 'block'
+    ovCount.textContent = codexOn ? '外部 Codex 成员' : '已选 ' + pickOrder.length + ' 个'
+    if (codexOn) void loadCodexThreads()
+  }
+  dshSectionBtn.addEventListener('click', () => showSection('dsh'))
+  codexSectionBtn.addEventListener('click', () => showSection('codex'))
+  codexNewBtn.addEventListener('click', () => { codexMode = 'new'; syncCodexForm() })
+  codexExistingBtn.addEventListener('click', () => {
+    codexMode = 'existing'
+    syncCodexForm()
+    void loadCodexThreads()
   })
 
   newGroupBtn.addEventListener('click', () => openOverlay('create'))
@@ -1241,19 +1381,20 @@ const msgs = doc.createElement('div')
         }
         const id = (created.group as { id?: string } | undefined)?.id
         if (typeof id === 'string') currentId = id
-      } else if (codexCheck.checked) {
+      } else if (ovSection === 'codex') {
         const group = current()
         if (group === undefined) { ovCount.textContent = '先选一个群'; return }
         const cwd = codexCwd.value.trim()
         if (cwd === '') { ovCount.textContent = '填工作目录（绝对路径）'; return }
-        const threadId = codexThread.value
-        if (codexQueueCheck.checked && threadId === '') { ovCount.textContent = 'queue 只递话要选一个已有线程（新建线程用默认 live）'; return }
+        // 新建线程（工作流 C）不选线程；接已有线程必须选一个（queue 只对已有线程开放）
+        const threadId = codexMode === 'existing' ? codexThread.value : ''
+        if (codexMode === 'existing' && threadId === '') { ovCount.textContent = '接已有线程要先选一个线程'; return }
         const answer = await call(CODEX_INVITE_ROUTE, {
           groupId: group.id,
           cwd,
           ...(threadId === '' ? {} : { threadId }),
-          ...(codexQueueCheck.checked ? { mode: 'queue' } : {}),
-          ...(codexLabel.value.trim() === '' ? {} : { label: codexLabel.value.trim() }),
+          ...(codexMode === 'existing' && codexQueueCheck.checked ? { mode: 'queue' } : {}),
+          ...(codexLabel.value.trim() === '' ? {} : { name: codexLabel.value.trim() }),
         })
         if (answer.ok !== true) {
           ovCount.textContent = '拉外部成员失败：' + String(answer.message ?? '未知原因')

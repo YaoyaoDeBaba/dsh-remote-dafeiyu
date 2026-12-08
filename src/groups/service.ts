@@ -1228,6 +1228,36 @@ export function createGroups(deps: GroupsDeps) {
       return { ok: true, announcement: next, group }
     },
 
+    /**
+     * 改成员的显示名（2026-12-08，200 用户拍板①：改名两边同步的"群这一半"）。
+     *
+     * 由 codex service 在 thread/name/set 成功之后调；**只动 label，不动 role**（改备注另走 setMemberRole）。
+     * 落盘 + 写 system 记录：群里能看见「谁改成什么」，成员名单/消息头/@候选立即按新名字渲染。
+     */
+    setMemberLabel(input: { id: string; sessionId: string; label: string }): { ok: boolean; group?: GroupRecord; message?: string } {
+      const alive = live(input.id)
+      if (alive.group === undefined) return { ok: false, message: alive.message }
+      const group = alive.group
+      const want = String(input.sessionId ?? '').trim()
+      const member = group.members.find((row) => row.sessionId === want) ??
+        group.members.find((row) => shortId(row.sessionId) === want)
+      if (member === undefined) return { ok: false, message: '这个人不在群里。' }
+      const next = String(input.label ?? '').replace(/\s+/g, ' ').trim().slice(0, 40)
+      if (next === '') return { ok: false, message: '名字不能为空' }
+      const before = member.label?.trim() || shortId(member.sessionId)
+      if (before === next) return { ok: true, group }
+      member.label = next
+      group.updatedAt = now()
+      if (!save(group)) return { ok: false, message: '名字没写进去（目录不可写）。' }
+      append(group.id, {
+        at: now(),
+        kind: 'system',
+        from: 'system',
+        text: '「' + before + '」改名为「' + next + '」' + (member.kind === 'codex' ? '（Codex 线程名已同步）' : ''),
+      })
+      return { ok: true, group }
+    },
+
     /** 设置某个成员的身份（用户可在面板改；agent 走 group_set_role 工具，权限由调用方把关）。 */
     setMemberRole(input: { id: string; sessionId: string; role: string }): { ok: boolean; group?: GroupRecord; message?: string } {
       const alive = live(input.id)
@@ -1365,6 +1395,23 @@ export function createGroups(deps: GroupsDeps) {
       group.members = group.members.filter((member) => member.sessionId !== subject)
       group.updatedAt = now()
       save(group)
+      /*
+       * 外部 Codex 成员（2026-12-08，200 拍板③）：移出群＝**只删群成员关系**——
+       * 不 archive、不 delete 那个 codex 线程（线程和它的历史都留在桌面上），
+       * 也不再往线程里塞一句「本群不再可用」（queue 递话是给活人看的，没必要污染线程）。
+       * system 记录写清「线程保留」，用户翻记录能知道这不是删线程。
+       */
+      if (subjectMember.kind === 'codex') {
+        const label = subjectMember.label?.trim() || shortId(subject)
+        append(group.id, {
+          at: now(),
+          kind: 'system',
+          from: 'system',
+          text: '外部 Codex 成员「' + label + '」被移出本群（Codex 线程保留，未归档未删除）',
+        })
+        const others = await notifyAll(group, subject, memberNotice(group, subject, '离开', titleOf))
+        return { ok: true, group, notified: others }
+      }
       append(group.id, { at: now(), kind: 'system', from: 'system', text: shortId(subject) + ' 被移出了本群' })
       const notified: DeliveryResult[] = []
       const kicked = await deliverToMember(group, subjectMember, unavailableNotice(group, 'removed')).catch((error: unknown) => ({

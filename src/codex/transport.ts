@@ -136,17 +136,43 @@ export class CodexTransport {
     }
   }
 
-  /** thread/list（面板/工具选线程用）。 */
-  async listThreads(limit = 30): Promise<Array<{ id: string; title?: string; cwd?: string; updatedAt?: string }>> {
-    const result = (await this.conn.request('thread/list', { limit }, 30_000)) as {
-      data?: Array<{ id: string; title?: string; preview?: string; cwd?: string; updatedAt?: string }>
+  /**
+   * 改名（2026-12-08，200 用户拍板①）：thread/name/set，**两边同步**的一半——
+   * 另一半是 groups 里的 member.label（service.renameMember 负责，两处一起改才算改完）。
+   * 名字只是显示；投递/叫停/看账一律用 threadId（queue --thread <id>），改完旧名失效也不影响投递。
+   */
+  async renameThread(threadId: string, name: string): Promise<{ ok: boolean; message?: string }> {
+    const id = String(threadId ?? '').trim()
+    const next = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40)
+    if (id === '') return { ok: false, message: '没有 threadId，改不了 Codex 线程名。' }
+    if (next === '') return { ok: false, message: '名字不能为空（1~40 字）。' }
+    try {
+      await this.conn.request('thread/name/set', { threadId: id, name: next }, 30_000)
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, message: '改 Codex 线程名失败：' + String((error as Error)?.message ?? error).slice(0, 160) }
     }
-    return (result?.data ?? []).map((row) => ({
-      id: String(row.id),
-      ...(row.title ?? row.preview ? { title: String(row.title ?? row.preview).slice(0, 80) } : {}),
-      ...(row.cwd ? { cwd: String(row.cwd) } : {}),
-      ...(row.updatedAt ? { updatedAt: String(row.updatedAt) } : {}),
-    }))
+  }
+
+  /**
+   * thread/list（面板/工具选线程用）。
+   *
+   * 过滤已归档（200 用户拍板⑤）：schema 里 thread/list 有 archived 过滤（true=只看归档，
+   * false/null=只看非归档），所以显式传 archived:false；**再按行滤一次** archived===true
+   * （防上游忽略过滤参数 / 有一天行上真带这个字段），双保险——选择器里不该出现归档线程。
+   */
+  async listThreads(limit = 30): Promise<Array<{ id: string; title?: string; cwd?: string; updatedAt?: string }>> {
+    const result = (await this.conn.request('thread/list', { limit, archived: false }, 30_000)) as {
+      data?: Array<{ id: string; name?: string; title?: string; preview?: string; cwd?: string; updatedAt?: string; archived?: boolean }>
+    }
+    return (result?.data ?? [])
+      .filter((row) => row.archived !== true)
+      .map((row) => ({
+        id: String(row.id),
+        ...(row.name ?? row.title ?? row.preview ? { title: String(row.name ?? row.title ?? row.preview).slice(0, 80) } : {}),
+        ...(row.cwd ? { cwd: String(row.cwd) } : {}),
+        ...(row.updatedAt ? { updatedAt: String(row.updatedAt) } : {}),
+      }))
   }
 
   /**

@@ -39,6 +39,8 @@ export interface CodexInviteInput {
   /** 已有线程就 resume；不给则 thread/start 新建（199 默认不预置生产线程）。 */
   threadId?: string
   cwd: string
+  /** 显示名（200 拍板①：给了就**两边同步**——thread/name/set + member.label；不给就只落 label 默认值）。 */
+  name?: string
   label?: string
   role?: string
   /**
@@ -92,6 +94,8 @@ export class CodexService {
     const cwd = String(input.cwd ?? '').trim()
     if (cwd === '' || !path.isAbsolute(cwd)) return { ok: false, message: 'cwd 必须是绝对路径（外部成员的工作目录 = 审批边界）。' }
     const mode: 'live' | 'queue' = input.mode === 'queue' ? 'queue' : 'live'
+    // 200 拍板①：显示名两边同步——name 优先，兼容老参数 label；空串=不改线程名
+    const displayName = String(input.name ?? input.label ?? '').replace(/\s+/g, ' ').trim().slice(0, 40)
     let threadId = String(input.threadId ?? '').trim()
     if (mode === 'queue') {
       if (threadId === '') return { ok: false, message: 'queue 只递话模式要选已有线程（桌面持锁）；新建线程请用默认 live（工作流 C）。' }
@@ -104,29 +108,79 @@ export class CodexService {
       const resumed = await this.opts.transport.resumeThread({ threadId, cwd, transport: 'daemon', mode: 'live' })
       if (!resumed.ok) return { ok: false, message: resumed.message ?? '接入 Codex 线程失败。' }
     }
+    /*
+     * 200 拍板①：邀请时带 name 也两边设（thread/start（或 resume）之后 name/set）。
+     * 改名失败就整单失败：宁可没入群让人重试（线程 id 还在，可用 threadId 再拉），
+     * 也不要出现「群里的名字变了、Codex 线程还是旧名」的半同步。
+     */
+    if (displayName !== '') {
+      const renamed = await this.opts.transport.renameThread(threadId, displayName)
+      if (!renamed.ok) return { ok: false, message: renamed.message ?? '改 Codex 线程名失败。' }
+    }
     const invited = await groups.inviteCodex({
       id: input.groupId,
       threadId,
       cwd,
       mode,
-      ...(input.label === undefined ? {} : { label: input.label }),
+      ...(displayName === '' ? {} : { label: displayName }),
       ...(input.role === undefined ? {} : { role: input.role }),
     })
     if (!invited.ok) return { ok: false, message: invited.message }
     return { ok: true, sessionId: 'codex-' + threadId, threadId, mode }
   }
 
-  /** 叫停（修正③：无确认门槛）。memberId 收全 id 或短号。 */
-  async interrupt(groupId: string, memberId: string): Promise<{ ok: boolean; interrupted?: boolean; terminated?: string[]; message?: string }> {
+  /** 成员定位（全 id / 短号 / 显示名）：改名、叫停共用一套口径。 */
+  private findMember(groupId: string, memberId: string): { group?: GroupRecord; member?: GroupMember; message?: string } {
     const groups = this.opts.getGroups()
-    if (groups === undefined) return { ok: false, message: '群服务没起来。' }
+    if (groups === undefined) return { message: '群服务没起来。' }
     const group = groups.get(groupId)
-    if (group === undefined) return { ok: false, message: '没有这个群。' }
+    if (group === undefined) return { message: '没有这个群。' }
     const want = String(memberId ?? '').trim()
     const member = group.members.find((row) => row.sessionId === want) ??
       group.members.find((row) => shortId(row.sessionId) === want) ??
       group.members.find((row) => row.label === want)
-    if (member === undefined) return { ok: false, message: '这个成员不在群里。' }
+    if (member === undefined) return { group, message: '这个成员不在群里。' }
+    return { group, member }
+  }
+
+  /**
+   * 改名（2026-12-08，200 用户拍板①）：新工具 group_codex_rename 的落地体。
+   *
+   * **两边同步**：thread/name/set（Codex 线程名）＋ member.label（群里的显示名），
+   * 任一步失败就报中文错、不留半同步；role（身份备注）**不动**——改备注走 group_set_role。
+   * 投递/叫停/看账一律按 threadId，所以改名后旧名失效不影响任何链路。
+   */
+  async renameMember(input: { groupId: string; memberId: string; name: string }): Promise<{
+    ok: boolean
+    threadId?: string
+    name?: string
+    message?: string
+  }> {
+    const found = this.findMember(input.groupId, input.memberId)
+    if (found.group === undefined || found.member === undefined) return { ok: false, message: found.message }
+    const member = found.member
+    if (member.kind !== 'codex' || member.codex === undefined) {
+      return { ok: false, message: '只有外部 Codex 成员支持改名（DSH 会话请用宿主自己的会话改名）。' }
+    }
+    const name = String(input.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40)
+    if (name === '') return { ok: false, message: '名字不能为空（1~40 字）。' }
+    const threadId = member.codex.threadId
+    // 先改线程名（外部真源），成功了再落成员 label：顺序反了会留下「群里已经叫新名字、线程还是旧名」
+    const renamed = await this.opts.transport.renameThread(threadId, name)
+    if (!renamed.ok) return { ok: false, message: renamed.message ?? '改 Codex 线程名失败。' }
+    // 再落成员 label（groups 那份是真源，会落盘并写 system 记录）；失败要如实说
+    const synced = this.opts.getGroups()?.setMemberLabel({ id: found.group.id, sessionId: member.sessionId, label: name })
+    if (synced === undefined) return { ok: false, message: '群服务没起来，改不了群里的显示名。' }
+    if (!synced.ok) return { ok: false, message: '线程名已改（' + name + '），但群里的显示名没写进去：' + (synced.message ?? '未知原因') }
+    return { ok: true, threadId, name }
+  }
+
+  /** 叫停（修正③：无确认门槛）。memberId 收全 id 或短号。 */
+  async interrupt(groupId: string, memberId: string): Promise<{ ok: boolean; interrupted?: boolean; terminated?: string[]; message?: string }> {
+    const found = this.findMember(groupId, memberId)
+    if (found.group === undefined || found.member === undefined) return { ok: false, message: found.message }
+    const group = found.group
+    const member = found.member
     if (member.kind !== 'codex' || member.codex === undefined) return { ok: false, message: '只有外部 Codex 成员需要叫停（DSH 会话用宿主自己的停止）。' }
     if (member.codex.mode === 'queue') {
       // 拍板 4：queue 只递话——叫停置灰标原因（面板置灰；工具/路由走到这里也拒，留审计痕）

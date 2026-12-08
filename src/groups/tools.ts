@@ -52,7 +52,9 @@ function summarize(value: unknown): unknown {
  * 结构化形状（不 import codex 域，依赖方向 codex → groups）。
  */
 export interface CodexBridge {
-  inviteExternal(input: { groupId: string; threadId?: string; cwd: string; label?: string; role?: string; mode?: 'live' | 'queue' }): Promise<{ ok: boolean; sessionId?: string; threadId?: string; mode?: 'live' | 'queue'; message?: string }>
+  inviteExternal(input: { groupId: string; threadId?: string; cwd: string; name?: string; label?: string; role?: string; mode?: 'live' | 'queue' }): Promise<{ ok: boolean; sessionId?: string; threadId?: string; mode?: 'live' | 'queue'; message?: string }>
+  /** 改名两边同步（200 拍板①）：thread/name/set + member.label。 */
+  renameMember?(input: { groupId: string; memberId: string; name: string }): Promise<{ ok: boolean; threadId?: string; name?: string; message?: string }>
   interrupt(groupId: string, memberId: string): Promise<{ ok: boolean; interrupted?: boolean; terminated?: string[]; message?: string }>
   listThreads(limit?: number): Promise<Array<{ id: string; title?: string; cwd?: string; updatedAt?: string }>>
   /** thread/items/list 事后看账（queue 只递话模式的观测口；可选：老桥没有时工具报中文错）。 */
@@ -324,7 +326,7 @@ export function buildGroupTools(deps: {
     },
     {
       name: 'group_remove',
-      description: '把成员移出群：他收到「本群对你不再可用」，其余人收到离开通知。',
+      description: '把成员移出群：他收到「本群对你不再可用」，其余人收到离开通知。外部 Codex 成员只退群（线程保留，不归档不删除）。',
       parameters: {
         type: 'object',
         properties: {
@@ -412,7 +414,8 @@ function buildCodexGroupTools(codex: CodexBridge, log: (message: string, fields?
           groupId: { type: 'string', description: '群 id。' },
           cwd: { type: 'string', description: '外部成员工作目录（绝对路径）= 审批边界。' },
           threadId: { type: 'string', description: '已有 codex 线程 id（group_codex_threads 查）；不填 = 新建线程。' },
-          label: { type: 'string', description: '显示名（默认「Codex 外援」）。' },
+          name: { type: 'string', description: '显示名（1~40 字）：给了就**两边同步**（thread/name/set + 群里成员名）；不给用默认名。' },
+          label: { type: 'string', description: '显示名（默认「Codex 外援」；name 优先，两处只传一个）。' },
           role: { type: 'string', description: '身份备注（≤20 字）。' },
           mode: { type: 'string', enum: ['live', 'queue'], description: '控制模式，缺省 live（工作流 C，推荐直接新建线程）。queue＝桌面持锁旧线程只递话（必须给 threadId；叫停/直播/审批桥不可用）。' },
         },
@@ -421,7 +424,7 @@ function buildCodexGroupTools(codex: CodexBridge, log: (message: string, fields?
       output: OUT,
       timeoutMs: 120_000,
       async execute(args: unknown): Promise<string> {
-        const input = (args ?? {}) as { groupId?: unknown; cwd?: unknown; threadId?: unknown; label?: unknown; role?: unknown; mode?: unknown }
+        const input = (args ?? {}) as { groupId?: unknown; cwd?: unknown; threadId?: unknown; name?: unknown; label?: unknown; role?: unknown; mode?: unknown }
         if (codex === undefined) return JSON.stringify({ ok: false, message: 'Codex 接入域没起来（看状态快照 codex 段），拉不了外部成员。' })
         const modeRaw = asString(input.mode)
         if (modeRaw !== '' && modeRaw !== 'live' && modeRaw !== 'queue') return JSON.stringify({ ok: false, message: 'mode 只认 live/queue（缺省 live＝工作流 C 新建线程）。' })
@@ -429,6 +432,7 @@ function buildCodexGroupTools(codex: CodexBridge, log: (message: string, fields?
           groupId: asString(input.groupId),
           cwd: asString(input.cwd),
           ...(asString(input.threadId) === '' ? {} : { threadId: asString(input.threadId) }),
+          ...(asString(input.name) === '' ? {} : { name: asString(input.name) }),
           ...(asString(input.label) === '' ? {} : { label: asString(input.label) }),
           ...(asString(input.role) === '' ? {} : { role: asString(input.role) }),
           ...(modeRaw === '' ? {} : { mode: modeRaw as 'live' | 'queue' }),
@@ -455,6 +459,29 @@ function buildCodexGroupTools(codex: CodexBridge, log: (message: string, fields?
         if (codex === undefined) return JSON.stringify({ ok: false, message: 'Codex 接入域没起来，叫停不了。' })
         const result = await codex.interrupt(asString(input.groupId), asString(input.memberId))
         log('叫停外部成员', { ok: String(result.ok) })
+        return JSON.stringify(result)
+      },
+    },
+    {
+      name: 'group_codex_rename',
+      description: '改外部 Codex 成员的显示名（1~40 字）：**两边同步**——codex thread/name/set + 群里成员名；身份备注（role）不动。投递/叫停/看账一律按 threadId，改名不影响任何链路。面板右键改名走同一条路。',
+      parameters: {
+        type: 'object',
+        properties: {
+          groupId: { type: 'string', description: '群 id。' },
+          memberId: { type: 'string', description: '外部成员会话 id / 短号 / 当前显示名。' },
+          name: { type: 'string', description: '新名字（1~40 字，去首尾空白）。' },
+        },
+        required: ['groupId', 'memberId', 'name'],
+      },
+      output: OUT,
+      timeoutMs: 45_000,
+      async execute(args: unknown): Promise<string> {
+        const input = (args ?? {}) as { groupId?: unknown; memberId?: unknown; name?: unknown }
+        if (codex === undefined) return JSON.stringify({ ok: false, message: 'Codex 接入域没起来，改不了外部成员名。' })
+        if (codex.renameMember === undefined) return JSON.stringify({ ok: false, message: '这个 Codex 桥没有改名口（旧版本），先升级插件。' })
+        const result = await codex.renameMember({ groupId: asString(input.groupId), memberId: asString(input.memberId), name: asString(input.name) })
+        log('改外部成员名', { ok: String(result.ok) })
         return JSON.stringify(result)
       },
     },

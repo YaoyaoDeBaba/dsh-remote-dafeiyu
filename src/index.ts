@@ -1827,6 +1827,8 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
             id: String(row?.summary?.id ?? ''),
             ...(typeof row?.summary?.title === 'string' ? { title: row.summary.title } : {}),
             ...(typeof row?.summary?.updatedAt === 'string' ? { updatedAt: row.summary.updatedAt } : {}),
+            // 归档标记（200 拍板⑤）：宿主 summary 的归档口径是 state:'archived'（SessionSummary 无 archived 字段），加人选择器据此过滤
+            ...(typeof row?.summary?.state === 'string' ? { state: row.summary.state } : {}),
           }))
           .filter((row) => row.id !== '')
       } catch {
@@ -1871,6 +1873,12 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
           const svc = codexHandle?.service
           if (svc === undefined) return { ok: false, message: 'Codex 接入域没起来，叫停不了。' }
           return svc.interrupt(groupId, memberId)
+        },
+        // 改名两边同步（200 拍板①）：thread/name/set + member.label
+        renameMember: async (input) => {
+          const svc = codexHandle?.service
+          if (svc === undefined) return { ok: false, message: 'Codex 接入域没起来，改不了外部成员名。' }
+          return svc.renameMember(input)
         },
         listThreads: async (limit) => {
           const svc = codexHandle?.service
