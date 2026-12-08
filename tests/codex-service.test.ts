@@ -66,10 +66,12 @@ test('规则5：agentMessage 全文代投群主（kind=agent → hub 改投 owne
   } finally { rmSync(s.dir, { recursive: true, force: true }) }
 })
 
-test('规则5：commandExecution 摘要只入 system 记录（不唤醒群主），超 2000 字溢出落盘', async () => {
+test('规则5：commandExecution 摘要只入 system 记录（不唤醒群主），超 2000 字溢出落盘（201 起是 item 档口径）', async () => {
   const s = setup()
   try {
     await s.groups.inviteCodex({ id: s.id, threadId: 'th1', cwd: 'D:/proj' })
+    // 201 降噪后默认 turn 档正常命令不进群；这条判据钉的是 item 档（切回去的旧全量口径）
+    assert.equal(s.groups.setCodexObserve({ id: s.id, level: 'item' }).ok, true)
     s.sent.length = 0
     const long = 'z'.repeat(CODEX_OUTPUT_LIMIT + 300)
     s.service.onItem('th1', { type: 'commandExecution', id: 'cmd1', command: 'cat big', exitCode: 0, aggregatedOutput: long, status: 'completed' })

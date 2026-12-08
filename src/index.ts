@@ -1890,6 +1890,12 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
           if (svc === undefined) throw new Error('Codex 接入域没起来。')
           return svc.listThreadItems(threadId, limit)
         },
+        // 观测档位（201 降噪）：群 meta codexObserve = turn（缺省）/ item（199 全量）
+        setCodexObserve: async (input) => {
+          const svc = codexHandle?.service
+          if (svc === undefined) return { ok: false, message: 'Codex 接入域没起来，切不了观测档位。' }
+          return svc.setObserveLevel(input)
+        },
       },
       /*
        * 投递要能**唤醒**空闲会话（2026-11-19 真机）：只 sendPrompt 时，空闲的 agent 不会开新一轮，

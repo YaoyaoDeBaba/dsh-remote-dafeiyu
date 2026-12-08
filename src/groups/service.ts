@@ -80,6 +80,15 @@ export interface GroupRecord {
    * 旧群文件没有这个字段必须能照常读（可选字段 + readGroup 里判类型）。
    */
   announcement?: string
+  /**
+   * Codex 观测档位（2026-12-08，201 降噪）：'turn'（缺省，推荐）= 群记录只留 codex 发言 /
+   * 回合摘要（含失败计数）/ 失败命令短摘要，正常命令不进群；'item' = 199 旧全量（可回退）。
+   *
+   * 为什么存在群记录而不是全局配置：一个群里可以同时挂 live 和 queue 两种成员，
+   * 「这个群嫌刷屏」是要按群拍的；切换走 group_codex_observe，落盘随群记录走。
+   * 旧群文件没有这个字段 ⇒ 缺省 turn（读的时候不要凭空写进去）。
+   */
+  codexObserve?: 'turn' | 'item'
 }
 
 export type EntryKind = 'user' | 'agent' | 'system'
@@ -355,6 +364,8 @@ export function readGroup(dir: string, id: string): GroupRecord | undefined {
       ...(typeof parsed.announcement === 'string' && parsed.announcement.trim() !== ''
         ? { announcement: normalizeAnnouncement(parsed.announcement) }
         : {}),
+      // 观测档位（201）：只认这两个值；旧群文件没有/写坏 ⇒ 不带字段 ⇒ 调用方按 turn 缺省处理
+      ...(parsed.codexObserve === 'turn' || parsed.codexObserve === 'item' ? { codexObserve: parsed.codexObserve } : {}),
     }
   } catch {
     return undefined
@@ -1278,6 +1289,42 @@ export function createGroups(deps: GroupsDeps) {
         text: shortId(member.sessionId) + (role === '' ? ' 的身份已清空' : ' 的身份设为「' + role + '」'),
       })
       return { ok: true, group }
+    },
+
+    /**
+     * 切 Codex 观测档位（2026-12-08，201 降噪）：群 meta 的 codexObserve = turn | item。
+     *
+     * 口径：turn（缺省/推荐）= 群记录只留 codex 发言、回合摘要（含失败计数）、失败命令短摘要，
+     * 正常命令不进群；item = 199 旧全量档（命令逐条进群、截断 2000 字、溢出落盘）。
+     * 落盘随群记录走 + 写一条 system 记录（审计：谁把刷屏放回来了）；**历史条目一条不清**。
+     */
+    setCodexObserve(input: { id: string; level: string }): {
+      ok: boolean
+      group?: GroupRecord
+      level?: 'turn' | 'item'
+      message?: string
+    } {
+      const alive = live(input.id)
+      if (alive.group === undefined) return { ok: false, message: alive.message }
+      const group = alive.group
+      const raw = String(input.level ?? '').trim().toLowerCase()
+      if (raw !== 'turn' && raw !== 'item') {
+        return { ok: false, message: 'level 只认 turn（默认降噪档）/ item（199 旧全量档）。' }
+      }
+      const level: 'turn' | 'item' = raw
+      const before = group.codexObserve ?? 'turn'
+      if (before === level) return { ok: true, group, level }
+      group.codexObserve = level
+      group.updatedAt = now()
+      if (!save(group)) return { ok: false, message: '观测档位没写进去（目录不可写）。' }
+      append(group.id, {
+        at: now(),
+        kind: 'system',
+        from: 'system',
+        text: 'Codex 观测档位：「' + before + '」→「' + level + '」' +
+          (level === 'item' ? '（命令逐条进群，刷屏会回来；历史条目不清）' : '（正常命令不再进群，细节去看账）'),
+      })
+      return { ok: true, group, level }
     },
 
     /**

@@ -53,6 +53,17 @@ test('A2 降级备案文案在面板明标（桌面内嵌 stdio 接不进是架�
   assert.ok(panel.includes('共享 ~/.codex'), '自起 app-server 共享态')
 })
 
+test('观测档位 parity（201）：面板路由 = routes.ts 路由；右键有"命令进群"开关；历史观测默认折叠', () => {
+  const panelRoute = /CODEX_OBSERVE_ROUTE = '([^']+)'/.exec(panel)?.[1]
+  const serverRoute = /GROUPS_CODEX_OBSERVE_ROUTE = '([^']+)'/.exec(routes)?.[1]
+  assert.ok(panelRoute !== undefined && serverRoute !== undefined, '两边都要定义观测档位路由（夹具自检）')
+  assert.equal(panelRoute, serverRoute, '面板与路由漂了')
+  assert.ok(panel.includes('命令进群：'), '右键要有观测档位开关')
+  assert.ok(panel.includes('level: next'), '开关载荷带 level')
+  assert.ok(panel.includes('展开历史观测'), '历史命令大字报默认折叠，点开展开')
+  assert.ok(panel.includes("codexObserve === 'item'"), '面板按群 meta 显示当前档位')
+})
+
 test('看账口 parity：面板路由 = routes.ts 路由；右键有看账菜单；路由 invite 透传 mode', () => {
   const panelRoute = /CODEX_ITEMS_ROUTE = '([^']+)'/.exec(panel)?.[1]
   const serverRoute = /GROUPS_CODEX_ITEMS_ROUTE = '([^']+)'/.exec(routes)?.[1]

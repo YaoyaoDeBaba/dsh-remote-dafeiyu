@@ -57,6 +57,11 @@ export interface CodexBridge {
   renameMember?(input: { groupId: string; memberId: string; name: string }): Promise<{ ok: boolean; threadId?: string; name?: string; message?: string }>
   interrupt(groupId: string, memberId: string): Promise<{ ok: boolean; interrupted?: boolean; terminated?: string[]; message?: string }>
   listThreads(limit?: number): Promise<Array<{ id: string; title?: string; cwd?: string; updatedAt?: string }>>
+  /**
+   * 切群记录观测档位（2026-12-08，201 降噪）：turn（缺省，正常命令不进群）/ item（199 旧全量）。
+   * 可选：老桥没有时 group_codex_observe 报中文错，不静默。
+   */
+  setCodexObserve?(input: { groupId: string; level: 'turn' | 'item' }): Promise<{ ok: boolean; level?: 'turn' | 'item'; message?: string }>
   /** thread/items/list 事后看账（queue 只递话模式的观测口；可选：老桥没有时工具报中文错）。 */
   listThreadItems?(threadId: string, limit?: number): Promise<{
     items: Array<{ item: Record<string, unknown>; turnId?: string; startedAtMs?: number | null; completedAtMs?: number | null }>
@@ -530,6 +535,30 @@ function buildCodexGroupTools(codex: CodexBridge, log: (message: string, fields?
         } catch (error) {
           return JSON.stringify({ ok: false, message: '看账失败：' + String((error as Error)?.message ?? error).slice(0, 160) })
         }
+      },
+    },
+    {
+      name: 'group_codex_observe',
+      description: '切本群 Codex 观测档位（群记录降噪开关）。turn（缺省/推荐）＝群记录只留 codex 发言、回合摘要（含失败计数）、失败命令短摘要，正常命令不进群；item＝199 旧全量（命令逐条进群、截断 2000 字）。全量命令/输出细节始终在 group_codex_items 与面板看账里，切档不影响看账；历史群记录一条不清。',
+      parameters: {
+        type: 'object',
+        properties: {
+          groupId: { type: 'string', description: '群 id。' },
+          level: { type: 'string', enum: ['turn', 'item'], description: 'turn＝降噪（正常命令不进群，默认）；item＝旧全量（刷屏会回来）。' },
+        },
+        required: ['groupId', 'level'],
+      },
+      output: OUT,
+      timeoutMs: 15_000,
+      async execute(args: unknown): Promise<string> {
+        const input = (args ?? {}) as { groupId?: unknown; level?: unknown }
+        if (codex === undefined) return JSON.stringify({ ok: false, message: 'Codex 接入域没起来，切不了观测档位。' })
+        if (codex.setCodexObserve === undefined) return JSON.stringify({ ok: false, message: '这个 Codex 桥没有观测档位口（旧版本），先升级插件。' })
+        const level = asString(input.level)
+        if (level !== 'turn' && level !== 'item') return JSON.stringify({ ok: false, message: 'level 只认 turn（默认降噪档）/ item（199 旧全量档）。' })
+        const result = await codex.setCodexObserve({ groupId: asString(input.groupId), level })
+        log('切 Codex 观测档位', { ok: String(result.ok), level })
+        return JSON.stringify(result)
       },
     },
   ]

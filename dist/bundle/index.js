@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.200" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.201" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -38416,7 +38416,9 @@ function readGroup(dir, id) {
       ...parsed.briefed !== null && typeof parsed.briefed === "object" ? { briefed: parsed.briefed } : {},
       ...Number(parsed.dissolvedAt ?? 0) > 0 ? { dissolvedAt: Number(parsed.dissolvedAt) } : {},
       // 旧群文件没有 announcement：判类型 + 判空，读不到就当没有公告（不写空字段）
-      ...typeof parsed.announcement === "string" && parsed.announcement.trim() !== "" ? { announcement: normalizeAnnouncement(parsed.announcement) } : {}
+      ...typeof parsed.announcement === "string" && parsed.announcement.trim() !== "" ? { announcement: normalizeAnnouncement(parsed.announcement) } : {},
+      // 观测档位（201）：只认这两个值；旧群文件没有/写坏 ⇒ 不带字段 ⇒ 调用方按 turn 缺省处理
+      ...parsed.codexObserve === "turn" || parsed.codexObserve === "item" ? { codexObserve: parsed.codexObserve } : {}
     };
   } catch {
     return void 0;
@@ -39078,6 +39080,35 @@ function createGroups(deps) {
         text: shortId2(member.sessionId) + (role === "" ? " \u7684\u8EAB\u4EFD\u5DF2\u6E05\u7A7A" : " \u7684\u8EAB\u4EFD\u8BBE\u4E3A\u300C" + role + "\u300D")
       });
       return { ok: true, group };
+    },
+    /**
+     * 切 Codex 观测档位（2026-12-08，201 降噪）：群 meta 的 codexObserve = turn | item。
+     *
+     * 口径：turn（缺省/推荐）= 群记录只留 codex 发言、回合摘要（含失败计数）、失败命令短摘要，
+     * 正常命令不进群；item = 199 旧全量档（命令逐条进群、截断 2000 字、溢出落盘）。
+     * 落盘随群记录走 + 写一条 system 记录（审计：谁把刷屏放回来了）；**历史条目一条不清**。
+     */
+    setCodexObserve(input2) {
+      const alive = live(input2.id);
+      if (alive.group === void 0) return { ok: false, message: alive.message };
+      const group = alive.group;
+      const raw = String(input2.level ?? "").trim().toLowerCase();
+      if (raw !== "turn" && raw !== "item") {
+        return { ok: false, message: "level \u53EA\u8BA4 turn\uFF08\u9ED8\u8BA4\u964D\u566A\u6863\uFF09/ item\uFF08199 \u65E7\u5168\u91CF\u6863\uFF09\u3002" };
+      }
+      const level = raw;
+      const before = group.codexObserve ?? "turn";
+      if (before === level) return { ok: true, group, level };
+      group.codexObserve = level;
+      group.updatedAt = now();
+      if (!save(group)) return { ok: false, message: "\u89C2\u6D4B\u6863\u4F4D\u6CA1\u5199\u8FDB\u53BB\uFF08\u76EE\u5F55\u4E0D\u53EF\u5199\uFF09\u3002" };
+      append(group.id, {
+        at: now(),
+        kind: "system",
+        from: "system",
+        text: "Codex \u89C2\u6D4B\u6863\u4F4D\uFF1A\u300C" + before + "\u300D\u2192\u300C" + level + "\u300D" + (level === "item" ? "\uFF08\u547D\u4EE4\u9010\u6761\u8FDB\u7FA4\uFF0C\u5237\u5C4F\u4F1A\u56DE\u6765\uFF1B\u5386\u53F2\u6761\u76EE\u4E0D\u6E05\uFF09" : "\uFF08\u6B63\u5E38\u547D\u4EE4\u4E0D\u518D\u8FDB\u7FA4\uFF0C\u7EC6\u8282\u53BB\u770B\u8D26\uFF09")
+      });
+      return { ok: true, group, level };
     },
     /**
      * 头像积分记账（2026-11-25 需求④）：**每个 agent 60 积分**，记在本群目录的 `avatar-budget.json`。
@@ -40604,6 +40635,30 @@ function buildCodexGroupTools(codex, log) {
           return JSON.stringify({ ok: false, message: "\u770B\u8D26\u5931\u8D25\uFF1A" + String(error62?.message ?? error62).slice(0, 160) });
         }
       }
+    },
+    {
+      name: "group_codex_observe",
+      description: "\u5207\u672C\u7FA4 Codex \u89C2\u6D4B\u6863\u4F4D\uFF08\u7FA4\u8BB0\u5F55\u964D\u566A\u5F00\u5173\uFF09\u3002turn\uFF08\u7F3A\u7701/\u63A8\u8350\uFF09\uFF1D\u7FA4\u8BB0\u5F55\u53EA\u7559 codex \u53D1\u8A00\u3001\u56DE\u5408\u6458\u8981\uFF08\u542B\u5931\u8D25\u8BA1\u6570\uFF09\u3001\u5931\u8D25\u547D\u4EE4\u77ED\u6458\u8981\uFF0C\u6B63\u5E38\u547D\u4EE4\u4E0D\u8FDB\u7FA4\uFF1Bitem\uFF1D199 \u65E7\u5168\u91CF\uFF08\u547D\u4EE4\u9010\u6761\u8FDB\u7FA4\u3001\u622A\u65AD 2000 \u5B57\uFF09\u3002\u5168\u91CF\u547D\u4EE4/\u8F93\u51FA\u7EC6\u8282\u59CB\u7EC8\u5728 group_codex_items \u4E0E\u9762\u677F\u770B\u8D26\u91CC\uFF0C\u5207\u6863\u4E0D\u5F71\u54CD\u770B\u8D26\uFF1B\u5386\u53F2\u7FA4\u8BB0\u5F55\u4E00\u6761\u4E0D\u6E05\u3002",
+      parameters: {
+        type: "object",
+        properties: {
+          groupId: { type: "string", description: "\u7FA4 id\u3002" },
+          level: { type: "string", enum: ["turn", "item"], description: "turn\uFF1D\u964D\u566A\uFF08\u6B63\u5E38\u547D\u4EE4\u4E0D\u8FDB\u7FA4\uFF0C\u9ED8\u8BA4\uFF09\uFF1Bitem\uFF1D\u65E7\u5168\u91CF\uFF08\u5237\u5C4F\u4F1A\u56DE\u6765\uFF09\u3002" }
+        },
+        required: ["groupId", "level"]
+      },
+      output: OUT3,
+      timeoutMs: 15e3,
+      async execute(args) {
+        const input2 = args ?? {};
+        if (codex === void 0) return JSON.stringify({ ok: false, message: "Codex \u63A5\u5165\u57DF\u6CA1\u8D77\u6765\uFF0C\u5207\u4E0D\u4E86\u89C2\u6D4B\u6863\u4F4D\u3002" });
+        if (codex.setCodexObserve === void 0) return JSON.stringify({ ok: false, message: "\u8FD9\u4E2A Codex \u6865\u6CA1\u6709\u89C2\u6D4B\u6863\u4F4D\u53E3\uFF08\u65E7\u7248\u672C\uFF09\uFF0C\u5148\u5347\u7EA7\u63D2\u4EF6\u3002" });
+        const level = asString(input2.level);
+        if (level !== "turn" && level !== "item") return JSON.stringify({ ok: false, message: "level \u53EA\u8BA4 turn\uFF08\u9ED8\u8BA4\u964D\u566A\u6863\uFF09/ item\uFF08199 \u65E7\u5168\u91CF\u6863\uFF09\u3002" });
+        const result2 = await codex.setCodexObserve({ groupId: asString(input2.groupId), level });
+        log("\u5207 Codex \u89C2\u6D4B\u6863\u4F4D", { ok: String(result2.ok), level });
+        return JSON.stringify(result2);
+      }
     }
   ];
 }
@@ -40630,6 +40685,7 @@ var GROUPS_CODEX_INVITE_ROUTE = "/api/dsh-remote-dafeiyu/groups/codex/invite";
 var GROUPS_CODEX_INTERRUPT_ROUTE = "/api/dsh-remote-dafeiyu/groups/codex/interrupt";
 var GROUPS_CODEX_ITEMS_ROUTE = "/api/dsh-remote-dafeiyu/groups/codex/items";
 var GROUPS_CODEX_RENAME_ROUTE = "/api/dsh-remote-dafeiyu/groups/codex/rename";
+var GROUPS_CODEX_OBSERVE_ROUTE = "/api/dsh-remote-dafeiyu/groups/codex/observe";
 function visibleSessions(rows) {
   return rows.filter((row) => row.archived !== true && row.state !== "archived");
 }
@@ -40749,6 +40805,8 @@ function groupsHandlers(deps) {
             updatedAt: group.updatedAt,
             // 群公告（2026-11-26）：面板中栏顶部那行灰字要它；没有就不带这个字段
             ...typeof group.announcement === "string" && group.announcement.trim() !== "" ? { announcement: group.announcement } : {},
+            // 观测档位（201）：面板右键菜单拿它画"命令是否进群"的勾；缺省不带（= turn）
+            ...group.codexObserve === "item" ? { codexObserve: "item" } : {},
             members: group.members.map((member) => ({
               sessionId: member.sessionId,
               role: member.role,
@@ -40993,6 +41051,16 @@ function groupsHandlers(deps) {
         } catch (error62) {
           return { ok: false, message: String(error62?.message ?? error62).slice(0, 160) };
         }
+      })
+    },
+    {
+      path: GROUPS_CODEX_OBSERVE_ROUTE,
+      handler: writeRoute(async (body) => {
+        if (deps.codex === void 0) return { ok: false, message: "Codex \u63A5\u5165\u57DF\u6CA1\u8D77\u6765\u3002" };
+        if (deps.codex.setCodexObserve === void 0) return { ok: false, message: "\u8FD9\u4E2A Codex \u6865\u6CA1\u6709\u89C2\u6D4B\u6863\u4F4D\u53E3\uFF08\u65E7\u7248\u672C\uFF09\u3002" };
+        const level = String(body.level ?? "").trim().toLowerCase();
+        if (level !== "turn" && level !== "item") return { ok: false, message: "level \u53EA\u8BA4 turn\uFF08\u9ED8\u8BA4\u964D\u566A\u6863\uFF09/ item\uFF08199 \u65E7\u5168\u91CF\u6863\uFF09\u3002" };
+        return deps.codex.setCodexObserve({ groupId: String(body.groupId ?? ""), level });
       })
     },
     {
@@ -41636,6 +41704,9 @@ import path24 from "node:path";
 var CODEX_QUEUE_LOCKED_TEXT2 = "\u684C\u9762\u6301\u6709\u7EBF\u7A0B\uFF0C\u5916\u90E8\u4E0D\u53EF\u63A7\uFF08queue \u53EA\u9012\u8BDD\u6A21\u5F0F\uFF09";
 var DEFAULT_CODEX_POLICY = { sandbox: "workspace-write", approvalPolicy: "never" };
 var CODEX_OUTPUT_LIMIT = 2e3;
+var CODEX_FAILURE_COMMAND_CHARS = 120;
+var CODEX_FAILURE_TAIL_LINES = 3;
+var CODEX_FAILURE_TAIL_CHARS = 300;
 var CODEX_MAX_WAIT_MS = 3e4;
 var CODEX_IDLE_BATCH_MS = 400;
 
@@ -41643,7 +41714,7 @@ var CODEX_IDLE_BATCH_MS = 400;
 function commandSummary(item, overflowPath) {
   const command = String(item.command ?? "(\u672A\u77E5\u547D\u4EE4)");
   const status = String(item.status ?? "unknown");
-  const exit = item.exitCode === void 0 || item.exitCode === null ? "\u2014" : String(item.exitCode);
+  const exit = exitText(item);
   const output2 = String(item.aggregatedOutput ?? "");
   const head = "\u547D\u4EE4\uFF1A" + command + "\n\u72B6\u6001\uFF1A" + status + " \xB7 \u9000\u51FA\u7801\uFF1A" + exit;
   if (output2.length <= CODEX_OUTPUT_LIMIT) {
@@ -41655,18 +41726,53 @@ function commandSummary(item, overflowPath) {
     overflow: output2
   };
 }
+function exitText(item) {
+  return item.exitCode === void 0 || item.exitCode === null ? "\u2014" : String(item.exitCode);
+}
+function isFailureItem(item) {
+  if (item === null || typeof item !== "object") return false;
+  if (item.type !== "commandExecution") return false;
+  if (typeof item.exitCode === "number" && item.exitCode !== 0) return true;
+  const status = String(item.status ?? "").toLowerCase();
+  return status === "failed" || status === "declined";
+}
+function commandFailureSummary(item) {
+  const raw = String(item.command ?? "(\u672A\u77E5\u547D\u4EE4)");
+  const firstLine2 = raw.split(/\r?\n/, 1)[0] ?? "";
+  const command = firstLine2.length <= CODEX_FAILURE_COMMAND_CHARS ? firstLine2 : firstLine2.slice(0, CODEX_FAILURE_COMMAND_CHARS) + "\u2026";
+  const status = String(item.status ?? "unknown");
+  const lines = String(item.aggregatedOutput ?? "").split(/\r?\n/).filter((line) => line.trim() !== "");
+  const joined = lines.slice(-CODEX_FAILURE_TAIL_LINES).join("\n");
+  const tail = joined.length <= CODEX_FAILURE_TAIL_CHARS ? joined : "\u2026" + joined.slice(joined.length - CODEX_FAILURE_TAIL_CHARS);
+  return "\u547D\u4EE4\uFF1A" + command + "\n\u72B6\u6001\uFF1A" + status + " \xB7 \u9000\u51FA\u7801\uFF1A" + exitText(item) + (tail === "" ? "" : "\n\u8F93\u51FA\u672B 3 \u884C\uFF1A\n" + tail);
+}
 function fileChangeSummary(item) {
   const changes = Array.isArray(item.changes) ? item.changes : [];
-  const lines = changes.map((change) => "\xB7 " + String(change?.path ?? "(\u672A\u77E5\u8DEF\u5F84)") + "\uFF08" + String(change?.kind ?? "update") + "\uFF09");
-  return "\u6587\u4EF6\u53D8\u66F4\uFF08" + lines.length + " \u4E2A\uFF09" + (lines.length === 0 ? "" : "\uFF1A\n" + lines.join("\n"));
+  const paths = changes.map((change) => String(change?.path ?? "(\u672A\u77E5\u8DEF\u5F84)"));
+  if (paths.length === 0) return "\u6587\u4EF6\u53D8\u66F4\uFF080 \u4E2A\uFF09";
+  const head = paths.slice(0, 5).join("\u3001");
+  return "\u6587\u4EF6\u53D8\u66F4\uFF08" + paths.length + " \u4E2A\uFF09\uFF1A" + head + (paths.length > 5 ? "\u2026\u7B49" : "");
 }
 function turnSummary(turn) {
   const items = Array.isArray(turn.items) ? turn.items : [];
   const counts = /* @__PURE__ */ new Map();
-  for (const item of items) counts.set(String(item?.type ?? "unknown"), (counts.get(String(item?.type ?? "unknown")) ?? 0) + 1);
+  let failed = 0;
+  for (const item of items) {
+    const type = String(item?.type ?? "unknown");
+    counts.set(type, (counts.get(type) ?? 0) + 1);
+    if (isFailureItem(item)) failed += 1;
+  }
   const parts = [...counts.entries()].map(([type, n]) => type + "\xD7" + n);
   const duration3 = typeof turn.durationMs === "number" ? " \xB7 " + (turn.durationMs / 1e3).toFixed(1) + "s" : "";
-  return "\u56DE\u5408\u7ED3\u675F\uFF1A" + String(turn.status ?? "unknown") + duration3 + (parts.length === 0 ? "" : " \xB7 " + parts.join("\u3001"));
+  return "\u56DE\u5408\u7ED3\u675F\uFF1A" + String(turn.status ?? "unknown") + duration3 + (parts.length === 0 ? "" : " \xB7 " + parts.join("\u3001")) + " \xB7 \u5931\u8D25 " + failed;
+}
+function isWorthyItem(item, level = "turn") {
+  if (item === null || typeof item !== "object") return false;
+  if (item.type === "agentMessage") return true;
+  if (item.type === "fileChange") return true;
+  if (item.type !== "commandExecution") return false;
+  if (level === "item") return true;
+  return isFailureItem(item);
 }
 
 // src/codex/policy.ts
@@ -41866,7 +41972,35 @@ var CodexService = class {
   async listThreadItems(threadId, limit) {
     return this.opts.transport.listThreadItems(threadId, limit);
   }
-  /** item/completed 聚合进群（规则 5）。 */
+  /** 群 meta 的观测档位（201）：缺省 turn＝降噪档；item＝199 旧全量（可回退）。 */
+  observeLevel(group) {
+    return group.codexObserve === "item" ? "item" : "turn";
+  }
+  /**
+   * 切观测档位（201）：group_codex_observe 的落地体。改群 meta 由 groups 负责，
+   * 这里只在切完之后写一条 system 记录（谁把刷屏放回来了、谁又关掉了）。
+   */
+  async setObserveLevel(input2) {
+    const groups = this.opts.getGroups();
+    if (groups === void 0) return { ok: false, message: "\u7FA4\u670D\u52A1\u6CA1\u8D77\u6765\uFF0C\u5207\u4E0D\u4E86\u89C2\u6D4B\u6863\u4F4D\u3002" };
+    const updated = groups.setCodexObserve({ id: input2.groupId, level: input2.level });
+    if (!updated.ok) return { ok: false, message: updated.message };
+    const group = updated.group;
+    if (group !== void 0) {
+      const codexMember = group.members.find((member) => member.kind === "codex");
+      const text2 = input2.level === "item" ? "\u3010Codex \u89C2\u6D4B\xB7\u6863\u4F4D\u3011\u5DF2\u5207\u5230 item\uFF1A\u547D\u4EE4/\u6587\u4EF6\u6309 199 \u5168\u91CF\u8FDB\u7FA4\uFF08\u547D\u4EE4\u6458\u8981\u622A\u65AD 2000 \u5B57\u3001\u6EA2\u51FA\u843D\u76D8\uFF09\u3002\u6B63\u5E38\u547D\u4EE4\u4E5F\u4F1A\u8FDB\u7FA4\uFF0C\u5237\u5C4F\u4F1A\u56DE\u6765\u3002" : "\u3010Codex \u89C2\u6D4B\xB7\u6863\u4F4D\u3011\u5DF2\u5207\u5230 turn\uFF1A\u7FA4\u8BB0\u5F55\u53EA\u7559 codex \u53D1\u8A00\u3001\u56DE\u5408\u6458\u8981\u3001\u5931\u8D25\u547D\u4EE4\u77ED\u6458\u8981\uFF08\u6B63\u5E38\u547D\u4EE4\u4E0D\u8FDB\u7FA4\uFF09\u3002\u547D\u4EE4\u7EC6\u8282\u53BB group_codex_items / \u9762\u677F\u770B\u8D26\u770B\u3002";
+      void groups.post({ id: group.id, from: codexMember?.sessionId ?? "system", text: text2, kind: "system" });
+    }
+    return { ok: true, level: input2.level };
+  }
+  /**
+   * item/completed 聚合进群（规则 5；201 按群 meta 档位分流）。
+   *
+   * turn（缺省）：agentMessage 全文代投群主；回合摘要（onTurnCompleted）带失败计数；
+   * commandExecution **只有失败**才写一条短摘要；fileChange 压成一行；正常命令**不进群**。
+   * item（旧全量）：命令/文件逐条进记录（命令摘要截断 2000 字、溢出落盘）。
+   * 两档都只入记录不唤醒群主（targets 空 + kind system）——全量细节在 group_codex_items 看账里。
+   */
   onItem(threadId, item) {
     const locations = this.locations(threadId);
     if (locations.length === 0) return;
@@ -41878,8 +42012,14 @@ var CodexService = class {
       }
       return;
     }
-    if (item.type === "commandExecution") {
-      for (const { group, member } of locations) {
+    for (const { group, member } of locations) {
+      const level = this.observeLevel(group);
+      if (!isWorthyItem(item, level)) continue;
+      if (item.type === "commandExecution") {
+        if (level === "turn") {
+          this.systemToGroup(group, member, "\u3010Codex \u89C2\u6D4B\xB7\u547D\u4EE4\u5931\u8D25\u3011\n" + commandFailureSummary(item));
+          continue;
+        }
         const overflowPath = path24.join(this.opts.overflowDir, group.id, Date.now() + "-" + String(item.id ?? "cmd").replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 40) + ".txt");
         const summary2 = commandSummary(item, overflowPath);
         if (summary2.overflow !== void 0) {
@@ -41891,16 +42031,14 @@ var CodexService = class {
           }
         }
         this.systemToGroup(group, member, "\u3010Codex \u89C2\u6D4B\xB7\u547D\u4EE4\u3011\n" + summary2.text);
+        continue;
       }
-      return;
-    }
-    if (item.type === "fileChange") {
-      for (const { group, member } of locations) {
-        this.systemToGroup(group, member, "\u3010Codex \u89C2\u6D4B\xB7\u6587\u4EF6\u3011\n" + fileChangeSummary(item));
+      if (item.type === "fileChange") {
+        this.systemToGroup(group, member, "\u3010Codex \u89C2\u6D4B\xB7\u6587\u4EF6\u3011" + fileChangeSummary(item));
       }
     }
   }
-  /** turn/completed → 回合摘要（system 记录）。 */
+  /** turn/completed → 回合摘要（system 记录）：status + 时长 + item 计数 + 失败计数（201）。 */
   onTurnCompleted(threadId, turn) {
     for (const { group, member } of this.locations(threadId)) {
       this.systemToGroup(group, member, "\u3010Codex \u89C2\u6D4B\xB7\u56DE\u5408\u3011" + turnSummary(turn));
@@ -50876,6 +51014,12 @@ function applyInner(ctx, injected, clock) {
           const svc = codexHandle?.service;
           if (svc === void 0) throw new Error("Codex \u63A5\u5165\u57DF\u6CA1\u8D77\u6765\u3002");
           return svc.listThreadItems(threadId, limit);
+        },
+        // 观测档位（201 降噪）：群 meta codexObserve = turn（缺省）/ item（199 全量）
+        setCodexObserve: async (input2) => {
+          const svc = codexHandle?.service;
+          if (svc === void 0) return { ok: false, message: "Codex \u63A5\u5165\u57DF\u6CA1\u8D77\u6765\uFF0C\u5207\u4E0D\u4E86\u89C2\u6D4B\u6863\u4F4D\u3002" };
+          return svc.setObserveLevel(input2);
         }
       },
       /*

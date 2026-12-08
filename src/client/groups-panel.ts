@@ -37,6 +37,8 @@ interface GroupView {
   updatedAt?: number
   /** 群公告（2026-11-26）：中栏标题下的横幅里显示，点开就地编辑。没有就是 undefined。 */
   announcement?: string
+  /** Codex 观测档位（2026-12-08，201 降噪）：'item' 才带（=旧全量）；缺省按 turn 显示。 */
+  codexObserve?: 'turn' | 'item'
 }
 
 interface EntryView {
@@ -78,6 +80,8 @@ const CODEX_INTERRUPT_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/interrupt'
 const CODEX_ITEMS_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/items'
 /** 外部成员改名（2026-12-08，200 拍板①）：thread/name/set + 成员名两边同步。与 src/groups/routes.ts 同值。 */
 const CODEX_RENAME_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/rename'
+/** 观测档位（2026-12-08，201 降噪）：turn（缺省，正常命令不进群）/ item（旧全量）。与 routes.ts 同值。 */
+const CODEX_OBSERVE_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/observe'
 /**
  * 外部 Codex 成员名字的玫红（200 拍板④）：成员列表、消息发送者标签、@ 候选、@ 胶囊
  * 统一用这一个常量，**DSH 成员颜色不变**（保留各自的 #1d3f8f/#5b7bb5 那一套）。
@@ -831,6 +835,23 @@ const msgs = doc.createElement('div')
       bubble.textContent = row.kind === 'agent' && typeof row.summary === 'string' && row.summary !== ''
         ? row.summary
         : row.text
+      /*
+       * 201 降噪（面板半）：群记录里**历史**的 Codex 命令/文件大字报默认折叠成首行。
+       * 只折叠显示、不改记录：审计全文点「展开」原样看得到；新条目本来就只有一行。
+       */
+      const observed = isSystem && /^【Codex 观测·(命令|文件)/.test(row.text ?? '')
+      if (observed && (row.text ?? '').includes('\n')) {
+        const firstLine = (row.text.split('\n', 1)[0] ?? '').trim()
+        bubble.textContent = firstLine + ' …（已折叠）'
+        const toggle = el('div', 'margin-top:4px;font-size:11.5px;color:#1d4ed8;cursor:pointer;', '展开历史观测')
+        const full = el('div', 'display:none;margin-top:6px;padding-top:6px;border-top:1px dashed #f0dcb8;color:#8a5a00;font-size:12px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;', row.text)
+        toggle.addEventListener('click', () => {
+          const open = full.style.display !== 'none'
+          full.style.display = open ? 'none' : 'block'
+          toggle.textContent = open ? '展开历史观测' : '收起'
+        })
+        bubble.append(toggle, full)
+      }
       wrap.append(who, bubble)
       if (row.kind === 'agent' && typeof row.summary === 'string' && row.summary !== '' && row.text !== row.summary) {
         const toggle = el('div', 'margin-top:4px;font-size:11.5px;color:#1d4ed8;cursor:pointer;', '展开全文')
@@ -1057,6 +1078,21 @@ const msgs = doc.createElement('div')
       }
       mk('看账（最近 items）', () => {
         void openCodexItems(codexMemberView.codex?.threadId ?? '', codexMemberView.name ?? shortId(sessionId))
+      })
+      /*
+       * 观测档位（201 降噪）：面板也要能切回去——用户在手机上翻群记录，够不到 agent 工具。
+       * 显示的是**当前**档位（缺省 turn）；点一下切到另一档，切完刷新。
+       */
+      const currentLevel = group.codexObserve === 'item' ? 'item' : 'turn'
+      mk('命令进群：' + (currentLevel === 'turn' ? '关（turn·降噪）…' : '开（item·旧全量）…'), () => {
+        void (async () => {
+          const next = currentLevel === 'turn' ? 'item' : 'turn'
+          const answer = await call(CODEX_OBSERVE_ROUTE, { groupId: group.id, level: next })
+          hint.textContent = answer.ok === true
+            ? '观测档位已切到 ' + next + (next === 'item' ? '（命令会逐条进群）' : '（正常命令不再进群）')
+            : '切观测档位失败：' + String(answer.message ?? '未知原因')
+          await refresh()
+        })()
       })
     }
     mk('移出本群', () => {

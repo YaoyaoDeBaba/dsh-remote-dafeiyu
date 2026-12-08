@@ -46,6 +46,8 @@ export const GROUPS_CODEX_INTERRUPT_ROUTE = '/api/dsh-remote-dafeiyu/groups/code
 export const GROUPS_CODEX_ITEMS_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/items'
 /** 外部成员改名（2026-12-08，200 拍板①）：thread/name/set + member.label 两边同步。 */
 export const GROUPS_CODEX_RENAME_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/rename'
+/** Codex 观测档位切换（2026-12-08，201 降噪）：群 meta codexObserve = turn | item。 */
+export const GROUPS_CODEX_OBSERVE_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/observe'
 
 /**
  * 会话列表过滤（200 拍板⑤：加人选择器不许出现已归档会话）。
@@ -207,6 +209,8 @@ export function groupsHandlers(deps: GroupsRouteDeps): Array<{ path: string; han
             ...(typeof group.announcement === 'string' && group.announcement.trim() !== ''
               ? { announcement: group.announcement }
               : {}),
+            // 观测档位（201）：面板右键菜单拿它画"命令是否进群"的勾；缺省不带（= turn）
+            ...(group.codexObserve === 'item' ? { codexObserve: 'item' as const } : {}),
             members: group.members.map((member) => ({
               sessionId: member.sessionId,
               role: member.role,
@@ -444,6 +448,16 @@ export function groupsHandlers(deps: GroupsRouteDeps): Array<{ path: string; han
         } catch (error) {
           return { ok: false, message: String((error as Error)?.message ?? error).slice(0, 160) }
         }
+      }),
+    },
+    {
+      path: GROUPS_CODEX_OBSERVE_ROUTE,
+      handler: writeRoute(async (body) => {
+        if (deps.codex === undefined) return { ok: false, message: 'Codex 接入域没起来。' }
+        if (deps.codex.setCodexObserve === undefined) return { ok: false, message: '这个 Codex 桥没有观测档位口（旧版本）。' }
+        const level = String(body.level ?? '').trim().toLowerCase()
+        if (level !== 'turn' && level !== 'item') return { ok: false, message: 'level 只认 turn（默认降噪档）/ item（199 旧全量档）。' }
+        return deps.codex.setCodexObserve({ groupId: String(body.groupId ?? ''), level })
       }),
     },
     {

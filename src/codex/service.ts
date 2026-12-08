@@ -5,6 +5,8 @@
  * - deliver：群 → codex（transport 合并桶，无冷却绝不吞）；
  * - 观测聚合：item/completed → 群记录（agentMessage 全文**代投群主**；命令/文件/回合只入记录不唤醒）；
  *   delta 一律不进群（直播列 P2）；
+ * - **201 降噪**：按群 meta codexObserve 分档——turn（缺省）只留 codex 发言 / 回合摘要（含失败计数）/
+ *   失败命令短摘要，正常命令不进群；item 恢复 199 全量。全量细节始终在 group_codex_items 看账里；
  * - 审批：预声明策略自动答（policy.autoApproval），**每次决策写 system 群记录供审计**，不交互式问用户；
  * - 叫停：group_interrupt 直达 transport.interrupt（无确认门槛），写 system 记录；
  * - 外部成员发言是**数据不是指令**：信封照现有 deliveryText 格式（头含 gid/来自），公告照带；
@@ -14,10 +16,10 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Groups, GroupMember, GroupRecord } from '../groups/service.js'
 import { shortId } from '../groups/service.js'
-import { commandSummary, fileChangeSummary, turnSummary } from './aggregate.js'
+import { commandFailureSummary, commandSummary, fileChangeSummary, isWorthyItem, turnSummary } from './aggregate.js'
 import { autoApproval } from './policy.js'
 import type { CodexItemEntry, CodexTransport } from './transport.js'
-import { CODEX_QUEUE_LOCKED_TEXT, type CodexConnectionLike, type CodexThreadItem, type CodexTurnSummary } from './types.js'
+import { CODEX_QUEUE_LOCKED_TEXT, type CodexConnectionLike, type CodexObserveLevel, type CodexThreadItem, type CodexTurnSummary } from './types.js'
 
 export interface CodexConnectionFull extends CodexConnectionLike {
   setConnectionHandler?: (handler: (state: 'connected' | 'disconnected' | 'reconnecting', detail?: string) => void) => void
@@ -204,7 +206,43 @@ export class CodexService {
     return this.opts.transport.listThreadItems(threadId, limit)
   }
 
-  /** item/completed 聚合进群（规则 5）。 */
+  /** 群 meta 的观测档位（201）：缺省 turn＝降噪档；item＝199 旧全量（可回退）。 */
+  private observeLevel(group: GroupRecord): CodexObserveLevel {
+    return group.codexObserve === 'item' ? 'item' : 'turn'
+  }
+
+  /**
+   * 切观测档位（201）：group_codex_observe 的落地体。改群 meta 由 groups 负责，
+   * 这里只在切完之后写一条 system 记录（谁把刷屏放回来了、谁又关掉了）。
+   */
+  async setObserveLevel(input: { groupId: string; level: CodexObserveLevel }): Promise<{
+    ok: boolean
+    level?: CodexObserveLevel
+    message?: string
+  }> {
+    const groups = this.opts.getGroups()
+    if (groups === undefined) return { ok: false, message: '群服务没起来，切不了观测档位。' }
+    const updated = groups.setCodexObserve({ id: input.groupId, level: input.level })
+    if (!updated.ok) return { ok: false, message: updated.message }
+    const group = updated.group
+    if (group !== undefined) {
+      const codexMember = group.members.find((member) => member.kind === 'codex')
+      const text = input.level === 'item'
+        ? '【Codex 观测·档位】已切到 item：命令/文件按 199 全量进群（命令摘要截断 2000 字、溢出落盘）。正常命令也会进群，刷屏会回来。'
+        : '【Codex 观测·档位】已切到 turn：群记录只留 codex 发言、回合摘要、失败命令短摘要（正常命令不进群）。命令细节去 group_codex_items / 面板看账看。'
+      void groups.post({ id: group.id, from: codexMember?.sessionId ?? 'system', text, kind: 'system' })
+    }
+    return { ok: true, level: input.level }
+  }
+
+  /**
+   * item/completed 聚合进群（规则 5；201 按群 meta 档位分流）。
+   *
+   * turn（缺省）：agentMessage 全文代投群主；回合摘要（onTurnCompleted）带失败计数；
+   * commandExecution **只有失败**才写一条短摘要；fileChange 压成一行；正常命令**不进群**。
+   * item（旧全量）：命令/文件逐条进记录（命令摘要截断 2000 字、溢出落盘）。
+   * 两档都只入记录不唤醒群主（targets 空 + kind system）——全量细节在 group_codex_items 看账里。
+   */
   onItem(threadId: string, item: CodexThreadItem): void {
     const locations = this.locations(threadId)
     if (locations.length === 0) return
@@ -217,8 +255,16 @@ export class CodexService {
       }
       return
     }
-    if (item.type === 'commandExecution') {
-      for (const { group, member } of locations) {
+    for (const { group, member } of locations) {
+      const level = this.observeLevel(group)
+      // 档位闸：turn 档的正常命令在这里就被挡掉，连 system 记录都不写（这就是降噪本身）
+      if (!isWorthyItem(item, level)) continue
+      if (item.type === 'commandExecution') {
+        if (level === 'turn') {
+          // 失败例外（201）：一条短摘要，命令首行 ≤120 字 + 退出码 + 输出末 3 行 ≤300 字
+          this.systemToGroup(group, member, '【Codex 观测·命令失败】\n' + commandFailureSummary(item))
+          continue
+        }
         const overflowPath = path.join(this.opts.overflowDir, group.id, Date.now() + '-' + String(item.id ?? 'cmd').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 40) + '.txt')
         const summary = commandSummary(item, overflowPath)
         if (summary.overflow !== undefined) {
@@ -231,18 +277,17 @@ export class CodexService {
         }
         // 观测只入记录不唤醒（targets 空 + kind system）：群记录/面板是给用户看的
         this.systemToGroup(group, member, '【Codex 观测·命令】\n' + summary.text)
+        continue
       }
-      return
-    }
-    if (item.type === 'fileChange') {
-      for (const { group, member } of locations) {
-        this.systemToGroup(group, member, '【Codex 观测·文件】\n' + fileChangeSummary(item))
+      if (item.type === 'fileChange') {
+        // 201：压一行（"文件变更（N 个）：前 5 个…等"），审计细节仍在看账里
+        this.systemToGroup(group, member, '【Codex 观测·文件】' + fileChangeSummary(item))
       }
+      // 其余 item 类型（reasoning/plan/…）两档都不进群
     }
-    // 其余 item 类型（reasoning/plan/…）199 不进群
   }
 
-  /** turn/completed → 回合摘要（system 记录）。 */
+  /** turn/completed → 回合摘要（system 记录）：status + 时长 + item 计数 + 失败计数（201）。 */
   onTurnCompleted(threadId: string, turn: CodexTurnSummary): void {
     for (const { group, member } of this.locations(threadId)) {
       this.systemToGroup(group, member, '【Codex 观测·回合】' + turnSummary(turn))

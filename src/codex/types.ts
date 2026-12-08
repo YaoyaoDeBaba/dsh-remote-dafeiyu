@@ -36,8 +36,25 @@ export interface CodexPolicy {
 
 export const DEFAULT_CODEX_POLICY: CodexPolicy = { sandbox: 'workspace-write', approvalPolicy: 'never' }
 
-/** 观测聚合（规则 5）：commandExecution 输出进群的上限，溢出落盘。 */
+/** 观测聚合（规则 5）：commandExecution 输出进群的上限，溢出落盘（只在 item 档生效）。 */
 export const CODEX_OUTPUT_LIMIT = 2000
+
+/**
+ * 观测档位（2026-12-08，201 降噪）：群 meta 的 `codexObserve` 决定 item 进群口径。
+ *
+ * - `'turn'`（默认，推荐档）：群记录只留三类——① agentMessage 全文 ② 回合摘要（含失败计数）
+ *   ③ 失败例外（命令退出码≠0 / status failed|declined → 一条短摘要）。**正常命令一律不进群**；
+ * - `'item'`（199 旧全量档，可回退）：命令/文件逐条进群（命令摘要截断 2000 字、溢出落盘）。
+ *
+ * 切换走 `group_codex_observe`（面板右键同一套）；核心 14 个 group_* 工具与 guardrails 一字不动。
+ */
+export type CodexObserveLevel = 'turn' | 'item'
+export const CODEX_OBSERVE_DEFAULT: CodexObserveLevel = 'turn'
+
+/** 失败例外短摘要的口径（201）：命令首行 ≤120 字、输出末 3 行 ≤300 字。 */
+export const CODEX_FAILURE_COMMAND_CHARS = 120
+export const CODEX_FAILURE_TAIL_LINES = 3
+export const CODEX_FAILURE_TAIL_CHARS = 300
 
 /** 往返闸（规则 2）：同一群同一 codex 成员，连续 agent↔agent 投递达 6 次且期间无 user 消息 → 暂停。 */
 export const CODEX_ROUNDTRIP_LIMIT = 6
