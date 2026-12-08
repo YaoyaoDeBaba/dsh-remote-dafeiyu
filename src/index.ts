@@ -66,6 +66,10 @@ import { startCodex, type CodexHandle } from './codex/start.js'
 import { startWebsearch, type WebsearchHandle } from './websearch/start.js'
 // 肥鱼写需求（release 189）：draft_requirement + request_guide，只软探测 tools，没有路由与后台任务。
 import { startRequest, type RequestHandle } from './request/start.js'
+// 微信开发者工具「运行时读写」（2026-12-08，release 202）：wechatide_probe + wechatide_probe_guide，
+// 只软探测 tools；子进程只在 platform 适配器里起（本域 core 不认 node:child_process）。
+import { startWechatIdeProbe, type WechatIdeProbeHandle } from './wechatide-probe/start.js'
+import { createWechatIdePort } from './platform/wechatide-probe.js'
 import { startRelayHost, type RelayHostHandle } from './relayhost/start.js'
 // 序列帧精灵图（0.9.0.55 → 2026-11-16 搬去独立包 `dsh-dev-kit-dafeiyu`）：20 个工具、
 // 工具页 `/plugins/dafeiyu-sprite/`、skill 安装器全在那边；它自己领房间 `sprite`（order60）。
@@ -1182,6 +1186,8 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
     codex: softProbe.codex ?? { started: 'no' },
     // 联网搜索的软探测（2026-11-20）：tools 挂没挂上、本机有没有 fetch，都在这两格里。
     websearch: softProbe.websearch ?? { started: 'no' },
+    // 微信读写（2026-12-08，202）：tools / port / guide 三格，一眼看出「工具没挂上」卡在哪一步。
+    wechatide: softProbe.wechatide ?? { started: 'no' },
     // 本机中继（2026-11-24）：service / routes / autostart 三格，一眼看出「点不动」卡在哪一步。
     relayhost: softProbe.relayhost ?? { started: 'no' },
       // token 永远不出现真值；这条有测试锁住。
@@ -1409,6 +1415,8 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
     websearch?: Record<string, string>
     /** 肥鱼写需求（request 域）：tools 探测结果与检索是否挂上。 */
     request?: Record<string, string>
+    /** 微信开发者工具运行时读写（wechatide 域）：tools 挂没挂上、端口是不是子进程适配器。 */
+    wechatide?: Record<string, string>
     relayhost?: Record<string, string>
   } = {}
 
@@ -2040,6 +2048,28 @@ if (!hasImages && agent && typeof agent.inject === 'function' && agent.status ==
   softProbe.request = requestHandle?.probe
 
   /**
+   * 微信开发者工具运行时读写（2026-12-08，release 202）：wechatide_probe / wechatide_probe_guide。
+   *
+   * 起不来只是"模型手上没这两个工具"，远控/搜索/群/转生一行都不受影响（整段 try/catch）。
+   * **spawn 只在 platform 适配器里**（`createWechatIdePort`）：本域 core 只认 ports 的
+   * `WechatIdePort`，换机改走 MCP 通道时只换这一处。
+   */
+  let wechatIdeHandle: WechatIdeProbeHandle | undefined
+  try {
+    wechatIdeHandle = startWechatIdeProbe(ctx as never, {
+      port: createWechatIdePort(),
+      packageRoot: packageRoot(),
+      log,
+    })
+  } catch (error) {
+    wechatIdeHandle = undefined
+    log('微信开发者工具实时读写起不来（其它功能不受影响）', {
+      message: String((error as Error)?.message ?? error).slice(0, 200),
+    })
+  }
+  softProbe.wechatide = wechatIdeHandle?.probe
+
+  /**
    * 本机中继（2026-11-24）：一键部署 + 随宿主自启。
    *
    * 与别的域同一套纪律：整段包 try，起不来只是少一个能力（手机连不上自建中继），
@@ -2206,6 +2236,12 @@ if (!hasImages && agent && typeof agent.inject === 'function' && agent.status ==
       }
       try {
         requestHandle?.stop()
+      } catch {
+        /* 停机动作不许拖住停机 */
+      }
+      // 微信读写只有一个等 tools 的轮询定时器，同样要停（不然它能活过停机继续找 tools）。
+      try {
+        wechatIdeHandle?.stop()
       } catch {
         /* 停机动作不许拖住停机 */
       }

@@ -575,3 +575,57 @@ export interface Clock {
 export interface StatusSink {
   write(snapshot: Record<string, unknown>): void
 }
+
+/**
+ * 微信开发者工具「运行时读写」端口（2026-12-08，release 202）。
+ *
+ * ## 为什么端口形状在这里、`spawn` 不在这里
+ *
+ * 真实调用是子进程：`node E:/2-3本地服/_work/tools/probe.mjs <动作> …`。但**端口里不许出现
+ * `node:child_process`**：`src/wechatide-probe/` 那一层只做纯逻辑（动作枚举、入参归一、
+ * 错误分类、回包整形），换一台机器（或改成走 MCP 通道调同一个 probe）时**只换适配器**
+ * （`src/platform/wechatide-probe.ts`），工具与判据一行都不用动。这是文件头那条
+ * 「对外能力只经端口」在本域的落点。
+ *
+ * ## 为什么方法都是可选的
+ *
+ * 与 `KernelPort` 同一套理由：端口是**形状**，不是能力承诺。适配器没挂上（这台机器没有
+ * probe、或者不该起子进程）时，调用方必须能回一句中文人话，而不是 `TypeError`。
+ */
+export interface WechatIdeRequest {
+  /** 七个动作之一（枚举真源在 `src/wechatide-probe/types.ts`，这里只收已归一的字符串）。 */
+  action: string
+  /** 微信开发者工具工程目录；省略时由工具层填默认值。 */
+  project: string
+  /** 仅 `eval`：JS 表达式或语句块（`this` = `GameGlobal.__gameContextWindow`）。 */
+  expr?: string
+  /** 仅 `set`：`a.b.c=value` 形式；叶子必须已存在。 */
+  path?: string
+  /** 仅 `log`：`grep -E` 正则。 */
+  pattern?: string
+  /** 仅 `pixels`：`x,y,w,h`。 */
+  box?: string
+  /** 仅 `shot` / `pixels`：截图或采样 JSON 的落盘路径。 */
+  out?: string
+}
+
+/** 一次动作的原始结果（适配器只搬运，不做判断——分类是核心层的事）。 */
+export interface WechatIdeRunResult {
+  /** 子进程退出码（probe.mjs：0 成功 / 1 动作失败 / 2 用法错误）；被杀或没起来时为 null。 */
+  code: number | null
+  stdout: string
+  stderr: string
+  /** 实测耗时（毫秒），进回包给人看"这次等了多久"。 */
+  durationMs?: number
+  /**
+   * **适配器侧**失败（spawn 失败 / 超时被杀），不是子进程自己退出。
+   * 有它就说明 probe.mjs 根本没跑起来，与「跑了但动作失败」是两种故障。
+   */
+  failure?: string
+}
+
+export interface WechatIdePort {
+  /** 跑一个动作。缺它 = 这台机器没有这条通道（调用方回一句中文原因，不抛）。 */
+  run?(request: WechatIdeRequest): Promise<WechatIdeRunResult>
+}
+
