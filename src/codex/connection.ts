@@ -198,10 +198,16 @@ export class CodexConnection {
     const duplex = new Duplex({
       read(): void { /* stdout 推过来 */ },
       write(chunk: Buffer, _enc: string, cb: (error?: Error | null) => void): void {
-        proxy.stdin?.write(chunk, cb)
+        // 代理进程死掉之后再往它的 stdin 写就是 EPIPE。这里必须自己兜住：一次写失败
+        // 若冒成 uncaughtException，会把整个宿主带走（2026-12-08 实测：codex 二进制起不来时
+        // host-wiring 的 11 条判据全绿、进程却 exit 1）。写失败不在这里报错——由 proxy exit /
+        // WS close 走 handleDisconnect，避免同一件事被报两遍。
+        try { proxy.stdin?.write(chunk, () => { cb() }) } catch { cb() }
       },
-      final(cb: () => void): void { proxy.stdin?.end(); cb() },
+      final(cb: () => void): void { try { proxy.stdin?.end() } catch { /* 已死就算了 */ }; cb() },
     })
+    // stdin 的 'error' 必须有人接：没有监听者时 Node 会把它升级成 uncaughtException。
+    proxy.stdin?.on('error', () => { /* 同上，交给 disconnect 那一路 */ })
     proxy.stdout?.on('data', (chunk: Buffer) => duplex.push(chunk))
     proxy.stdout?.on('end', () => duplex.push(null))
     return duplex

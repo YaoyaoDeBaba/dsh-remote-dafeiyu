@@ -2,7 +2,7 @@
  * codex-tools.test —— 外部成员工具形状（2026-12-08，199，修正③）。
  *
  * 钉的是：group_interrupt **无 confirm 参数门槛**（手机远程够不到确认面），直达 bridge.interrupt；
- * group_invite_codex / group_codex_threads 参数原样转给桥；桥缺失时中文报错不静默。
+ * group_invite_codex / group_codex_threads 参数原样转给桥；桥缺失时四个 codex 工具不注册（可选扩展）。
  * 空壳桥只记录调用，不起进程。
  */
 import { test } from 'node:test'
@@ -85,14 +85,17 @@ test('group_codex_threads：limit 转给桥，返回线程列表', async () => {
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-test('桥缺失：三个工具都中文报错，不静默', async () => {
+test('桥缺失：codex 四个工具不注册（核心 14 个不动，不静默靠状态快照与面板路由的中文错）', async () => {
+  // 199 定：codex 是可选扩展，桥接不上就**不出现**在工具表里——注册了却只会中文报错，
+  // 等于把"域没起来"变成模型每轮都要试一次的死路；groups-guardrails 仍钉着"没有 codex 时
+  // 恰好 14 个 group_*"，两条判据是同一件事的两面。域没起来这件事由状态快照 codex 段
+  // 与 groups 域四条 codex 面板路由（回"Codex 接入域没起来"）负责说话，不靠工具空转。
   const { dir, byName } = makeTools(false)
   try {
-    for (const [name, args] of [['group_interrupt', { groupId: 'g', memberId: 'm' }], ['group_invite_codex', { groupId: 'g', cwd: 'D:/p' }], ['group_codex_threads', {}], ['group_codex_items', { threadId: 'th1' }]] as const) {
-      const out = JSON.parse(await byName(name)!.execute(args))
-      assert.equal(out.ok, false)
-      assert.ok(String(out.message).includes('Codex 接入域没起来'), name + ' 要报中文错')
+    for (const name of ['group_invite_codex', 'group_interrupt', 'group_codex_threads', 'group_codex_items']) {
+      assert.equal(byName(name), undefined, name + ' 桥缺失时不该注册')
     }
+    assert.ok(byName('groups_guide'), '核心群工具照旧在')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 

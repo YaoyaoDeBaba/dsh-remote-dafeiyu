@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.198" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.199" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -41276,12 +41276,24 @@ var CodexConnection = class {
       read() {
       },
       write(chunk, _enc, cb) {
-        proxy.stdin?.write(chunk, cb);
+        try {
+          proxy.stdin?.write(chunk, () => {
+            cb();
+          });
+        } catch {
+          cb();
+        }
       },
       final(cb) {
-        proxy.stdin?.end();
+        try {
+          proxy.stdin?.end();
+        } catch {
+        }
+        ;
         cb();
       }
+    });
+    proxy.stdin?.on("error", () => {
     });
     proxy.stdout?.on("data", (chunk) => duplex.push(chunk));
     proxy.stdout?.on("end", () => duplex.push(null));
