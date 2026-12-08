@@ -6229,7 +6229,7 @@ var require_websocket_server = __commonJS({
 });
 
 // src/index.ts
-import path41 from "node:path";
+import path42 from "node:path";
 
 // src/shell/log-line.ts
 var MAX_LOG_VALUE_CHARS = 256;
@@ -7228,10 +7228,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path42) {
-  if (!path42)
+function getElementAtPath(obj, path43) {
+  if (!path43)
     return obj;
-  return path42.reduce((acc, key) => acc?.[key], obj);
+  return path43.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -7571,11 +7571,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path42, issues) {
+function prefixIssues(path43, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path42);
+    iss.path.unshift(path43);
     return iss;
   });
 }
@@ -8037,16 +8037,16 @@ function flattenError(error62, mapper = (issue2) => issue2.message) {
 }
 function formatError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error63, path42 = []) => {
+  const processError = (error63, path43 = []) => {
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path42, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path43, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path42, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path43, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path42, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path43, ...issue2.path]);
       } else {
-        const fullpath = [...path42, ...issue2.path];
+        const fullpath = [...path43, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -8085,17 +8085,17 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error62, mapper = (issue2) => issue2.message) {
   const result2 = { errors: [] };
-  const processError = (error63, path42 = []) => {
+  const processError = (error63, path43 = []) => {
     var _a3;
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path42, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path43, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path42, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path43, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path42, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path43, ...issue2.path]);
       } else {
-        const fullpath = [...path42, ...issue2.path];
+        const fullpath = [...path43, ...issue2.path];
         if (fullpath.length === 0) {
           result2.errors.push(mapper(issue2));
           continue;
@@ -8134,8 +8134,8 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path42 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path42) {
+  const path43 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path43) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -25273,13 +25273,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path42 = ref.slice(1).split("/").filter(Boolean);
-  if (path42.length === 0) {
+  const path43 = ref.slice(1).split("/").filter(Boolean);
+  if (path43.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path42[0] === defsKey) {
-    const key = path42[1] === void 0 ? void 0 : decodeJSONPointerSegment(path42[1]);
+  if (path43[0] === defsKey) {
+    const key = path43[1] === void 0 ? void 0 : decodeJSONPointerSegment(path43[1]);
     if (!key || !ctx.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.201" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.202" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -30680,42 +30680,42 @@ function createCarrierProbe(deps) {
   } catch (error62) {
     probe.hasFiber = `threw: ${String(error62?.message ?? error62).slice(0, 80)}`;
   }
-  const asRecord5 = (value) => value && typeof value === "object" ? value : {};
+  const asRecord7 = (value) => value && typeof value === "object" ? value : {};
   const liveFiberChain = () => {
     const chain = [];
     const seen = /* @__PURE__ */ new Set();
-    let fiber = asRecord5(deps.ctx).fiber;
+    let fiber = asRecord7(deps.ctx).fiber;
     while (fiber && !seen.has(fiber) && chain.length < 12) {
       seen.add(fiber);
-      const record2 = asRecord5(fiber);
-      const entryId = asRecord5(record2.entry).id;
+      const record2 = asRecord7(fiber);
+      const entryId = asRecord7(record2.entry).id;
       chain.push(
         `${String(record2.name ?? "?")}#${String(record2.uid ?? "null")}@${String(record2.state ?? "?")}${entryId ? `[${String(entryId)}]` : ""}`
       );
-      fiber = asRecord5(asRecord5(record2.parent).fiber === record2.fiber ? null : asRecord5(record2.parent).fiber);
+      fiber = asRecord7(asRecord7(record2.parent).fiber === record2.fiber ? null : asRecord7(record2.parent).fiber);
     }
     return chain;
   };
   const liveStore = () => {
-    const store = asRecord5(asRecord5(deps.ctx).reflect).store;
+    const store = asRecord7(asRecord7(deps.ctx).reflect).store;
     const names = [];
-    for (const key of Object.getOwnPropertySymbols(asRecord5(store))) {
-      const impl = asRecord5(asRecord5(store)[key]);
-      names.push(`${String(impl.name)}@${String(asRecord5(impl.fiber).state ?? "?")}`);
+    for (const key of Object.getOwnPropertySymbols(asRecord7(store))) {
+      const impl = asRecord7(asRecord7(store)[key]);
+      names.push(`${String(impl.name)}@${String(asRecord7(impl.fiber).state ?? "?")}`);
     }
     return names;
   };
   const liveIsolate = () => {
-    const map2 = asRecord5(deps.ctx)[/* @__PURE__ */ Symbol.for("cordis.isolate")];
+    const map2 = asRecord7(deps.ctx)[/* @__PURE__ */ Symbol.for("cordis.isolate")];
     const names = [];
-    for (const key in map2) names.push(`${key}=${String(asRecord5(map2)[key])}`);
+    for (const key in map2) names.push(`${key}=${String(asRecord7(map2)[key])}`);
     return names;
   };
   const collectForensics = (prefix) => {
     try {
       probe[`${prefix}store`] = liveStore().join("|").slice(0, 900);
       probe[`${prefix}isolate`] = liveIsolate().join(",").slice(0, 900);
-      probe[`${prefix}props`] = Object.getOwnPropertyNames(asRecord5(asRecord5(asRecord5(deps.ctx).reflect).props)).slice(0, 160).join("|");
+      probe[`${prefix}props`] = Object.getOwnPropertyNames(asRecord7(asRecord7(asRecord7(deps.ctx).reflect).props)).slice(0, 160).join("|");
       probe[`${prefix}fibers`] = liveFiberChain().join(" <- ").slice(0, 600);
       for (const name2 of SERVICE_NAMES) {
         const got = deps.ctx.get?.(name2, true);
@@ -30736,10 +30736,10 @@ function createCarrierProbe(deps) {
         on.bind(deps.ctx),
         "internal/status",
         ((fiber, oldState) => {
-          if (asRecord5(fiber) !== asRecord5(deps.ctx).fiber) return;
-          const record2 = asRecord5(fiber);
+          if (asRecord7(fiber) !== asRecord7(deps.ctx).fiber) return;
+          const record2 = asRecord7(fiber);
           const state = Number(record2.state ?? -1);
-          const entry = asRecord5(record2.entry);
+          const entry = asRecord7(record2.entry);
           const error62 = record2._error;
           const tail = `${error62 ? ` err=${String(error62?.name ?? "")}:${String(error62?.message ?? error62).slice(0, 200)} @${String(
             error62?.stack ?? ""
@@ -30780,7 +30780,7 @@ function createCarrierProbe(deps) {
     if (typeof loader?.entries === "function") {
       const rows = [];
       for (const entry of loader.entries()) {
-        const options = asRecord5(asRecord5(entry).options);
+        const options = asRecord7(asRecord7(entry).options);
         rows.push(`${String(options.id ?? "?")}=${String(options.name ?? "?")}`);
         if (rows.length >= 300) break;
       }
@@ -30800,8 +30800,8 @@ function createCarrierProbe(deps) {
         probe.injectFired = probe.injectFiredLive;
         collectForensics(`t${delayMs}:`);
         probe.injectChildren = injectChildren.map(([childName, child]) => {
-          const record2 = asRecord5(child);
-          const store = asRecord5(record2.store);
+          const record2 = asRecord7(child);
+          const store = asRecord7(record2.store);
           return `${childName}@${String(record2.state ?? "?")}/uid${String(record2.uid ?? "null")}${store ? `[${Object.keys(store).join("|")}]` : ""}`;
         }).join(" ");
         probe.fiberStates = states.join(" | ").slice(0, 1800);
@@ -35147,12 +35147,12 @@ function clientReportHandler() {
     });
     request.on("end", () => {
       try {
-        const path42 = __require("node:path");
+        const path43 = __require("node:path");
         const fs9 = __require("node:fs");
-        const dir = path42.join(process.env.HOME ?? "", ".dsh", "dsh-remote-control");
+        const dir = path43.join(process.env.HOME ?? "", ".dsh", "dsh-remote-control");
         fs9.mkdirSync(dir, { recursive: true, mode: 448 });
         fs9.writeFileSync(
-          path42.join(dir, "client-report.json"),
+          path43.join(dir, "client-report.json"),
           `${JSON.stringify({ at: Date.now(), bytes: size, body: Buffer.concat(chunks).toString("utf8").slice(0, 4096) })}
 `,
           { mode: 384 }
@@ -42574,12 +42574,12 @@ function parseGrepAppHits(json13, limit) {
     const record2 = asRecord(item);
     if (record2 === void 0) continue;
     const repo = rawOf(record2.repo);
-    const path42 = rawOf(record2.path);
-    if (repo === "" && path42 === "") continue;
+    const path43 = rawOf(record2.path);
+    if (repo === "" && path43 === "") continue;
     const content = asRecord(record2.content);
     const snippet = asText(content === void 0 ? void 0 : content.snippet);
     const parsed = parseGrepSnippet(snippet);
-    hits.push({ repo, path: path42, line: parsed.line, code: parsed.code });
+    hits.push({ repo, path: path43, line: parsed.line, code: parsed.code });
     if (hits.length >= limit) break;
   }
   return { hits, total };
@@ -46515,10 +46515,511 @@ function startRequest(ctx, input2) {
   };
 }
 
+// src/wechatide-probe/guide.ts
+import { existsSync as existsSync7, readFileSync as readFileSync13 } from "node:fs";
+import path33 from "node:path";
+var WECHATIDE_PROBE_GUIDE_RELATIVE = path33.join("assets", "wechatide-probe", "\u7528\u6CD5.md");
+var WECHATIDE_PROBE_GUIDE_FALLBACK = [
+  "# wechatide-probe\uFF08\u515C\u5E95\u8BF4\u660E\uFF09",
+  "",
+  "\u4E03\u4E2A\u52A8\u4F5C\uFF1Aopen\uFF08\u786E\u4FDD\u7A97\u53E3 + \u7ED1 automation + \u81EA\u68C0\uFF09/ enter\uFF08\u53EF\u8FBE\u6027\u68C0\u67E5\uFF09/ eval\uFF08\u8BFB\u503C\uFF09/ set\uFF08\u8FD0\u884C\u65F6\u6539\u503C\uFF09/",
+  "log\uFF08\u8F6E\u8BE2 console\uFF09/ shot\uFF08\u622A\u56FE\uFF09/ pixels\uFF08\u91C7\u6837\u533A\u57DF\u5E73\u5747 RGB/HSV\uFF09\u3002",
+  "",
+  "\u53E3\u5F84\uFF1Aeval \u4E0E set \u7684 this \u662F GameGlobal.__gameContextWindow\uFF1Bset \u53EA\u6539\u8FD0\u884C\u65F6\uFF0C\u5237\u65B0\u5373\u5931\u6548\u3002",
+  "\u4E94\u7C7B\u5931\u8D25\u5404\u6709 errorKind\uFF1Awindow-not-open / automation-unbound / game-scope-unreachable / log-no-match / leaf-missing\u3002",
+  "",
+  "\u5B8C\u6574\u6587\u6863\uFF1AE:/2-3\u672C\u5730\u670D/_\u6587\u6863/\u89C4\u8303/wechatide-probe-\u7528\u6CD5.md\uFF08\u5305\u91CC\u540C\u540D\u526F\u672C assets/wechatide-probe/\u7528\u6CD5.md\uFF09\u3002"
+].join("\n");
+function readWechatIdeGuideBody(assetsRoot) {
+  try {
+    const file2 = path33.join(assetsRoot, WECHATIDE_PROBE_GUIDE_RELATIVE);
+    if (existsSync7(file2)) {
+      const text2 = readFileSync13(file2, "utf8");
+      if (text2.trim() !== "") return text2;
+    }
+  } catch {
+  }
+  return WECHATIDE_PROBE_GUIDE_FALLBACK;
+}
+
+// src/wechatide-probe/types.ts
+var WECHATIDE_ACTIONS = ["open", "enter", "eval", "set", "log", "shot", "pixels"];
+var DEFAULT_PROJECT = "E:/2-3\u672C\u5730\u670D/wxgame";
+
+// src/wechatide-probe/classify.ts
+var KNOWN_KEYS = ["action", "project", "expr", "path", "pattern", "box", "out"];
+var REQUIRED_PARAMS = {
+  open: [],
+  enter: [],
+  eval: ["expr"],
+  set: ["path"],
+  log: ["pattern"],
+  shot: ["out"],
+  pixels: ["box"]
+};
+var WECHATIDE_USAGE = {
+  open: "wechatide_probe(action='open')",
+  enter: "wechatide_probe(action='enter')",
+  eval: `wechatide_probe(action='eval', expr='this.VfxConfig.get("effects.FireRayF3.fireRayF3.distM")')`,
+  set: "wechatide_probe(action='set', path='VfxConfig._data.effects.X.Y=1.2')",
+  log: "wechatide_probe(action='log', pattern='boss|invisible|alpha')",
+  shot: "wechatide_probe(action='shot', out='_shots/probe/a.png')",
+  pixels: "wechatide_probe(action='pixels', box='40,300,80,80', out='_shots/probe/a.json')"
+};
+var HINTS = {
+  "window-not-open": "\u8DD1 E:/2-3\u672C\u5730\u670D/_work/tools/devtools-auto.ps1\uFF08\u5B83\u4F1A open\u2192\u786E\u8BA4\u7A97\u53E3\u2192auto\uFF09\uFF0C\u65E5\u5FD7\u5728 _work/devtools-auto.log\uFF1B\u6216\u624B\u52A8\u5F00\u4E00\u6B21\u5F00\u53D1\u8005\u5DE5\u5177",
+  "automation-unbound": "\u518D\u8DD1\u4E00\u6B21 action=open\uFF1A\u5B83\u4F1A\u91CD\u7ED1 automation \u5E76\u7528 evaluate(1+1) \u81EA\u68C0",
+  "game-scope-unreachable": "\u9875\u9762\u8FD8\u6CA1 boot \u5B8C\uFF1A\u7B49\u51E0\u79D2\u91CD\u8BD5\uFF0C\u6216\u5148 action=open \u81EA\u68C0\uFF1B\u672C\u6761\u6240\u6709\u52A8\u4F5C\u90FD\u8981\u6C42 game \u4F5C\u7528\u57DF\u53EF\u8FBE",
+  "log-no-match": "\u5148\u8BA9\u73B0\u8C61\u53D1\u751F\u518D\u8DD1 log\uFF1A\u6A21\u62DF\u5668 console \u7F13\u51B2\u4F1A\u6EDA\u52A8\uFF0C\u5386\u53F2\u884C\u4F1A\u88AB\u6EDA\u6389",
+  "leaf-missing": "\u8DEF\u5F84\u5199\u9519\u4E86\uFF1A\u5148\u7528 action='eval' \u63A2\u7ED3\u6784\uFF1Bset \u53EA\u6539\u5DF2\u5B58\u5728\u7684\u53F6\u5B50\uFF0C\u4E0D\u4F1A\u65B0\u5EFA",
+  failed: ""
+};
+function asString4(value) {
+  return typeof value === "string" ? value : typeof value === "number" ? String(value) : "";
+}
+function asRecord4(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+function parseProbeArgs(args) {
+  const input2 = asRecord4(args);
+  const ignored = Object.keys(input2).filter((key) => !KNOWN_KEYS.includes(key)).sort();
+  const rawAction = asString4(input2.action).trim();
+  if (!WECHATIDE_ACTIONS.includes(rawAction)) {
+    return {
+      ok: false,
+      ignored,
+      message: `\u672A\u77E5\u52A8\u4F5C\uFF1A${rawAction === "" ? "\uFF08\u6CA1\u7ED9 action\uFF09" : rawAction}\uFF08\u53EF\u7528\uFF1A${WECHATIDE_ACTIONS.join(" / ")}\uFF09`,
+      hint: "action \u5FC5\u586B\uFF0C\u53D6\u4E03\u52A8\u4F5C\u4E4B\u4E00"
+    };
+  }
+  const action = rawAction;
+  const project = asString4(input2.project).trim() || DEFAULT_PROJECT;
+  const request = {
+    action,
+    project,
+    expr: asString4(input2.expr),
+    path: asString4(input2.path),
+    pattern: asString4(input2.pattern),
+    box: asString4(input2.box),
+    out: asString4(input2.out)
+  };
+  const missing = (REQUIRED_PARAMS[action] ?? []).filter((key) => (request[key] ?? "").trim() === "");
+  if (missing.length > 0) {
+    return {
+      ok: false,
+      ignored,
+      message: `${action} \u7F3A\u53C2\u6570\uFF1A${missing.join(", ")}`,
+      hint: "\u7528\u6CD5\uFF1A" + WECHATIDE_USAGE[action]
+    };
+  }
+  if (action === "set" && !String(request.path ?? "").includes("=")) {
+    return {
+      ok: false,
+      ignored,
+      message: "set \u7684 path \u5FC5\u987B\u5199\u6210 '<a.b.c>=<\u503C>'\uFF08\u4F8B\u5982 VfxConfig._data.effects.X.Y=1.2\uFF09",
+      hint: "\u7528\u6CD5\uFF1A" + WECHATIDE_USAGE.set
+    };
+  }
+  return { ok: true, request, ignored };
+}
+function buildProbeArgs(request) {
+  const args = [request.action];
+  if (request.action === "eval" && request.expr !== void 0) args.push("--fn", request.expr);
+  if (request.action === "set" && request.path !== void 0) args.push("--kv", request.path);
+  if (request.action === "log" && request.pattern !== void 0) args.push("--pattern", request.pattern);
+  if (request.action === "pixels" && request.box !== void 0) args.push("--box", request.box);
+  if ((request.action === "shot" || request.action === "pixels") && (request.out ?? "") !== "") args.push("--out", String(request.out));
+  args.push("--project", request.project);
+  return args;
+}
+var ERROR_RULES = [
+  { kind: "window-not-open", pattern: /窗口没起/ },
+  { kind: "automation-unbound", pattern: /automation\s*没绑上/ },
+  { kind: "game-scope-unreachable", pattern: /game\s*作用域不可达/ },
+  { kind: "log-no-match", pattern: /console 缓冲区没命中|20s 内 console/ },
+  { kind: "leaf-missing", pattern: /叶子不存在/ }
+];
+function errorKindOf(text2) {
+  for (const rule of ERROR_RULES) if (rule.pattern.test(text2)) return rule.kind;
+  return void 0;
+}
+function hintOf(kind) {
+  return HINTS[kind];
+}
+function parseProbeJson(stdout) {
+  const start = stdout.indexOf("{");
+  if (start < 0) return void 0;
+  const candidates = [stdout.slice(start)];
+  const end = stdout.lastIndexOf("}");
+  if (end > start) candidates.push(stdout.slice(start, end + 1));
+  for (const candidate of candidates) {
+    try {
+      const parsed = JSON.parse(candidate);
+      if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+    } catch {
+    }
+  }
+  return void 0;
+}
+function failureTextOf(result2, parsed) {
+  if (parsed) {
+    const direct = asString4(parsed.error) || asString4(parsed.message);
+    if (direct.trim() !== "") return direct.trim();
+  }
+  for (const raw of [result2.stderr, result2.stdout]) {
+    for (const line of String(raw ?? "").split(/\r?\n/)) {
+      const cleaned = line.replace(/^\s*\[probe\]\s*(失败|异常)?\s*[：:]?\s*/, "").trim();
+      if (cleaned === "" || cleaned.startsWith("{") || cleaned.startsWith("}")) continue;
+      return cleaned.slice(0, 600);
+    }
+  }
+  return "";
+}
+function classifyRun(request, result2) {
+  const elapsed = typeof result2.durationMs === "number" ? { elapsedMs: result2.durationMs } : {};
+  const failure2 = asString4(result2.failure).trim();
+  if (failure2 !== "") {
+    return {
+      ok: false,
+      action: request.action,
+      errorKind: "failed",
+      message: `probe.mjs \u6CA1\u8DD1\u8D77\u6765\uFF1A${failure2}`,
+      hint: "\u68C0\u67E5\u811A\u672C\u8DEF\u5F84 E:/2-3\u672C\u5730\u670D/_work/tools/probe.mjs \u4E0E\u672C\u673A node\uFF08\u5B50\u8FDB\u7A0B\u8D77\u4E0D\u6765\u4E0D\u662F\u52A8\u4F5C\u5931\u8D25\uFF09",
+      ...elapsed
+    };
+  }
+  const parsed = parseProbeJson(result2.stdout);
+  if (parsed !== void 0 && parsed.ok === true) {
+    const body = { ...parsed, action: request.action, ok: true, ...elapsed };
+    if (request.action === "set") {
+      const note = asString4(body.note).trim();
+      body.note = note === "" ? "\u4EC5\u8FD0\u884C\u65F6\uFF0C\u5237\u65B0\u5373\u5931\u6548" : note;
+    }
+    return body;
+  }
+  const text2 = failureTextOf(result2, parsed === void 0 || parsed.ok === true ? void 0 : parsed);
+  const kind = errorKindOf(text2) ?? "failed";
+  const hint = hintOf(kind);
+  return {
+    ok: false,
+    action: request.action,
+    errorKind: kind,
+    message: text2 === "" ? "\u52A8\u4F5C\u5931\u8D25\uFF0C\u4F46 probe.mjs \u6CA1\u7ED9\u51FA\u539F\u56E0\uFF08stdout / stderr \u90FD\u7A7A\uFF09" : text2,
+    ...hint === "" ? {} : { hint },
+    ...elapsed
+  };
+}
+
+// src/wechatide-probe/service.ts
+function createWechatIdeService(deps) {
+  return {
+    async run(request) {
+      const run = deps.port?.run;
+      if (typeof run !== "function") {
+        return {
+          ok: false,
+          action: request.action,
+          errorKind: "failed",
+          message: "\u8FD9\u4E00\u4EE3\u4E3B\u673A\u6CA1\u6709\u6302 wechatide \u7AEF\u53E3\uFF08\u9002\u914D\u5668\u6CA1\u8D77\uFF0C\u6216\u8FD9\u53F0\u673A\u5668\u4E0D\u8BE5\u8D77\u5B50\u8FDB\u7A0B\uFF09",
+          hint: "\u63A5\u7EBF\u5728 src/index.ts \u7684 startWechatIdeProbe\uFF1A\u5B83\u5E94\u5F53\u7528 createWechatIdePort() \u5EFA\u7AEF\u53E3\uFF1B\u6362\u673A\u8D70 MCP \u901A\u9053\u65F6\u4E5F\u53EA\u6362\u8FD9\u4E00\u5904"
+        };
+      }
+      let raw;
+      try {
+        raw = await run.call(deps.port, request);
+      } catch (error62) {
+        const reason = String(error62?.message ?? error62).slice(0, 200);
+        deps.log?.("\u5FAE\u4FE1\u8BFB\u5199\u8C03\u7528\u629B\u9519", { action: request.action, message: reason });
+        return {
+          ok: false,
+          action: request.action,
+          errorKind: "failed",
+          message: "\u62C9 probe.mjs \u65F6\u629B\u9519\uFF1A" + reason,
+          hint: "\u770B\u63D2\u4EF6\u65E5\u5FD7\u90A3\u4E00\u884C\u300C\u5FAE\u4FE1\u8BFB\u5199\u8C03\u7528\u629B\u9519\u300D\uFF1B\u5B50\u8FDB\u7A0B\u8D77\u4E0D\u6765\u4E0E\u52A8\u4F5C\u5931\u8D25\u662F\u4E24\u79CD\u6545\u969C"
+        };
+      }
+      const response = classifyRun(request, raw);
+      if (!response.ok) {
+        deps.log?.("\u5FAE\u4FE1\u8BFB\u5199\u5931\u8D25", {
+          action: request.action,
+          kind: String(response.errorKind ?? "failed"),
+          message: String(response.message ?? "").slice(0, 200)
+        });
+      }
+      return response;
+    }
+  };
+}
+
+// src/wechatide-probe/tools.ts
+var OUT7 = {
+  schema: { type: "string" },
+  render: (_args, value) => [{ type: "text", text: String(value) }]
+};
+var DESCRIPTION = [
+  "\u5FAE\u4FE1\u5F00\u53D1\u8005\u5DE5\u5177\u300C\u8FD0\u884C\u65F6\u8BFB\u5199\u300D\uFF1A\u5728 wxgame \u8FD0\u884C\u65F6\u76F4\u63A5\u8BFB\u53D8\u91CF\u3001\u6539\u53D8\u91CF\u3001\u770B\u6A21\u62DF\u5668 console\u3001\u622A\u56FE\u3001\u91C7\u6837\u50CF\u7D20\uFF0C\u4E0D\u7528\u6539\u4EE3\u7801\u51FA\u5305\u3002",
+  "\u5E95\u5C42\u5C01\u7684\u662F E:/2-3\u672C\u5730\u670D/_work/tools/probe.mjs\uFF0C\u4E03\u4E2A\u52A8\u4F5C\u4E00\u4E00\u5BF9\u5E94\uFF0C\u56DE\u5305\u4E00\u5F8B JSON \u5B57\u7B26\u4E32\u3002",
+  "",
+  "action \u5FC5\u586B\uFF0C\u4E03\u9009\u4E00\uFF08\u5176\u4F59\u53C2\u6570\u53EA\u5BF9\u8BE5\u52A8\u4F5C\u751F\u6548\uFF09\uFF1A",
+  "\xB7 open\uFF1A\u786E\u4FDD IDE \u7A97\u53E3\u5728 + \u7ED1 automation + \u81EA\u68C0 evaluate('1+1')\uFF1Bautomation \u5DF2\u53EF\u7528\u65F6\u4E0D\u4F1A\u91CD\u542F IDE\u3002\u6162\uFF08\u6700\u591A\u7EA6 2 \u5206\u949F\uFF09\uFF0C\u53EA\u5728\u6000\u7591\u7A97\u53E3/automation \u6709\u95EE\u9898\u65F6\u8C03\u3002",
+  "\xB7 enter\uFF1A\u53EA\u505A\u53EF\u8FBE\u6027\u68C0\u67E5\uFF08\u672C\u5DE5\u5177\u4E0D\u5E26 --dungeon\uFF0C\u4E0D\u4F1A\u771F\u7684\u8FDB\u51FA\u526F\u672C\uFF09\uFF1B\u8981\u8FDB\u51FA\u526F\u672C\u7528 eval \u8C03 this.__labDungeonToggle()\u3002",
+  "\xB7 eval\uFF1A\u9700\u8981 expr\u3002\u5728 game \u4F5C\u7528\u57DF\u6267\u884C\uFF0Cthis = GameGlobal.__gameContextWindow\uFF08\u4E0A\u9762\u6709 VfxConfig / LabUnits / LabConfig / LabScene / __labDungeonToggle \u7B49\uFF09\uFF1B\u8868\u8FBE\u5F0F\u4E0E\u8BED\u53E5\u5757\u90FD\u884C\uFF08\u8BED\u53E5\u5757\u8981 return\uFF09\u3002",
+  "\xB7 set\uFF1A\u9700\u8981 path\uFF0C\u5F62\u5982 '<a.b.c>=<\u503C>'\uFF1B\u53F6\u5B50\u5FC5\u987B\u5DF2\u5B58\u5728\uFF08\u4E0D\u4F1A\u65B0\u5EFA\uFF09\uFF0C\u503C\u5148\u6309 JSON \u89E3\u6790\u3001\u89E3\u6790\u4E0D\u4E86\u5F53\u5B57\u7B26\u4E32\u3002**\u53EA\u6539\u8FD0\u884C\u65F6\uFF0C\u5237\u65B0\u5373\u5931\u6548**\uFF0C\u56DE\u5305\u5E26 note\u3002",
+  "\xB7 log\uFF1A\u9700\u8981 pattern\uFF08grep -E \u6B63\u5219\uFF09\u3002\u8F6E\u8BE2\u6A21\u62DF\u5668 console \u6700\u591A 20 \u79D2\uFF0C\u547D\u4E2D\u5373\u8FD4\u56DE\uFF1B\u7F13\u51B2\u4F1A\u6EDA\u52A8\uFF0C\u5148\u8BA9\u73B0\u8C61\u53D1\u751F\u518D\u8C03\u3002",
+  "\xB7 shot\uFF1A\u9700\u8981 out\uFF08png \u8DEF\u5F84\uFF0C\u76F8\u5BF9\u8DEF\u5F84\u4EE5 E:/2-3\u672C\u5730\u670D \u4E3A\u57FA\uFF09\u3002\u56DE\u5305\u7ED9\u7EDD\u5BF9\u8DEF\u5F84\u4E0E\u5B57\u8282\u6570\u3002",
+  "\xB7 pixels\uFF1A\u9700\u8981 box\uFF08x,y,w,h\uFF09\uFF0Cout \u53EF\u9009\uFF08\u91C7\u6837\u7ED3\u679C JSON \u843D\u76D8\uFF09\u3002\u56DE\u5E73\u5747 RGB/HSV/\u4EAE\u5EA6\uFF0CA/B \u5BF9\u6BD4\u7528\u3002",
+  "",
+  "project \u9ED8\u8BA4 E:/2-3\u672C\u5730\u670D/wxgame\uFF0C\u53EA\u6709\u770B\u522B\u7684\u5DE5\u7A0B\u624D\u4F20\u3002",
+  "",
+  "\u5931\u8D25\u4E00\u5B9A\u56DE ok:false + errorKind\uFF0C\u522B\u81EA\u5DF1\u731C\uFF1Awindow-not-open\uFF08\u7A97\u53E3\u6CA1\u8D77\uFF09/ automation-unbound\uFF08automation \u6CA1\u7ED1\u4E0A\uFF09/",
+  "game-scope-unreachable\uFF08game \u4F5C\u7528\u57DF\u4E0D\u53EF\u8FBE\uFF0C\u9875\u9762\u6CA1 boot \u5B8C\uFF09/ log-no-match\uFF0820s \u5185\u6CA1\u547D\u4E2D\uFF09/ leaf-missing\uFF08set \u7684\u53F6\u5B50\u4E0D\u5B58\u5728\uFF09/",
+  "failed\uFF08\u5176\u4F59\uFF1A\u7528\u6CD5\u9519\u3001\u811A\u672C\u6CA1\u8DD1\u8D77\u6765\u3001box \u8D8A\u754C\u2026\uFF09\u3002hint \u5199\u7740\u4E0B\u4E00\u6B65\u8BE5\u505A\u4EC0\u4E48\u3002",
+  "",
+  "\u4EC0\u4E48\u65F6\u5019\u522B\u8C03\uFF1A\u53EA\u5728\u6392\u67E5\u300C\u8DD1\u8D77\u6765\u624D\u770B\u5F97\u89C1\u300D\u7684\u95EE\u9898\uFF08Boss \u9690\u5F62\u3001\u767D\u95EA\u3001\u955C\u5934\u6296\u52A8\u3001\u989C\u8272\u53D1\u7070\u3001\u7279\u6548\u53C2\u6570\u4E0D\u751F\u6548\u3001\u8FD0\u884C\u65F6 A/B\uFF09\u65F6\u7528\uFF1B",
+  "\u8981\u843D\u5230\u4EA7\u54C1\u91CC\u7684\u503C\u5FC5\u987B\u8D70\u4EE3\u7801 + \u4EA4\u4ED8\u5305\uFF0Cset \u6539\u7684\u4E1C\u897F\u5237\u65B0\u5C31\u6CA1\u4E86\uFF1B\u4E5F\u4E0D\u8981\u62FF\u5B83\u5F53 IDE \u7684\u901A\u7528\u9065\u63A7\u5668\uFF08\u5F00\u7A97-\u52A8\u4F5C-\u5173\u7A97-\u6E05\u7406\u8BF7\u7528 _work/tools/wxide.mjs\uFF09\u3002"
+].join("\n");
+var PARAMETERS = {
+  type: "object",
+  properties: {
+    action: {
+      type: "string",
+      enum: [...WECHATIDE_ACTIONS],
+      description: "\u8981\u505A\u7684\u52A8\u4F5C\uFF1B\u51B3\u5B9A\u5176\u4F59\u54EA\u4E9B\u53C2\u6570\u751F\u6548\uFF08open/enter \u4E0D\u9700\u8981\u522B\u7684\u53C2\u6570\uFF09"
+    },
+    project: {
+      type: "string",
+      description: "\u5FAE\u4FE1\u5F00\u53D1\u8005\u5DE5\u5177\u5DE5\u7A0B\u76EE\u5F55\u7684\u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u9ED8\u8BA4 E:/2-3\u672C\u5730\u670D/wxgame"
+    },
+    expr: {
+      type: "string",
+      description: "\u4EC5 eval\uFF1AJS \u8868\u8FBE\u5F0F\u6216\u8BED\u53E5\u5757\uFF0Cthis = GameGlobal.__gameContextWindow\uFF08\u8BED\u53E5\u5757\u8981 return\uFF09"
+    },
+    path: {
+      type: "string",
+      description: "\u4EC5 set\uFF1A'<a.b.c>=<\u503C>'\uFF1B\u53F6\u5B50\u5FC5\u987B\u5DF2\u5B58\u5728\uFF0C\u503C\u5148\u6309 JSON \u89E3\u6790\uFF08\u89E3\u6790\u4E0D\u4E86\u5F53\u5B57\u7B26\u4E32\uFF09\uFF0C\u53EA\u6539\u8FD0\u884C\u65F6"
+    },
+    pattern: {
+      type: "string",
+      description: "\u4EC5 log\uFF1Agrep -E \u6B63\u5219\uFF08\u4F8B boss|invisible|alpha\uFF09\uFF0C\u5728\u6A21\u62DF\u5668 console \u91CC\u8F6E\u8BE2\uFF0C\u6700\u591A 20 \u79D2"
+    },
+    box: {
+      type: "string",
+      description: "\u4EC5 pixels\uFF1A\u91C7\u6837\u533A\u57DF x,y,w,h\uFF08\u6A21\u62DF\u5668\u50CF\u7D20\u5750\u6807\uFF09"
+    },
+    out: {
+      type: "string",
+      description: "\u4EC5 shot/pixels\uFF1A\u622A\u56FE png \u6216\u91C7\u6837 JSON \u7684\u843D\u76D8\u8DEF\u5F84\uFF08\u76F8\u5BF9\u8DEF\u5F84\u4EE5 E:/2-3\u672C\u5730\u670D \u4E3A\u57FA\uFF09"
+    }
+  },
+  required: ["action"]
+};
+function asRecord5(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+function buildWechatIdeProbeTools(deps) {
+  return [
+    {
+      name: "wechatide_probe",
+      description: DESCRIPTION,
+      parameters: PARAMETERS,
+      output: OUT7,
+      // 慢的那几步：open 最多 60s 开窗 + 40s 等 automation，shot 给到 180s，留足余量。
+      timeoutMs: 24e4,
+      async execute(args) {
+        const raw = asRecord5(args);
+        const parsed = parseProbeArgs(raw);
+        if (!parsed.ok || parsed.request === void 0) {
+          return JSON.stringify({
+            ok: false,
+            action: raw.action ?? null,
+            errorKind: "failed",
+            usage: true,
+            message: parsed.message ?? "\u5165\u53C2\u4E0D\u5408\u6CD5",
+            ...parsed.hint === void 0 ? {} : { hint: parsed.hint },
+            ...parsed.ignored.length === 0 ? {} : { ignored: parsed.ignored }
+          });
+        }
+        const response = await deps.service.run(parsed.request);
+        if (parsed.ignored.length > 0) response.ignored = parsed.ignored;
+        return JSON.stringify(response);
+      }
+    },
+    {
+      name: "wechatide_probe_guide",
+      description: "wechatide_probe \u7684\u5B8C\u6574\u7528\u6CD5\uFF08\u4E03\u52A8\u4F5C\u53E3\u5F84\u3001\u4F5C\u7528\u57DF\u8BF4\u660E\u3001\u4E94\u7C7B\u5931\u8D25\u7684\u5904\u7F6E\u3001\u4E0E wxide.mjs \u7684\u5206\u5DE5\u3001\u4E00\u6761\u5178\u578B\u6392\u67E5\u4E32\uFF09\u3002\u6CA1\u8BFB\u8FC7 wechatide-probe \u7684\u8BF4\u660E\u3001\u6216\u8005\u4E0D\u786E\u5B9A\u67D0\u4E2A action \u8BE5\u4F20\u4EC0\u4E48\u53C2\u6570\u65F6\u5148\u8C03\u5B83\uFF1B\u6B63\u6587\u4E0E E:/2-3\u672C\u5730\u670D/_\u6587\u6863/\u89C4\u8303/wechatide-probe-\u7528\u6CD5.md \u540C\u4E00\u4EFD\u3002",
+      parameters: { type: "object", properties: {} },
+      output: OUT7,
+      timeoutMs: 15e3,
+      async execute() {
+        return deps.guideBody();
+      }
+    }
+  ];
+}
+
+// src/wechatide-probe/start.ts
+function startWechatIdeProbe(ctx, input2) {
+  const probe = {};
+  const service = createWechatIdeService({ port: input2.port, log: input2.log });
+  const definitions = buildWechatIdeProbeTools({
+    service,
+    guideBody: () => readWechatIdeGuideBody(input2.packageRoot)
+  });
+  probe.port = typeof input2.port?.run === "function" ? "ready" : "no-run";
+  probe.guide = "assets/wechatide-probe/\u7528\u6CD5.md";
+  let toolsRegistered = false;
+  let stopped = false;
+  let toolTimer;
+  const acceptTools = (value, via) => {
+    if (toolsRegistered) return true;
+    if (!value || typeof value !== "object") return false;
+    const host = value;
+    if (typeof host.register !== "function") {
+      probe.tools = "object without register()";
+      return false;
+    }
+    try {
+      for (const definition of definitions) host.register(definition);
+      toolsRegistered = true;
+      probe.tools = via + ":" + definitions.length;
+      return true;
+    } catch (error62) {
+      probe.tools = "register threw: " + String(error62?.message ?? error62).slice(0, 80);
+      return false;
+    }
+  };
+  const tryToolsOnce = (via) => {
+    let value;
+    try {
+      value = ctx.get?.("tools", true);
+    } catch (error62) {
+      probe.tools = "get threw: " + String(error62?.message ?? error62).slice(0, 80);
+      return false;
+    }
+    return acceptTools(value, via);
+  };
+  tryToolsOnce("via get");
+  if (!toolsRegistered) {
+    let attempts = 0;
+    try {
+      toolTimer = setInterval(() => {
+        attempts += 1;
+        if (stopped || toolsRegistered) {
+          if (toolTimer !== void 0) clearInterval(toolTimer);
+          return;
+        }
+        if (tryToolsOnce("via poll")) {
+          if (toolTimer !== void 0) clearInterval(toolTimer);
+          return;
+        }
+        if (attempts >= 60) {
+          if (toolTimer !== void 0) clearInterval(toolTimer);
+          probe.tools = (probe.tools ?? "none") + " (poll gave up after " + attempts + ")";
+          input2.log("\u5FAE\u4FE1\u8BFB\u5199\u5DE5\u5177\u6CA1\u6302\u4E0A\uFF1A\u7B49\u4E86 30 \u79D2\u6CA1\u7B49\u5230 tools\uFF08\u8FDC\u63A7\u4E0D\u53D7\u5F71\u54CD\uFF09");
+        }
+      }, 500);
+    } catch (error62) {
+      probe.tools = "poll threw: " + String(error62?.message ?? error62).slice(0, 80);
+    }
+  }
+  if (toolsRegistered) {
+    input2.log("\u5FAE\u4FE1\u8BFB\u5199\u5DE5\u5177\u5DF2\u6CE8\u518C", { tools: "wechatide_probe,wechatide_probe_guide", port: probe.port });
+  }
+  return {
+    probe,
+    stop() {
+      stopped = true;
+      if (toolTimer !== void 0) {
+        try {
+          clearInterval(toolTimer);
+        } catch {
+        }
+        toolTimer = void 0;
+      }
+    }
+  };
+}
+
+// src/platform/wechatide-probe.ts
+import { spawn as spawn3 } from "node:child_process";
+var WECHATIDE_PROBE_SCRIPT = "E:\\2-3\u672C\u5730\u670D\\_work\\tools\\probe.mjs";
+var WECHATIDE_PROBE_TIMEOUT_MS = 24e4;
+function createWechatIdePort(options = {}) {
+  const script = options.script ?? WECHATIDE_PROBE_SCRIPT;
+  const nodePath = options.nodePath ?? process.execPath;
+  const timeoutMs = options.timeoutMs ?? WECHATIDE_PROBE_TIMEOUT_MS;
+  return {
+    run(request) {
+      const started = Date.now();
+      const argv = [script, ...buildProbeArgs(request)];
+      return new Promise((resolve) => {
+        let stdout = "";
+        let stderr = "";
+        let settled = false;
+        let timer;
+        const finish = (result2) => {
+          if (settled) return;
+          settled = true;
+          if (timer !== void 0) clearTimeout(timer);
+          resolve(result2);
+        };
+        let child;
+        try {
+          child = spawn3(nodePath, argv, {
+            windowsHide: true,
+            stdio: ["ignore", "pipe", "pipe"],
+            env: { ...process.env, ...options.env ?? {} }
+          });
+        } catch (error62) {
+          resolve({
+            code: null,
+            stdout: "",
+            stderr: "",
+            durationMs: Date.now() - started,
+            failure: String(error62?.message ?? error62).slice(0, 200)
+          });
+          return;
+        }
+        timer = setTimeout(() => {
+          try {
+            child.kill();
+          } catch {
+          }
+          finish({
+            code: null,
+            stdout,
+            stderr,
+            durationMs: Date.now() - started,
+            failure: `\u8D85\u8FC7 ${timeoutMs}ms \u6CA1\u8FD4\u56DE\uFF0C\u5DF2\u6740\u6389\u5B50\u8FDB\u7A0B`
+          });
+        }, timeoutMs);
+        child.stdout?.on("data", (chunk) => {
+          stdout += String(chunk);
+        });
+        child.stderr?.on("data", (chunk) => {
+          stderr += String(chunk);
+        });
+        child.on("error", (error62) => {
+          finish({
+            code: null,
+            stdout,
+            stderr,
+            durationMs: Date.now() - started,
+            failure: String(error62?.message ?? error62).slice(0, 200)
+          });
+        });
+        child.on("close", (code) => {
+          finish({ code, stdout, stderr, durationMs: Date.now() - started });
+        });
+      });
+    }
+  };
+}
+
 // src/relayhost/start.ts
-import { mkdirSync as mkdirSync14, readFileSync as readFileSync14, writeFileSync as writeFileSync10 } from "node:fs";
+import { mkdirSync as mkdirSync14, readFileSync as readFileSync15, writeFileSync as writeFileSync10 } from "node:fs";
 import os7 from "node:os";
-import path34 from "node:path";
+import path35 from "node:path";
 
 // src/relayhost/routes.ts
 var RELAYHOST_STATUS_ROUTE = "/api/dsh-remote-dafeiyu/relayhost/status";
@@ -46692,11 +47193,11 @@ function relayhostHandlers(deps) {
 
 // src/relayhost/service.ts
 import { createHash as createHash6, randomBytes as randomBytes5 } from "node:crypto";
-import { spawn as spawn3 } from "node:child_process";
-import { existsSync as existsSync7, mkdirSync as mkdirSync13, readFileSync as readFileSync13, renameSync as renameSync2, rmSync, statSync as statSync3, writeFileSync as writeFileSync9 } from "node:fs";
+import { spawn as spawn4 } from "node:child_process";
+import { existsSync as existsSync8, mkdirSync as mkdirSync13, readFileSync as readFileSync14, renameSync as renameSync2, rmSync, statSync as statSync3, writeFileSync as writeFileSync9 } from "node:fs";
 import { request as httpRequest } from "node:http";
 import os6 from "node:os";
-import path33 from "node:path";
+import path34 from "node:path";
 var RELAY_BUNDLE_VERSION = "0.5.4";
 var RELAY_BUNDLE_URL = "https://github.com/dsh-remote/relay/releases/download/v0.5.4/main.js";
 var RELAY_BUNDLE_SHA256 = "84111d39e7fdcc55dd77f3c4cc92c583897b2f1a260002cd91cd8e389a8addd1";
@@ -46802,7 +47303,7 @@ async function defaultFetch(url2) {
   return { ok: response.ok, status: response.status, bytes };
 }
 function defaultSpawn(args) {
-  const child = spawn3(args.command, args.argv, {
+  const child = spawn4(args.command, args.argv, {
     cwd: args.cwd,
     env: args.env,
     stdio: "ignore",
@@ -46871,7 +47372,7 @@ function createRelayHost(deps) {
   const version2 = (deps.bundle?.version ?? "").trim() || RELAY_BUNDLE_VERSION;
   const bundleUrl = (deps.bundle?.url ?? "").trim() || RELAY_BUNDLE_URL;
   const expectedSha = ((deps.bundle?.sha256 ?? "").trim() || RELAY_BUNDLE_SHA256).toLowerCase();
-  const bundleFile = path33.join(deps.dir, `relay-${version2}.mjs`);
+  const bundleFile = path34.join(deps.dir, `relay-${version2}.mjs`);
   const markerFile = bundleFile + RELAY_MARKER_SUFFIX;
   let child;
   let starting = false;
@@ -46914,7 +47415,7 @@ function createRelayHost(deps) {
   }
   function readMarker() {
     try {
-      const parsed = JSON.parse(readFileSync13(markerFile, "utf8"));
+      const parsed = JSON.parse(readFileSync14(markerFile, "utf8"));
       const sha = typeof parsed.sha256 === "string" ? parsed.sha256.trim().toLowerCase() : "";
       const size = numberOrUndefined(parsed.size);
       if (sha === "" || size === void 0) return void 0;
@@ -46925,12 +47426,12 @@ function createRelayHost(deps) {
   }
   function bundleInstalled() {
     try {
-      if (!existsSync7(bundleFile)) return false;
+      if (!existsSync8(bundleFile)) return false;
       const size = statSync3(bundleFile).size;
       if (size === 0) return false;
       const marker = readMarker();
       if (marker !== void 0 && marker.sha256 === expectedSha && marker.size === size) return true;
-      return sha256Hex(readFileSync13(bundleFile)) === expectedSha;
+      return sha256Hex(readFileSync14(bundleFile)) === expectedSha;
     } catch {
       return false;
     }
@@ -47151,11 +47652,11 @@ function pickLanAddress() {
 }
 function startRelayHost(ctx, input2) {
   const probe = {};
-  const dir = path34.join(input2.dshHome, "storages", "dsh-remote-dafeiyu", "relayhost");
-  const autostartFile = path34.join(dir, "autostart.json");
+  const dir = path35.join(input2.dshHome, "storages", "dsh-remote-dafeiyu", "relayhost");
+  const autostartFile = path35.join(dir, "autostart.json");
   const readAutostart = () => {
     try {
-      const parsed = JSON.parse(readFileSync14(autostartFile, "utf8"));
+      const parsed = JSON.parse(readFileSync15(autostartFile, "utf8"));
       return { enabled: parsed.enabled === true, ...typeof parsed.port === "number" ? { port: parsed.port } : {} };
     } catch {
       return { enabled: false };
@@ -47312,18 +47813,18 @@ function startRelayHost(ctx, input2) {
 }
 
 // src/skills/install.ts
-import { cpSync, existsSync as existsSync8, mkdirSync as mkdirSync15, readFileSync as readFileSync15, readdirSync as readdirSync5, rmSync as rmSync2, statSync as statSync4, writeFileSync as writeFileSync11 } from "node:fs";
-import path35 from "node:path";
+import { cpSync, existsSync as existsSync9, mkdirSync as mkdirSync15, readFileSync as readFileSync16, readdirSync as readdirSync5, rmSync as rmSync2, statSync as statSync4, writeFileSync as writeFileSync11 } from "node:fs";
+import path36 from "node:path";
 import { fileURLToPath } from "node:url";
 var SKILL_VERSION_FILE = ".dafeiyu-skill-version";
 function packageRoot() {
   try {
-    let candidate = path35.dirname(fileURLToPath(import.meta.url));
+    let candidate = path36.dirname(fileURLToPath(import.meta.url));
     for (let depth = 0; depth < 5; depth += 1) {
-      if (existsSync8(path35.join(candidate, "package.json")) && existsSync8(path35.join(candidate, "assets", "skills"))) {
+      if (existsSync9(path36.join(candidate, "package.json")) && existsSync9(path36.join(candidate, "assets", "skills"))) {
         return candidate;
       }
-      const parent = path35.dirname(candidate);
+      const parent = path36.dirname(candidate);
       if (parent === candidate) break;
       candidate = parent;
     }
@@ -47333,7 +47834,7 @@ function packageRoot() {
 }
 function packageVersion() {
   try {
-    const raw = readFileSync15(path35.join(packageRoot(), "package.json"), "utf8");
+    const raw = readFileSync16(path36.join(packageRoot(), "package.json"), "utf8");
     const parsed = JSON.parse(raw);
     return typeof parsed.version === "string" ? parsed.version : "unknown";
   } catch {
@@ -47344,7 +47845,7 @@ function fingerprint(dir) {
   const walk2 = (base, rel) => {
     let entries;
     try {
-      entries = readdirSync5(path35.join(base, rel), { withFileTypes: true });
+      entries = readdirSync5(path36.join(base, rel), { withFileTypes: true });
     } catch {
       return [];
     }
@@ -47354,7 +47855,7 @@ function fingerprint(dir) {
       if (entry.isDirectory()) out.push(...walk2(base, childRel));
       else {
         try {
-          out.push(`${childRel}:${statSync4(path35.join(base, childRel)).size}`);
+          out.push(`${childRel}:${statSync4(path36.join(base, childRel)).size}`);
         } catch {
           out.push(`${childRel}:?`);
         }
@@ -47367,19 +47868,19 @@ function fingerprint(dir) {
 function installBundledSkills(deps) {
   let entries;
   try {
-    entries = readdirSync5(deps.assetsRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => ({ name: entry.name, dir: path35.join(deps.assetsRoot, entry.name) })).filter((entry) => existsSync8(path35.join(entry.dir, "SKILL.md")));
+    entries = readdirSync5(deps.assetsRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => ({ name: entry.name, dir: path36.join(deps.assetsRoot, entry.name) })).filter((entry) => existsSync9(path36.join(entry.dir, "SKILL.md")));
   } catch (error62) {
     return { ok: false, installed: [], reason: `missing-asset: ${String(error62?.message ?? error62)}` };
   }
   if (entries.length === 0) return { ok: false, installed: [], reason: `no-skill-under: ${deps.assetsRoot}` };
   const installed = [];
   for (const entry of entries) {
-    const target = path35.join(deps.dshHome, "skills", entry.name);
-    const stamp = path35.join(target, SKILL_VERSION_FILE);
+    const target = path36.join(deps.dshHome, "skills", entry.name);
+    const stamp = path36.join(target, SKILL_VERSION_FILE);
     try {
-      if (existsSync8(stamp) && fingerprint(entry.dir) === fingerprint(target)) continue;
-      mkdirSync15(path35.dirname(target), { recursive: true });
-      if (existsSync8(target)) rmSync2(target, { recursive: true, force: true });
+      if (existsSync9(stamp) && fingerprint(entry.dir) === fingerprint(target)) continue;
+      mkdirSync15(path36.dirname(target), { recursive: true });
+      if (existsSync9(target)) rmSync2(target, { recursive: true, force: true });
       cpSync(entry.dir, target, { recursive: true });
       writeFileSync11(stamp, `${deps.version}
 `, "utf8");
@@ -47399,7 +47900,7 @@ function installPackagedSkills(deps) {
   try {
     return installBundledSkills({
       dshHome: deps.dshHome,
-      assetsRoot: path35.join(packageRoot(), "assets", "skills"),
+      assetsRoot: path36.join(packageRoot(), "assets", "skills"),
       version: packageVersion(),
       log: deps.log
     });
@@ -47409,9 +47910,9 @@ function installPackagedSkills(deps) {
 }
 
 // src/extensions/service.ts
-import { spawn as spawn4 } from "node:child_process";
-import { existsSync as existsSync9, readFileSync as readFileSync16, renameSync as renameSync3, unlinkSync as unlinkSync2, writeFileSync as writeFileSync12 } from "node:fs";
-import path36 from "node:path";
+import { spawn as spawn5 } from "node:child_process";
+import { existsSync as existsSync10, readFileSync as readFileSync17, renameSync as renameSync3, unlinkSync as unlinkSync2, writeFileSync as writeFileSync12 } from "node:fs";
+import path37 from "node:path";
 
 // src/extensions/registry.ts
 var EXTENSIONS = [
@@ -47586,17 +48087,17 @@ function isExtensionAction(value) {
   return typeof value === "string" && EXTENSION_ACTIONS.includes(value);
 }
 var nodeFs = {
-  existsSync: (file2) => existsSync9(file2),
+  existsSync: (file2) => existsSync10(file2),
   // 包一层而不是直接传引用：node 的 readFileSync 是重载，直接传会被 TS 判成 Buffer 那个签名。
-  readFileSync: (file2, encoding) => readFileSync16(file2, encoding),
+  readFileSync: (file2, encoding) => readFileSync17(file2, encoding),
   writeFileSync: (file2, data, encoding) => writeFileSync12(file2, data, encoding),
   renameSync: (from, to) => renameSync3(from, to),
   unlinkSync: (file2) => unlinkSync2(file2)
 };
 function profilePackageFile(profileDir) {
-  return path36.join(profileDir, "package.json");
+  return path37.join(profileDir, "package.json");
 }
-function asRecord4(value) {
+function asRecord6(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
 function readProfilePackage(profileDir, fs9 = nodeFs) {
@@ -47619,22 +48120,22 @@ function readProfilePackage(profileDir, fs9 = nodeFs) {
   }
 }
 function bundlesOf(doc) {
-  const profile = asRecord4(asRecord4(doc.dsh).profile);
+  const profile = asRecord6(asRecord6(doc.dsh).profile);
   const bundles = profile.bundles;
   return Array.isArray(bundles) ? bundles.filter((name2) => typeof name2 === "string") : [];
 }
 function dependenciesOf(doc) {
-  return asRecord4(doc.dependencies);
+  return asRecord6(doc.dependencies);
 }
 function installedPackageFile(profileDir, packageName) {
-  return path36.join(profileDir, "node_modules", ...packageName.split("/"), "package.json");
+  return path37.join(profileDir, "node_modules", ...packageName.split("/"), "package.json");
 }
 function readInstalledVersion(profileDir, spec, fs9) {
   const file2 = installedPackageFile(profileDir, spec.packageName);
   if (!fs9.existsSync(file2)) return void 0;
   try {
     const parsed = JSON.parse(fs9.readFileSync(file2, "utf8"));
-    const version2 = asRecord4(parsed).version;
+    const version2 = asRecord6(parsed).version;
     return typeof version2 === "string" && version2 !== "" ? version2 : void 0;
   } catch {
     return void 0;
@@ -47699,14 +48200,14 @@ function cloneDoc(doc) {
 function applyWrites(doc, writes, spec) {
   const next = cloneDoc(doc);
   if (writes.addDependency !== void 0 || writes.removeDependency === true) {
-    const dependencies = { ...asRecord4(next.dependencies) };
+    const dependencies = { ...asRecord6(next.dependencies) };
     if (writes.removeDependency === true) delete dependencies[spec.packageName];
     if (writes.addDependency !== void 0) dependencies[spec.packageName] = writes.addDependency;
     next.dependencies = dependencies;
   }
   if (writes.addBundle === true || writes.removeBundle === true) {
-    const dsh = { ...asRecord4(next.dsh) };
-    const profile = { ...asRecord4(dsh.profile) };
+    const dsh = { ...asRecord6(next.dsh) };
+    const profile = { ...asRecord6(dsh.profile) };
     const current = bundlesOf(next).filter((name2) => name2 !== spec.packageName);
     if (writes.removeBundle !== true && writes.addBundle === true) current.push(spec.packageName);
     profile.bundles = current;
@@ -47770,7 +48271,7 @@ function writeProfilePackage(file2, nextDoc, originalText, writes, spec, fs9 = n
         message: `\u5199\u540E\u8BFB\u4E0D\u56DE\u6765\uFF08${String(error62?.message ?? error62).slice(0, 120)}\uFF09${restored ? "\uFF0C\u5DF2\u56DE\u6EDA" : "\uFF0C\u56DE\u6EDA\u4E5F\u5931\u8D25\u4E86\uFF0C\u8BF7\u770B package.json.bak"}`
       };
     }
-    const mismatch = verifyWrites(asRecord4(parsed), writes, spec);
+    const mismatch = verifyWrites(asRecord6(parsed), writes, spec);
     if (mismatch !== void 0) {
       const restored = restoreFile(file2, originalText, fs9);
       return {
@@ -47798,8 +48299,8 @@ function pnpmInstallArgs(pnpmScript) {
   return [pnpmScript, "install"];
 }
 function resolveRuntimeDir(env = process.env, options = {}) {
-  const exists = options.exists ?? existsSync9;
-  const hasPnpm = (dir) => exists(path36.join(dir, "dependencies", "pnpm", "bin", "pnpm.mjs"));
+  const exists = options.exists ?? existsSync10;
+  const hasPnpm = (dir) => exists(path37.join(dir, "dependencies", "pnpm", "bin", "pnpm.mjs"));
   const candidates = [];
   const explicit = (env.DSH_RUNTIME_DIR ?? "").trim();
   if (explicit !== "") candidates.push(explicit);
@@ -47807,17 +48308,17 @@ function resolveRuntimeDir(env = process.env, options = {}) {
   if (installDir !== "") {
     let current = installDir;
     for (let depth = 0; depth < 8; depth += 1) {
-      const parent = path36.dirname(current);
+      const parent = path37.dirname(current);
       if (parent === current) break;
       current = parent;
-      if (path36.basename(current).toLowerCase() === "resources") {
-        candidates.push(path36.join(current, "runtime", "primary-runtime"), path36.join(current, "runtime"));
+      if (path37.basename(current).toLowerCase() === "resources") {
+        candidates.push(path37.join(current, "runtime", "primary-runtime"), path37.join(current, "runtime"));
         break;
       }
     }
   }
   const resources = (options.resourcesPath ?? process.resourcesPath ?? "").trim();
-  if (resources !== "") candidates.push(path36.join(resources, "runtime", "primary-runtime"), path36.join(resources, "runtime"));
+  if (resources !== "") candidates.push(path37.join(resources, "runtime", "primary-runtime"), path37.join(resources, "runtime"));
   for (const dir of candidates) if (hasPnpm(dir)) return dir;
   return void 0;
 }
@@ -47835,9 +48336,9 @@ function runPnpmInstall(input2) {
   if (runtimeDir === void 0) {
     return Promise.resolve({ ok: false, message: "\u627E\u4E0D\u5230\u5BBF\u4E3B\u81EA\u5E26\u7684 pnpm\uFF08\u8FD0\u884C\u65F6\u76EE\u5F55\u672A\u5B9A\u4F4D\uFF09\uFF0C\u6CA1\u6CD5\u5B89\u88C5\uFF1B\u8BF7\u7528\u684C\u9762\u7248\u5B89\u88C5\u5668\u91CD\u88C5\u540E\u518D\u8BD5" });
   }
-  const pnpmScript = path36.join(runtimeDir, "dependencies", "pnpm", "bin", "pnpm.mjs");
-  const nodeExe = path36.join(runtimeDir, "dependencies", "node", "bin", process.platform === "win32" ? "node.exe" : "node");
-  const useBundledNode = existsSync9(nodeExe);
+  const pnpmScript = path37.join(runtimeDir, "dependencies", "pnpm", "bin", "pnpm.mjs");
+  const nodeExe = path37.join(runtimeDir, "dependencies", "node", "bin", process.platform === "win32" ? "node.exe" : "node");
+  const useBundledNode = existsSync10(nodeExe);
   const command = useBundledNode ? nodeExe : process.execPath;
   const env = useBundledNode ? { ...process.env } : { ...process.env, ELECTRON_RUN_AS_NODE: "1" };
   return new Promise((resolve) => {
@@ -47851,7 +48352,7 @@ function runPnpmInstall(input2) {
     };
     let child;
     try {
-      child = spawn4(command, pnpmInstallArgs(pnpmScript), {
+      child = spawn5(command, pnpmInstallArgs(pnpmScript), {
         cwd: input2.profileDir,
         env,
         windowsHide: true,
@@ -47976,7 +48477,7 @@ function resolveProfileDir2(env = process.env, dshHome) {
   const explicit = (env.DSH_PROFILE_DIR ?? "").trim();
   if (explicit !== "") return explicit;
   const profile = (env.DSH_PROFILE ?? "").trim() || "desktop";
-  return path36.join(dshHome, "profiles", profile);
+  return path37.join(dshHome, "profiles", profile);
 }
 
 // src/extensions/routes.ts
@@ -48637,12 +49138,12 @@ function startMemory(ctx, deps) {
 }
 
 // src/backup/service.ts
-import { existsSync as existsSync12, mkdirSync as mkdirSync17, readdirSync as readdirSync7, readFileSync as readFileSync19, renameSync as renameSync4, rmSync as rmSync4, statSync as statSync6, writeFileSync as writeFileSync14 } from "node:fs";
-import path39 from "node:path";
+import { existsSync as existsSync13, mkdirSync as mkdirSync17, readdirSync as readdirSync7, readFileSync as readFileSync20, renameSync as renameSync4, rmSync as rmSync4, statSync as statSync6, writeFileSync as writeFileSync14 } from "node:fs";
+import path40 from "node:path";
 
 // src/backup/config.ts
-import { existsSync as existsSync10, readFileSync as readFileSync17 } from "node:fs";
-import path37 from "node:path";
+import { existsSync as existsSync11, readFileSync as readFileSync18 } from "node:fs";
+import path38 from "node:path";
 var DEFAULT_BACKUP_CONFIG = {
   enabled: false,
   repoUrl: "",
@@ -48654,26 +49155,26 @@ var DEFAULT_BACKUP_CONFIG = {
   restoreBackupSuffix: "before-restore"
 };
 function backupDir(dshHome) {
-  return path37.join(dshHome, "dsh-backup-git");
+  return path38.join(dshHome, "dsh-backup-git");
 }
 function configFile(dshHome) {
-  return path37.join(backupDir(dshHome), "config.json");
+  return path38.join(backupDir(dshHome), "config.json");
 }
 function credentialFile(dshHome) {
-  return path37.join(backupDir(dshHome), "credential.json");
+  return path38.join(backupDir(dshHome), "credential.json");
 }
 function statusFile(dshHome) {
-  return path37.join(backupDir(dshHome), "status.json");
+  return path38.join(backupDir(dshHome), "status.json");
 }
 function workDir(dshHome) {
-  return path37.join(backupDir(dshHome), "work");
+  return path38.join(backupDir(dshHome), "work");
 }
 function readBackupConfig(dshHome) {
   const file2 = configFile(dshHome);
-  if (!existsSync10(file2)) return { config: { ...DEFAULT_BACKUP_CONFIG } };
+  if (!existsSync11(file2)) return { config: { ...DEFAULT_BACKUP_CONFIG } };
   let parsed;
   try {
-    parsed = JSON.parse(readFileSync17(file2, "utf8"));
+    parsed = JSON.parse(readFileSync18(file2, "utf8"));
   } catch (error62) {
     return {
       config: { ...DEFAULT_BACKUP_CONFIG },
@@ -48786,9 +49287,9 @@ function writeBackupConfig(dshHome, config2) {
 }
 function readToken(dshHome) {
   const file2 = credentialFile(dshHome);
-  if (!existsSync10(file2)) return "";
+  if (!existsSync11(file2)) return "";
   try {
-    const parsed = JSON.parse(readFileSync17(file2, "utf8"));
+    const parsed = JSON.parse(readFileSync18(file2, "utf8"));
     return typeof parsed.token === "string" ? parsed.token.trim() : "";
   } catch {
     return "";
@@ -48811,7 +49312,7 @@ function redactToken(token) {
 }
 
 // src/backup/git.ts
-import { spawn as spawn5, spawnSync } from "node:child_process";
+import { spawn as spawn6, spawnSync } from "node:child_process";
 var DEFAULT_TIMEOUT_MS = 12e4;
 var MAX_BUFFER = 32 * 1024 * 1024;
 function baseEnv(extra) {
@@ -48871,7 +49372,7 @@ function runGitAsync(args, options) {
     };
     let timer = setTimeout(() => void 0, 0);
     try {
-      const child = spawn5("git", args, {
+      const child = spawn6("git", args, {
         cwd: options.cwd,
         env: baseEnv(options.env),
         windowsHide: true,
@@ -48900,19 +49401,19 @@ function runGitAsync(args, options) {
 
 // src/backup/pack.ts
 import { createHash as createHash7 } from "node:crypto";
-import { existsSync as existsSync11, readdirSync as readdirSync6, readFileSync as readFileSync18, statSync as statSync5 } from "node:fs";
+import { existsSync as existsSync12, readdirSync as readdirSync6, readFileSync as readFileSync19, statSync as statSync5 } from "node:fs";
 import { chmod, copyFile, mkdir, readFile, readdir, rename, rm, stat as stat2, writeFile } from "node:fs/promises";
 import { hostname as hostname3 } from "node:os";
-import path38 from "node:path";
+import path39 from "node:path";
 function scanSessions(sessionsRoot) {
   const entries = [];
   for (const slug of safeDirs(sessionsRoot)) {
-    const slugDir = path38.join(sessionsRoot, slug);
+    const slugDir = path39.join(sessionsRoot, slug);
     for (const dirName of safeDirs(slugDir)) {
-      const sessionDir = path38.join(slugDir, dirName);
+      const sessionDir = path39.join(slugDir, dirName);
       for (const fileName of safeFiles(sessionDir)) {
         if (!isSessionFile(fileName)) continue;
-        const file2 = path38.join(sessionDir, fileName);
+        const file2 = path39.join(sessionDir, fileName);
         let stat3;
         try {
           stat3 = statSync5(file2);
@@ -48924,7 +49425,7 @@ function scanSessions(sessionsRoot) {
           dirName,
           fileName,
           file: file2,
-          relPath: path38.posix.join(slug, dirName, fileName),
+          relPath: path39.posix.join(slug, dirName, fileName),
           mtimeMs: stat3.mtimeMs,
           size: stat3.size
         });
@@ -48973,11 +49474,11 @@ function classify(input2) {
   return { hot: [...hot, ...revived], cooling, resting, revived };
 }
 async function buildHotTree(input2) {
-  const staging = path38.join(input2.stagingDir, "latest");
+  const staging = path39.join(input2.stagingDir, "latest");
   await resetDir(staging);
   const sessionList = [];
   for (const entry of input2.hot) {
-    const target = path38.join(staging, "sessions", entry.relPath);
+    const target = path39.join(staging, "sessions", entry.relPath);
     await copyFileFresh(entry.file, target);
     sessionList.push({
       key: sessionKey(entry),
@@ -48986,20 +49487,20 @@ async function buildHotTree(input2) {
       sha256: await sha256Of(entry.file)
     });
   }
-  const storages = await copyFlat(input2.storagesDir, path38.join(staging, "storages"));
+  const storages = await copyFlat(input2.storagesDir, path39.join(staging, "storages"));
   const profiles = [];
   if (input2.profileDir !== "") {
-    const target = path38.join(staging, "profiles", path38.basename(input2.profileDir));
+    const target = path39.join(staging, "profiles", path39.basename(input2.profileDir));
     for (const name2 of ["package.json", "cordis.patch.yml", "cordis.yml", "pnpm-workspace.yaml"]) {
-      const source = path38.join(input2.profileDir, name2);
-      if (!existsSync11(source)) continue;
-      await copyFileFresh(source, path38.join(target, name2));
+      const source = path39.join(input2.profileDir, name2);
+      if (!existsSync12(source)) continue;
+      await copyFileFresh(source, path39.join(target, name2));
       profiles.push(name2);
     }
   }
   let attachments = null;
   if (input2.includeAttachments) {
-    const counted = await copyTree(input2.attachmentsDir, path38.join(staging, "attachments"));
+    const counted = await copyTree(input2.attachmentsDir, path39.join(staging, "attachments"));
     if (counted.count > 0) attachments = counted;
   }
   const newestMtime = input2.hot.reduce((max, entry) => Math.max(max, entry.mtimeMs), 0);
@@ -49015,18 +49516,18 @@ async function buildHotTree(input2) {
     profiles,
     attachments
   };
-  await writeFile(path38.join(staging, "MANIFEST.json"), `${JSON.stringify(manifest, null, 2)}
+  await writeFile(path39.join(staging, "MANIFEST.json"), `${JSON.stringify(manifest, null, 2)}
 `, "utf8");
   return manifest;
 }
 async function buildArchiveTree(stagingDir, cooling) {
-  const root = path38.join(stagingDir, "archive");
+  const root = path39.join(stagingDir, "archive");
   let written = 0;
   let bytes = 0;
   const keys = [];
   for (const entry of cooling) {
-    const target = path38.join(root, entry.relPath);
-    if (existsSync11(target)) continue;
+    const target = path39.join(root, entry.relPath);
+    if (existsSync12(target)) continue;
     await copyFileFresh(entry.file, target);
     written += 1;
     bytes += entry.size;
@@ -49039,7 +49540,7 @@ async function resetDir(dir) {
   await mkdir(dir, { recursive: true });
 }
 async function removeDir(dir) {
-  if (!existsSync11(dir)) return;
+  if (!existsSync12(dir)) return;
   const options = { recursive: true, force: true, maxRetries: 5, retryDelay: 120 };
   try {
     await rm(dir, options);
@@ -49071,7 +49572,7 @@ async function stripReadOnly(dir) {
     return;
   }
   for (const entry of entries) {
-    const full = path38.join(dir, entry.name);
+    const full = path39.join(dir, entry.name);
     if (entry.isDirectory()) {
       await stripReadOnly(full);
       await chmod(full, 493).catch(() => void 0);
@@ -49082,8 +49583,8 @@ async function stripReadOnly(dir) {
   }
 }
 async function copyFileFresh(source, target) {
-  await mkdir(path38.dirname(target), { recursive: true });
-  if (existsSync11(target)) {
+  await mkdir(path39.dirname(target), { recursive: true });
+  if (existsSync12(target)) {
     await chmod(target, 420).catch(() => void 0);
     await rm(target, { force: true }).catch(() => void 0);
   }
@@ -49091,25 +49592,25 @@ async function copyFileFresh(source, target) {
   await chmod(target, 420).catch(() => void 0);
 }
 async function copyFlat(sourceDir, targetDir) {
-  if (!existsSync11(sourceDir)) return [];
+  if (!existsSync12(sourceDir)) return [];
   const names = [];
   for (const name2 of safeFiles(sourceDir)) {
     if (!/\.json$/.test(name2)) continue;
-    await copyFileFresh(path38.join(sourceDir, name2), path38.join(targetDir, name2));
+    await copyFileFresh(path39.join(sourceDir, name2), path39.join(targetDir, name2));
     names.push(name2);
   }
   return names;
 }
 async function copyTree(sourceDir, targetDir) {
   const total = { count: 0, bytes: 0 };
-  if (!existsSync11(sourceDir)) return total;
+  if (!existsSync12(sourceDir)) return total;
   await walk(sourceDir, targetDir, total);
   return total;
 }
 async function walk(sourceDir, targetDir, total) {
   for (const entry of await readdir(sourceDir, { withFileTypes: true })) {
-    const source = path38.join(sourceDir, entry.name);
-    const target = path38.join(targetDir, entry.name);
+    const source = path39.join(sourceDir, entry.name);
+    const target = path39.join(targetDir, entry.name);
     if (entry.isDirectory()) {
       await walk(source, target, total);
       continue;
@@ -49141,14 +49642,14 @@ function safeHostname() {
   }
 }
 function findProfileDir(profilesRoot, packageNames) {
-  if (!existsSync11(profilesRoot)) return "";
+  if (!existsSync12(profilesRoot)) return "";
   let best = { dir: "", mtimeMs: 0 };
   for (const name2 of safeDirs(profilesRoot)) {
-    const dir = path38.join(profilesRoot, name2);
-    const manifest = path38.join(dir, "package.json");
-    if (!existsSync11(manifest)) continue;
+    const dir = path39.join(profilesRoot, name2);
+    const manifest = path39.join(dir, "package.json");
+    if (!existsSync12(manifest)) continue;
     try {
-      const parsed = JSON.parse(readFileSync18(manifest, "utf8"));
+      const parsed = JSON.parse(readFileSync19(manifest, "utf8"));
       const bundles = Array.isArray(parsed.dsh?.profile?.bundles) ? parsed.dsh.profile.bundles : [];
       if (!bundles.some((entry) => typeof entry === "string" && packageNames.includes(entry))) continue;
       const mtimeMs = statSync5(manifest).mtimeMs;
@@ -49397,13 +49898,13 @@ var BackupService = class {
     return {
       base,
       work: workDir(this.deps.dshHome),
-      staging: path39.join(base, "staging"),
-      hotRepo: path39.join(workDir(this.deps.dshHome), "hot"),
-      archiveRepo: path39.join(workDir(this.deps.dshHome), "archive"),
-      sessionsRoot: path39.join(this.deps.dshHome, "sessions"),
-      storagesDir: path39.join(this.deps.dshHome, "storages"),
-      profilesRoot: path39.join(this.deps.dshHome, "profiles"),
-      attachmentsDir: path39.join(this.deps.dshHome, "attachments")
+      staging: path40.join(base, "staging"),
+      hotRepo: path40.join(workDir(this.deps.dshHome), "hot"),
+      archiveRepo: path40.join(workDir(this.deps.dshHome), "archive"),
+      sessionsRoot: path40.join(this.deps.dshHome, "sessions"),
+      storagesDir: path40.join(this.deps.dshHome, "storages"),
+      profilesRoot: path40.join(this.deps.dshHome, "profiles"),
+      attachmentsDir: path40.join(this.deps.dshHome, "attachments")
     };
   }
   /**
@@ -49426,7 +49927,7 @@ var BackupService = class {
   }
   async prepareRepo(repo) {
     mkdirSync17(repo, { recursive: true });
-    if (!existsSync12(path39.join(repo, ".git"))) {
+    if (!existsSync13(path40.join(repo, ".git"))) {
       await runGitAsync(["init", "-q"], { cwd: repo, env: this.gitEnv() });
       await runGitAsync(["config", "user.name", "dsh-backup"], { cwd: repo, env: this.gitEnv() });
       await runGitAsync(["config", "user.email", "dsh-backup@localhost"], { cwd: repo, env: this.gitEnv() });
@@ -49446,8 +49947,8 @@ var BackupService = class {
     if (tracked.code !== 0) return { ok: false, reason: briefGitError(tracked), commit: "" };
     const keep = new Set(tracked.stdout.split("\n").map((line) => line.trim()).filter((line) => line !== ""));
     clearExceptGit(repo);
-    const source = path39.join(this.layout().staging, branch === this.config.latestBranch ? "latest" : "archive");
-    if (!existsSync12(source)) return { ok: false, reason: "\u6682\u5B58\u76EE\u5F55\u662F\u7A7A\u7684\uFF08\u8FD9\u4E00\u6B65\u4E0D\u8BE5\u5931\u8D25\uFF09", commit: "" };
+    const source = path40.join(this.layout().staging, branch === this.config.latestBranch ? "latest" : "archive");
+    if (!existsSync13(source)) return { ok: false, reason: "\u6682\u5B58\u76EE\u5F55\u662F\u7A7A\u7684\uFF08\u8FD9\u4E00\u6B65\u4E0D\u8BE5\u5931\u8D25\uFF09", commit: "" };
     await copyTree(source, repo);
     const added = await runGitAsync(["add", "-A"], { cwd: repo, env: this.gitEnv() });
     if (added.code !== 0) return { ok: false, reason: briefGitError(added), commit: "" };
@@ -49492,12 +49993,12 @@ var BackupService = class {
     const base = backupDir(this.deps.dshHome);
     mkdirSync17(base, { recursive: true });
     if (process.platform === "win32") {
-      const file3 = path39.join(base, "askpass.cmd");
-      if (!existsSync12(file3)) writeFileSync14(file3, "@echo off\r\n<NUL set /p =%DSH_BACKUP_TOKEN%\r\n", "utf8");
+      const file3 = path40.join(base, "askpass.cmd");
+      if (!existsSync13(file3)) writeFileSync14(file3, "@echo off\r\n<NUL set /p =%DSH_BACKUP_TOKEN%\r\n", "utf8");
       return file3;
     }
-    const file2 = path39.join(base, "askpass.sh");
-    if (!existsSync12(file2)) {
+    const file2 = path40.join(base, "askpass.sh");
+    if (!existsSync13(file2)) {
       writeFileSync14(file2, '#!/bin/sh\nprintf "%s" "$DSH_BACKUP_TOKEN"\n', { encoding: "utf8", mode: 448 });
     }
     return file2;
@@ -49520,32 +50021,32 @@ var BackupService = class {
       await resetDir(staging);
       const latest = await this.fetchBranch(dirs.hotRepo, this.config.latestBranch);
       if (latest.code !== 0) return this.restoreDone(false, `\u62C9\u53D6\u5931\u8D25\uFF1A${briefGitError(latest)}`);
-      await copyTree(dirs.hotRepo, path39.join(staging, "latest"));
+      await copyTree(dirs.hotRepo, path40.join(staging, "latest"));
       const archiveRepoDir = dirs.archiveRepo;
       const archive = await this.fetchBranch(archiveRepoDir, this.config.archiveBranch);
       let archivedSessions = 0;
       if (archive.code === 0 && archive.stdout.trim() !== "") {
-        await copyTree(archiveRepoDir, path39.join(staging, "archive"));
-        archivedSessions = countSessionFiles(path39.join(staging, "archive"));
+        await copyTree(archiveRepoDir, path40.join(staging, "archive"));
+        archivedSessions = countSessionFiles(path40.join(staging, "archive"));
       }
       const stamp = new Date(this.now()).toISOString().replace(/[:.]/g, "-");
       const sessionsRoot = dirs.sessionsRoot;
-      const restoreLatest = path39.join(staging, "latest");
-      const restoredHot = existsSync12(path39.join(restoreLatest, "sessions")) ? countSessionFiles(path39.join(restoreLatest, "sessions")) : 0;
+      const restoreLatest = path40.join(staging, "latest");
+      const restoredHot = existsSync13(path40.join(restoreLatest, "sessions")) ? countSessionFiles(path40.join(restoreLatest, "sessions")) : 0;
       for (const name2 of ["sessions", "storages", "attachments"]) {
-        const target = path39.join(this.deps.dshHome, name2);
-        if (existsSync12(target)) {
+        const target = path40.join(this.deps.dshHome, name2);
+        if (existsSync13(target)) {
           renameSync4(target, `${target}.${this.config.restoreBackupSuffix}-${stamp}`);
         }
       }
-      await mergeTree(path39.join(restoreLatest, "sessions"), sessionsRoot);
-      await mergeTree(path39.join(restoreLatest, "storages"), path39.join(this.deps.dshHome, "storages"));
-      if (existsSync12(path39.join(restoreLatest, "attachments"))) {
-        await mergeTree(path39.join(restoreLatest, "attachments"), path39.join(this.deps.dshHome, "attachments"));
+      await mergeTree(path40.join(restoreLatest, "sessions"), sessionsRoot);
+      await mergeTree(path40.join(restoreLatest, "storages"), path40.join(this.deps.dshHome, "storages"));
+      if (existsSync13(path40.join(restoreLatest, "attachments"))) {
+        await mergeTree(path40.join(restoreLatest, "attachments"), path40.join(this.deps.dshHome, "attachments"));
       }
-      await mergeTree(path39.join(staging, "archive"), sessionsRoot);
-      const profiles = path39.join(restoreLatest, "profiles");
-      if (existsSync12(profiles)) await mergeProfiles(profiles, dirs.profilesRoot);
+      await mergeTree(path40.join(staging, "archive"), sessionsRoot);
+      const profiles = path40.join(restoreLatest, "profiles");
+      if (existsSync13(profiles)) await mergeProfiles(profiles, dirs.profilesRoot);
       return this.restoreDone(
         true,
         `\u6062\u590D\u4E86 ${restoredHot} \u4E2A\u70ED\u4F1A\u8BDD + ${archivedSessions} \u4E2A\u5F52\u6863\u4F1A\u8BDD\uFF0C\u91CD\u542F\u98DE\u9C7C\u540E\u751F\u6548\uFF08\u65E7\u76EE\u5F55\u5DF2\u6539\u540D\u4E3A *-${this.config.restoreBackupSuffix}-${stamp}\uFF09`
@@ -49581,36 +50082,36 @@ ${result2.stdout}`.toLowerCase();
 function clearExceptGit(repo) {
   for (const entry of readdirSync7(repo, { withFileTypes: true })) {
     if (entry.name === ".git") continue;
-    const target = path39.join(repo, entry.name);
+    const target = path40.join(repo, entry.name);
     rmSync4(target, { recursive: true, force: true });
   }
 }
 async function mergeTree(source, target) {
-  if (!existsSync12(source)) return;
+  if (!existsSync13(source)) return;
   for (const entry of readdirSync7(source, { withFileTypes: true })) {
-    const from = path39.join(source, entry.name);
-    const to = path39.join(target, entry.name);
+    const from = path40.join(source, entry.name);
+    const to = path40.join(target, entry.name);
     if (entry.isDirectory()) {
       mkdirSync17(to, { recursive: true });
       await mergeTree(from, to);
       continue;
     }
     if (!entry.isFile()) continue;
-    if (existsSync12(to)) continue;
+    if (existsSync13(to)) continue;
     mkdirSync17(target, { recursive: true });
     await copyFileFresh(from, to);
   }
 }
 async function mergeProfiles(source, profilesRoot) {
-  if (!existsSync12(profilesRoot)) return;
+  if (!existsSync13(profilesRoot)) return;
   for (const entry of readdirSync7(source, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
-    const from = path39.join(source, entry.name);
-    const to = path39.join(profilesRoot, entry.name);
-    if (!existsSync12(to)) continue;
+    const from = path40.join(source, entry.name);
+    const to = path40.join(profilesRoot, entry.name);
+    if (!existsSync13(to)) continue;
     for (const file2 of readdirSync7(from, { withFileTypes: true })) {
       if (!file2.isFile()) continue;
-      await copyFileFresh(path39.join(from, file2.name), path39.join(to, file2.name));
+      await copyFileFresh(path40.join(from, file2.name), path40.join(to, file2.name));
     }
   }
 }
@@ -49624,12 +50125,12 @@ function countSessionFiles(root) {
       return;
     }
     for (const entry of entries) {
-      const full = path39.join(dir, entry.name);
+      const full = path40.join(dir, entry.name);
       if (entry.isDirectory()) walk2(full);
       else if (/^session.*\.jsonl(\.zstd)?$/.test(entry.name)) count += 1;
     }
   };
-  if (existsSync12(root)) walk2(root);
+  if (existsSync13(root)) walk2(root);
   return count;
 }
 function formatBytes(bytes) {
@@ -49639,8 +50140,8 @@ function formatBytes(bytes) {
 }
 
 // src/shell/claim-token.ts
-import { readFileSync as readFileSync20 } from "node:fs";
-import path40 from "node:path";
+import { readFileSync as readFileSync21 } from "node:fs";
+import path41 from "node:path";
 var CLAIM_PATH = "/api/claim-token";
 var CLAIMED_TOKEN_PATTERN = /^[0-9a-f]{48}$/;
 var CLAIM_TIMEOUT_MS = 8e3;
@@ -49670,14 +50171,14 @@ function claimUrlFor(serverUrl) {
   return url2.toString();
 }
 function resolveHostTokenFile(statusFile2) {
-  const base = statusFile2 ? path40.dirname(statusFile2) : dataDir();
-  return path40.join(base, HOST_TOKEN_FILE);
+  const base = statusFile2 ? path41.dirname(statusFile2) : dataDir();
+  return path41.join(base, HOST_TOKEN_FILE);
 }
 function readStoredHostToken(file2, serverUrl, hostId, log) {
   if (!file2) return void 0;
   let raw;
   try {
-    raw = readFileSync20(file2, "utf8");
+    raw = readFileSync21(file2, "utf8");
   } catch {
     return void 0;
   }
@@ -49685,12 +50186,12 @@ function readStoredHostToken(file2, serverUrl, hostId, log) {
   try {
     parsed = JSON.parse(raw);
   } catch {
-    log?.("host-token file is not JSON, ignoring it", { file: path40.basename(file2) });
+    log?.("host-token file is not JSON, ignoring it", { file: path41.basename(file2) });
     return void 0;
   }
   const shape = storedSchema.safeParse(parsed);
   if (!shape.success) {
-    log?.("host-token file has an unknown shape, ignoring it", { file: path40.basename(file2) });
+    log?.("host-token file has an unknown shape, ignoring it", { file: path41.basename(file2) });
     return void 0;
   }
   if (shape.data.serverUrl !== serverUrl) {
@@ -49729,7 +50230,7 @@ function writeStoredHostToken(file2, entry, log) {
     hostId: entry.hostId
   };
   try {
-    ensureSecureDir(path40.dirname(file2));
+    ensureSecureDir(path41.dirname(file2));
     writeSecure(file2, JSON.stringify(body, null, 2) + "\n");
     return true;
   } catch (error62) {
@@ -49922,7 +50423,7 @@ function applyInner(ctx, injected, clock) {
   const config2 = readConfig(injected, process.env, userOverrides);
   const oneShot = createOneShotTimers(clock);
   const status = new StatusFile(config2.statusFile, clock);
-  const hostId = resolveHostId(config2.statusFile ? path41.dirname(config2.statusFile) : "", config2.hostId);
+  const hostId = resolveHostId(config2.statusFile ? path42.dirname(config2.statusFile) : "", config2.hostId);
   const hostTokenFile = resolveHostTokenFile(config2.statusFile);
   const envToken = (config2.hostTokenEnv ? process.env[config2.hostTokenEnv] ?? "" : "").trim();
   const patchToken = typeof injected?.hostToken === "string" ? injected.hostToken.trim() : "";
@@ -49945,7 +50446,7 @@ function applyInner(ctx, injected, clock) {
     if (stored) {
       claimedToken = stored;
       claimedForUrl = config2.serverUrl;
-      log("host token restored from disk", { file: path41.basename(hostTokenFile), tokenLength: stored.length });
+      log("host token restored from disk", { file: path42.basename(hostTokenFile), tokenLength: stored.length });
     } else {
       claimState = "pending";
     }
@@ -50494,7 +50995,7 @@ function applyInner(ctx, injected, clock) {
           claim: claimState,
           claimReason: claimState === "failed" ? claimReason : "",
           claimStatus: claimState === "failed" ? claimStatus : 0,
-          file: hostTokenFile ? path41.basename(hostTokenFile) : "",
+          file: hostTokenFile ? path42.basename(hostTokenFile) : "",
           heals: healTotal,
           healFailedInRow: healAttempts,
           healReason
@@ -50516,6 +51017,8 @@ function applyInner(ctx, injected, clock) {
       codex: softProbe.codex ?? { started: "no" },
       // 联网搜索的软探测（2026-11-20）：tools 挂没挂上、本机有没有 fetch，都在这两格里。
       websearch: softProbe.websearch ?? { started: "no" },
+      // 微信读写（2026-12-08，202）：tools / port / guide 三格，一眼看出「工具没挂上」卡在哪一步。
+      wechatide: softProbe.wechatide ?? { started: "no" },
       // 本机中继（2026-11-24）：service / routes / autostart 三格，一眼看出「点不动」卡在哪一步。
       relayhost: softProbe.relayhost ?? { started: "no" },
       // token 永远不出现真值；这条有测试锁住。
@@ -50695,7 +51198,7 @@ function applyInner(ctx, injected, clock) {
     config2.hostToken = fresh.hostToken;
     return { ok: true };
   };
-  const dshHome = config2.statusFile !== "" ? path41.dirname(path41.dirname(config2.statusFile)) : path41.join(process.env.USERPROFILE ?? process.env.HOME ?? "", ".dsh");
+  const dshHome = config2.statusFile !== "" ? path42.dirname(path42.dirname(config2.statusFile)) : path42.join(process.env.USERPROFILE ?? process.env.HOME ?? "", ".dsh");
   let backup;
   try {
     backup = new BackupService({ dshHome, log });
@@ -51125,6 +51628,20 @@ function applyInner(ctx, injected, clock) {
     });
   }
   softProbe.request = requestHandle?.probe;
+  let wechatIdeHandle;
+  try {
+    wechatIdeHandle = startWechatIdeProbe(ctx, {
+      port: createWechatIdePort(),
+      packageRoot: packageRoot(),
+      log
+    });
+  } catch (error62) {
+    wechatIdeHandle = void 0;
+    log("\u5FAE\u4FE1\u5F00\u53D1\u8005\u5DE5\u5177\u5B9E\u65F6\u8BFB\u5199\u8D77\u4E0D\u6765\uFF08\u5176\u5B83\u529F\u80FD\u4E0D\u53D7\u5F71\u54CD\uFF09", {
+      message: String(error62?.message ?? error62).slice(0, 200)
+    });
+  }
+  softProbe.wechatide = wechatIdeHandle?.probe;
   let relayHostHandle;
   try {
     relayHostHandle = startRelayHost(ctx, {
@@ -51248,6 +51765,10 @@ function applyInner(ctx, injected, clock) {
       }
       try {
         requestHandle?.stop();
+      } catch {
+      }
+      try {
+        wechatIdeHandle?.stop();
       } catch {
       }
       try {
