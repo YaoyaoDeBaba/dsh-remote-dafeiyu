@@ -53,6 +53,20 @@ export interface GroupMember {
   kind?: 'codex'
   /** kind='codex' 时的接入配置（线程/工作目录/接入方式/控制模式）。mode 缺省=live（老记录兼容）。 */
   codex?: { threadId: string; cwd: string; transport: 'daemon'; mode?: 'live' | 'queue' }
+  /**
+   * 投递健康度（2026-12-09，204）：外部 Codex 成员的投递状态，随群记录落盘。
+   *
+   * - 'delivery-dead'＝永久失败（线程不存在/归档/删除/成员失效或暂时失败超限）：transport 已停用
+   *   该成员投递、清空待投队列；再投会被拒，要换线程/重新入群；
+   * - 'blocked-desktop'＝桌面占用（active writer）：已停自动重试（消息保留），建议改 mode=queue；
+   * - 字段不存在 = 正常。
+   */
+  deliverState?: 'delivery-dead' | 'blocked-desktop'
+  deliverReason?: string
+  /** 状态最近一次发生时刻。 */
+  deliverAt?: number
+  /** 同一原因在审计窗口内被合并的次数（只更新这个数，不逐次追加记录）。 */
+  deliverCount?: number
 }
 
 export interface GroupRecord {
@@ -100,6 +114,20 @@ export interface GroupRecord {
    * （turn 结束则提前 flush）。缺省 CODEX_MERGE_WAIT_DEFAULT（30000ms 保持）。改值走 group_codex_guard。
    */
   codexMergeWaitMs?: number
+  /**
+   * 防烧闸暂停状态持久化（2026-12-09，204）：暂停后不再只存内存——宿主重启后读这里恢复暂停，
+   * 到 codexPauseTtlMs（缺省 30 分钟）自动恢复并清零计数；0 = 不自动恢复（可配）。
+   */
+  codexPausedAt?: number
+  codexPauseReason?: string
+  /** 被暂停的 codex 成员（sessionId 列表）；旧 meta 只有 pausedAt 时按"全部 codex 成员"处理。 */
+  codexPausedMembers?: string[]
+  /** 暂停自动恢复 TTL（204 可配，缺省 1800000；0=不自动恢复）。 */
+  codexPauseTtlMs?: number
+  /** 暂时失败重试上限（204 可配，缺省 3；0=不重试直接永久处置）。 */
+  codexRetryMax?: number
+  /** 暂时失败退避基数（204 可配，缺省 5000ms；序列 ×3：5s/15s/45s）。 */
+  codexRetryBackoffMs?: number
 }
 
 export type EntryKind = 'user' | 'agent' | 'system'
@@ -163,9 +191,21 @@ export interface GroupsDeps {
     groupId: string,
     member: GroupMember,
     text: string,
-    /** 203：合并最长等待（群 meta codexMergeWaitMs，缺省 30000ms）；undefined = 走 transport 缺省。 */
-    options?: { mergeWaitMs?: number },
+    /**
+     * 203：mergeWaitMs＝合并最长等待（群 meta codexMergeWaitMs，缺省 30000ms）；
+     * 204：retryMax / retryBackoffMs＝暂时失败有界重试（群 meta codexRetryMax / codexRetryBackoffMs）。
+     * undefined = 走 transport 缺省。
+     */
+    options?: { mergeWaitMs?: number; retryMax?: number; retryBackoffMs?: number },
   ) => Promise<{ ok: boolean; queued?: boolean; message?: string }>
+  /**
+   * 外部 Codex 成员退群（204）：在删成员关系前调，清该成员全部待投合并桶/重试计时器。
+   * 返回 dropped = 被清空的待投消息条数（写进同一条移出审计，不另刷记录）。
+   */
+  codexMemberRemoved?: (groupId: string, member: GroupMember) => { dropped?: number } | void
+  /** 计时器注入（204 判据用：暂停自动恢复不真等 30 分钟）。 */
+  schedule?: (fn: () => void, ms: number) => unknown
+  cancel?: (handle: unknown) => void
   /** 会话标题（可注入；用于名单里显示名字，拿不到就用短号）。 */
   titleOf?: (sessionId: string) => string | undefined
   /**
@@ -218,6 +258,29 @@ export const CODEX_ROUNDTRIP_CAP_MAX = 200
 export const CODEX_MERGE_WAIT_DEFAULT = 30_000
 export const CODEX_MERGE_WAIT_MIN = 0
 export const CODEX_MERGE_WAIT_MAX = 120_000
+/**
+ * 防烧闸暂停自动恢复（2026-12-09，204 用户拍板）：暂停后缺省 30 分钟自动恢复＋清零计数＋审计一条；
+ * 0 = 不自动恢复（可配）。持久化在群 meta（codexPausedAt/codexPausedMembers），重启按剩余时间续上。
+ */
+export const CODEX_PAUSE_TTL_DEFAULT = 1_800_000
+export const CODEX_PAUSE_TTL_MIN = 0
+export const CODEX_PAUSE_TTL_MAX = 86_400_000
+/** 暂时失败有界重试（204）：缺省 3 次、退避基数 5s（×3 ⇒ 5s/15s/45s）。与 codex/types 一字不差。 */
+export const CODEX_RETRY_MAX_DEFAULT = 3
+export const CODEX_RETRY_MAX_MIN = 0
+export const CODEX_RETRY_MAX_MAX = 10
+export const CODEX_RETRY_BACKOFF_DEFAULT = 5_000
+export const CODEX_RETRY_BACKOFF_MIN = 1_000
+export const CODEX_RETRY_BACKOFF_MAX = 600_000
+/** 投递失败审计合并窗口（204）：同成员同原因在这个窗口内只写一条 system 记录，后续只更新计数。 */
+export const CODEX_DELIVERY_AUDIT_WINDOW_MS = 60_000
+/**
+ * 暂停恢复文案（204）：自动/用户介入两种来源都要能看出来，TTL 可配 ⇒ 文案由函数生成。
+ */
+export function codexPauseResumeText(ttlMs: number, how: 'auto' | 'user'): string {
+  if (how === 'user') return '【Codex 防烧闸】暂停已被用户消息解除：往返计数清零'
+  return '【Codex 防烧闸】暂停已自动恢复（' + Math.max(1, Math.round(ttlMs / 60_000)) + ' 分钟到期）：往返计数清零'
+}
 /**
  * 暂停文案（带**当前上限值**）：用户拍板 203 要求 system 记录里能看出这次是按多少停的，
  * 否则运维看不出是"闸太紧"还是"真死循环"。上限可配 ⇒ 文案只能由函数生成，不能写死常量。
@@ -404,6 +467,28 @@ export function readGroup(dir: string, id: string): GroupRecord | undefined {
       ...(typeof parsed.codexMergeWaitMs === 'number' && Number.isFinite(parsed.codexMergeWaitMs) &&
         parsed.codexMergeWaitMs >= CODEX_MERGE_WAIT_MIN && parsed.codexMergeWaitMs <= CODEX_MERGE_WAIT_MAX
         ? { codexMergeWaitMs: Math.round(parsed.codexMergeWaitMs) }
+        : {}),
+      // 暂停持久化 / 重试参数（204）：越界或类型不对当没写过（宁可用缺省）
+      ...(typeof parsed.codexPausedAt === 'number' && Number.isFinite(parsed.codexPausedAt) && parsed.codexPausedAt >= 0
+        ? { codexPausedAt: parsed.codexPausedAt }
+        : {}),
+      ...(typeof parsed.codexPauseReason === 'string' && parsed.codexPauseReason.trim() !== ''
+        ? { codexPauseReason: parsed.codexPauseReason.slice(0, 300) }
+        : {}),
+      ...(Array.isArray(parsed.codexPausedMembers)
+        ? { codexPausedMembers: parsed.codexPausedMembers.filter((id): id is string => typeof id === 'string' && id.trim() !== '') }
+        : {}),
+      ...(typeof parsed.codexPauseTtlMs === 'number' && Number.isFinite(parsed.codexPauseTtlMs) &&
+        parsed.codexPauseTtlMs >= CODEX_PAUSE_TTL_MIN && parsed.codexPauseTtlMs <= CODEX_PAUSE_TTL_MAX
+        ? { codexPauseTtlMs: Math.round(parsed.codexPauseTtlMs) }
+        : {}),
+      ...(typeof parsed.codexRetryMax === 'number' && Number.isFinite(parsed.codexRetryMax) &&
+        parsed.codexRetryMax >= CODEX_RETRY_MAX_MIN && parsed.codexRetryMax <= CODEX_RETRY_MAX_MAX
+        ? { codexRetryMax: Math.round(parsed.codexRetryMax) }
+        : {}),
+      ...(typeof parsed.codexRetryBackoffMs === 'number' && Number.isFinite(parsed.codexRetryBackoffMs) &&
+        parsed.codexRetryBackoffMs >= CODEX_RETRY_BACKOFF_MIN && parsed.codexRetryBackoffMs <= CODEX_RETRY_BACKOFF_MAX
+        ? { codexRetryBackoffMs: Math.round(parsed.codexRetryBackoffMs) }
         : {}),
     }
   } catch {
@@ -693,6 +778,27 @@ export function createGroups(deps: GroupsDeps) {
     const wait = group.codexMergeWaitMs
     return typeof wait === 'number' && Number.isFinite(wait) ? wait : CODEX_MERGE_WAIT_DEFAULT
   }
+  /** 暂停自动恢复 TTL（204，群 meta 优先，缺省 30 分钟；0=不自动恢复）。 */
+  const pauseTtlOf = (group: GroupRecord): number => {
+    const ttl = group.codexPauseTtlMs
+    return typeof ttl === 'number' && Number.isFinite(ttl) ? ttl : CODEX_PAUSE_TTL_DEFAULT
+  }
+  /** 暂时失败重试上限（204，群 meta 优先，缺省 3）。 */
+  const retryMaxOf = (group: GroupRecord): number => {
+    const value = group.codexRetryMax
+    return typeof value === 'number' && Number.isFinite(value) ? value : CODEX_RETRY_MAX_DEFAULT
+  }
+  /** 暂时失败退避基数（204，群 meta 优先，缺省 5000ms）。 */
+  const retryBackoffOf = (group: GroupRecord): number => {
+    const value = group.codexRetryBackoffMs
+    return typeof value === 'number' && Number.isFinite(value) ? value : CODEX_RETRY_BACKOFF_DEFAULT
+  }
+  const schedule = deps.schedule ?? ((fn: () => void, ms: number): unknown => {
+    const handle = setTimeout(fn, Math.max(0, ms))
+    try { (handle as { unref?: () => void }).unref?.() } catch { /* 环境没有 unref 就算了 */ }
+    return handle
+  })
+  const cancelTimer = deps.cancel ?? ((handle: unknown): void => { clearTimeout(handle as ReturnType<typeof setTimeout>) })
   const titleOf = deps.titleOf
   // 群图片落在 `<groups 目录>/images/<群id>/`（saveImages 是模块级函数，靠这个指针拿根目录）
   imagesRoot = path.join(deps.dir, 'images')
@@ -760,7 +866,17 @@ export function createGroups(deps: GroupsDeps) {
        * DSH-DSH 对的冷却/群主豁免/合批**保持原样**（修正①：一字不改）。
        */
       if (targetMember.kind === 'codex') {
-        const gate = codexGates.get(group.id + '|' + target)
+        // 204：已永久停用的成员直接给原因（不投、不重试；换线程/重新入群后再投）
+        if (targetMember.deliverState === 'delivery-dead') {
+          out.push({
+            sessionId: target,
+            ok: false,
+            message: '该外部成员投递已停用（' + (targetMember.deliverReason ?? '永久失败') + '）：重新入群或换线程后再投。',
+          })
+          continue
+        }
+        // 204：内存里没有闸时按群 meta 恢复（重启不丢暂停；过期则自动恢复并审计）
+        const gate = ensureGate(group, target)
         if (gate?.paused === true) {
           // 文案带**当时按多少停的**（203）：上限可配后，只写"已暂停"看不出闸紧不紧
           out.push({ sessionId: target, ok: false, message: codexRoundtripPauseText(gate.cap || roundCapOf(group)) })
@@ -772,7 +888,11 @@ export function createGroups(deps: GroupsDeps) {
           : deliveryText(group, from, text, targets, titleOf, target, briefCodex, sectionReady)
         const resultCodex = deps.deliverCodex === undefined
           ? { ok: false, message: 'Codex 接入未启用（缺 deliverCodex），外部成员投递不了。' }
-          : await deps.deliverCodex(group.id, targetMember, bodyCodex, { mergeWaitMs: mergeWaitOf(group) }).catch((error: unknown) => ({
+          : await deps.deliverCodex(group.id, targetMember, bodyCodex, {
+              mergeWaitMs: mergeWaitOf(group),
+              retryMax: retryMaxOf(group),
+              retryBackoffMs: retryBackoffOf(group),
+            }).catch((error: unknown) => ({
               ok: false,
               message: String((error as Error)?.message ?? error),
             }))
@@ -865,35 +985,199 @@ export function createGroups(deps: GroupsDeps) {
   const lastDeliveryAt = new Map<string, number>()
 
   /*
-   * 外部 codex 成员往返闸（规则 2，2026-12-08；203 上限改可配，缺省 20）：
+   * 外部 codex 成员往返闸（规则 2，2026-12-08；203 上限可配；204 暂停持久化 + 自动恢复）：
    * 同一群同一 codex 成员，连续 agent↔agent 投递达**本群 codexRoundCap** 次且期间无 user 消息 → 暂停。
    * user 消息（post kind='user'）重置计数并恢复；group_codex_guard 改上限也重置（新值立即生效）。
-   * 内存态：宿主重启自然清零（宁松勿死锁）。
+   * 204：暂停落群 meta（codexPausedAt/codexPausedMembers），缺省 30 分钟自动恢复（0=不恢复），
+   * 宿主重启按剩余时间续上——不丢暂停、也不误恢复。
    */
-  const codexGates = new Map<string, { count: number; paused: boolean; cap: number }>()
+  interface CodexGate {
+    count: number
+    paused: boolean
+    cap: number
+    /** 暂停自动恢复计时器（可注入的假时钟句柄）。 */
+    timer?: unknown
+  }
+  const codexGates = new Map<string, CodexGate>()
+  /** 投递失败审计窗口（204）：key = group|member|state|reason → 上次写记录时刻 + 合并次数。 */
+  const deliverAudit = new Map<string, { at: number; count: number }>()
+  const labelOf = (group: GroupRecord, codexId: string): string =>
+    group.members.find((row) => row.sessionId === codexId)?.label?.trim() || shortId(codexId)
+
+  /**
+   * 恢复暂停（204）：清零计数、清群 meta 里的该成员；写「自动恢复」审计一条。
+   */
+  const resumePausedGate = (groupId: string, codexId: string, how: 'auto'): boolean => {
+    const key = groupId + '|' + codexId
+    const gate = codexGates.get(key)
+    if (gate !== undefined) {
+      if (gate.timer !== undefined) {
+        try { cancelTimer(gate.timer) } catch { /* 清不掉不影响恢复 */ }
+      }
+      gate.timer = undefined
+      gate.paused = false
+      gate.count = 0
+    }
+    const fresh = readGroup(deps.dir, groupId)
+    if (fresh === undefined) return false
+    const rest = (fresh.codexPausedMembers ?? []).filter((id) => id !== codexId)
+    if (rest.length > 0) fresh.codexPausedMembers = rest
+    else { delete fresh.codexPausedAt; delete fresh.codexPauseReason; delete fresh.codexPausedMembers }
+    fresh.updatedAt = now()
+    save(fresh)
+    append(fresh.id, {
+      at: now(),
+      kind: 'system',
+      from: 'system',
+      text: codexPauseResumeText(pauseTtlOf(fresh), how) + '（' + labelOf(fresh, codexId) + '）',
+    })
+    deps.log('防烧闸暂停自动恢复', { id: groupId, member: codexId, how })
+    return true
+  }
+
+  /** 给暂停的闸按剩余 TTL 上弦（重启恢复与改 TTL 都走这里）。 */
+  const armPauseRecovery = (group: GroupRecord, codexId: string, gate: CodexGate): void => {
+    if (gate.timer !== undefined) {
+      try { cancelTimer(gate.timer) } catch { /* 同上 */ }
+      gate.timer = undefined
+    }
+    const ttl = pauseTtlOf(group)
+    if (ttl <= 0) return
+    const at = Number(group.codexPausedAt ?? -1)
+    const elapsed = at >= 0 ? Math.max(0, now() - at) : 0
+    const remaining = Math.max(0, ttl - elapsed)
+    gate.timer = schedule(() => {
+      gate.timer = undefined
+      resumePausedGate(group.id, codexId, 'auto')
+    }, remaining)
+  }
+
+  /** 取/恢复闸：内存没有就从群 meta 恢复（重启后不丢暂停、过期则不误停）。 */
+  const ensureGate = (group: GroupRecord, codexId: string): CodexGate => {
+    const key = group.id + '|' + codexId
+    let gate = codexGates.get(key)
+    if (gate === undefined) {
+      const members = group.codexPausedMembers
+      const pausedForMember = group.codexPausedAt !== undefined && (members === undefined || members.includes(codexId))
+      if (!pausedForMember) {
+        gate = { count: 0, paused: false, cap: roundCapOf(group) }
+        codexGates.set(key, gate)
+        return gate
+      }
+      const ttl = pauseTtlOf(group)
+      const at = Number(group.codexPausedAt ?? -1)
+      if (ttl > 0 && at >= 0 && now() - at >= ttl) {
+        // 停机期间已到期：按自动恢复处理（清 meta + 审计一条），不把过期暂停恢复成暂停
+        resumePausedGate(group.id, codexId, 'auto')
+        gate = { count: 0, paused: false, cap: roundCapOf(group) }
+        codexGates.set(key, gate)
+        return gate
+      }
+      // 重启恢复：按 meta 重新暂停（计数置满，下一次仍拦），按剩余时间续上定时器
+      gate = { count: roundCapOf(group), paused: true, cap: roundCapOf(group) }
+      codexGates.set(key, gate)
+      if (ttl > 0) armPauseRecovery(group, codexId, gate)
+      deps.log('防烧闸按群 meta 恢复暂停', { id: group.id, member: codexId })
+      return gate
+    }
+    if (gate.paused) {
+      const ttl = pauseTtlOf(group)
+      const at = Number(group.codexPausedAt ?? -1)
+      if (ttl > 0 && at >= 0 && now() - at >= ttl) {
+        resumePausedGate(group.id, codexId, 'auto')
+        gate.paused = false
+        gate.count = 0
+      }
+    }
+    return gate
+  }
+
   const bumpCodexRoundtrip = (group: GroupRecord, codexId: string): void => {
     const key = group.id + '|' + codexId
-    const cap = roundCapOf(group)
-    const gate = codexGates.get(key) ?? { count: 0, paused: false, cap }
+    const gate = ensureGate(group, codexId)
     if (gate.paused) return
+    const cap = roundCapOf(group)
     gate.cap = cap
     gate.count += 1
     if (gate.count >= cap) {
       gate.paused = true
-      const member = group.members.find((row) => row.sessionId === codexId)
+      const pausedMembers = new Set(group.codexPausedMembers ?? [])
+      pausedMembers.add(codexId)
+      group.codexPausedAt = now()
+      group.codexPauseReason = codexRoundtripPauseText(cap) + '（' + labelOf(group, codexId) + '）'
+      group.codexPausedMembers = [...pausedMembers]
+      group.updatedAt = now()
+      save(group)
       append(group.id, {
         at: now(),
         kind: 'system',
         from: 'system',
-        text: codexRoundtripPauseText(cap) + '（' + (member?.label?.trim() || shortId(codexId)) + '）',
+        text: codexRoundtripPauseText(cap) + '（' + labelOf(group, codexId) + '）',
       })
+      armPauseRecovery(group, codexId, gate)
       deps.log('外部成员往返闸暂停', { id: group.id, member: codexId, count: gate.count, cap })
     }
     codexGates.set(key, gate)
   }
-  const resetCodexGates = (group: GroupRecord): void => {
+  /**
+   * 清除本群 codex 闸（204）：user 消息默认写一条「已被用户消息解除」；
+   * group_codex_guard 改上限时 silent=true（它自己的审计记录已覆盖）。
+   */
+  const resetCodexGates = (group: GroupRecord, options: { silent?: boolean } = {}): void => {
+    let wasPaused = false
     for (const member of group.members) {
-      if (member.kind === 'codex') codexGates.delete(group.id + '|' + member.sessionId)
+      if (member.kind !== 'codex') continue
+      const key = group.id + '|' + member.sessionId
+      const gate = codexGates.get(key)
+      if (gate?.paused === true) wasPaused = true
+      if (gate?.timer !== undefined) {
+        try { cancelTimer(gate.timer) } catch { /* 同上 */ }
+      }
+      codexGates.delete(key)
+    }
+    const hadMeta = group.codexPausedAt !== undefined || group.codexPausedMembers !== undefined
+    if (hadMeta) {
+      delete group.codexPausedAt
+      delete group.codexPauseReason
+      delete group.codexPausedMembers
+      group.updatedAt = now()
+      save(group)
+      if (options.silent !== true && wasPaused) {
+        append(group.id, { at: now(), kind: 'system', from: 'system', text: codexPauseResumeText(0, 'user') })
+      }
+    }
+  }
+  /** 成员被移出/退群：静默清它的闸与暂停 meta（移出记录本身已审计）。 */
+  const clearPauseForMember = (group: GroupRecord, codexId: string): void => {
+    const key = group.id + '|' + codexId
+    const gate = codexGates.get(key)
+    if (gate?.timer !== undefined) {
+      try { cancelTimer(gate.timer) } catch { /* 同上 */ }
+    }
+    codexGates.delete(key)
+    if (group.codexPausedMembers !== undefined) {
+      const rest = group.codexPausedMembers.filter((id) => id !== codexId)
+      if (rest.length > 0) group.codexPausedMembers = rest
+      else { delete group.codexPausedAt; delete group.codexPauseReason; delete group.codexPausedMembers }
+    } else if (group.codexPausedAt !== undefined) {
+      // 老 meta 没写成员列表：单 codex 成员群直接清掉（多成员时保守保留）
+      if (group.members.filter((member) => member.kind === 'codex').length <= 1) {
+        delete group.codexPausedAt
+        delete group.codexPauseReason
+      }
+    }
+  }
+  /** 调 codex 侧清桶钩子（204）：清该成员全部待投消息/重试定时器，返回清掉的条数。 */
+  const clearCodexMemberDelivery = (groupId: string, member: GroupMember): number => {
+    const hook = deps.codexMemberRemoved
+    if (hook === undefined) return 0
+    try {
+      const result = hook(groupId, member)
+      const dropped = Number((result as { dropped?: unknown } | undefined)?.dropped)
+      return Number.isFinite(dropped) && dropped > 0 ? Math.round(dropped) : 0
+    } catch (error) {
+      deps.log('清外部成员待投队列失败（退群仍继续）', { id: groupId, message: String((error as Error)?.message ?? error).slice(0, 120) })
+      return 0
     }
   }
   /** 按成员种类选投递口：codex → deliverCodex（合并桶）；DSH → deliver（sendPrompt，现状）。 */
@@ -904,7 +1188,14 @@ export function createGroups(deps: GroupsDeps) {
   ): Promise<{ ok: boolean; message?: string }> => {
     if (member.kind === 'codex') {
       if (deps.deliverCodex === undefined) return { ok: false, message: 'Codex 接入未启用（缺 deliverCodex）。' }
-      return deps.deliverCodex(group.id, member, text, { mergeWaitMs: mergeWaitOf(group) })
+      if (member.deliverState === 'delivery-dead') {
+        return { ok: false, message: '该外部成员投递已停用（' + (member.deliverReason ?? '永久失败') + '）：重新入群或换线程后再投。' }
+      }
+      return deps.deliverCodex(group.id, member, text, {
+        mergeWaitMs: mergeWaitOf(group),
+        retryMax: retryMaxOf(group),
+        retryBackoffMs: retryBackoffOf(group),
+      })
     }
     return deps.deliver(member.sessionId, text)
   }
@@ -1184,16 +1475,27 @@ export function createGroups(deps: GroupsDeps) {
       return { ok: true, group, added: [sessionId], notified }
     },
 
-    /** 退群。 */
+    /** 退群（外部 codex 成员退群＝清它的合并桶/重试计时器，204）。 */
     leave(input: { id: string; sessionId: string }): { ok: boolean; message?: string } {
       const group = readGroup(deps.dir, String(input.id ?? '').trim())
       if (group === undefined) return { ok: false, message: '没有这个群。' }
       const before = group.members.length
+      const leaving = group.members.find((member) => member.sessionId === input.sessionId)
+      let dropped = 0
+      if (leaving?.kind === 'codex') {
+        dropped = clearCodexMemberDelivery(group.id, leaving)
+        clearPauseForMember(group, leaving.sessionId)
+      }
       group.members = group.members.filter((member) => member.sessionId !== input.sessionId)
       group.updatedAt = now()
       if (!save(group)) return { ok: false, message: '没保存成功（目录不可写）。' }
       if (before !== group.members.length) {
-        append(group.id, { at: now(), kind: 'system', from: 'system', text: shortId(input.sessionId) + ' 退出了群' })
+        append(group.id, {
+          at: now(),
+          kind: 'system',
+          from: 'system',
+          text: shortId(input.sessionId) + ' 退出了群' + (dropped > 0 ? '（待投消息 ' + dropped + ' 条已清空）' : ''),
+        })
       }
       return before === group.members.length ? { ok: true, message: '本来就不在群里。' } : { ok: true }
     },
@@ -1388,11 +1690,24 @@ export function createGroups(deps: GroupsDeps) {
      * 落盘随群记录走 + 写一条 system 审计（看得出谁把闸放宽到多少）；历史条目一条不清。
      * roundCap 变了 ⇒ 本群闸计数清零（新上限立即生效，不然旧计数会按旧上限立刻触发）。
      */
-    setCodexGuard(input: { id: string; roundCap?: number; mergeWaitMs?: number }): {
+    setCodexGuard(input: {
+      id: string
+      roundCap?: number
+      mergeWaitMs?: number
+      /** 204：暂停自动恢复 TTL（0=不自动恢复，缺省 1800000）。 */
+      pauseTtlMs?: number
+      /** 204：暂时失败重试上限（0=不重试，缺省 3）。 */
+      retryMax?: number
+      /** 204：暂时失败退避基数（缺省 5000ms，序列 ×3）。 */
+      retryBackoffMs?: number
+    }): {
       ok: boolean
       group?: GroupRecord
       roundCap?: number
       mergeWaitMs?: number
+      pauseTtlMs?: number
+      retryMax?: number
+      retryBackoffMs?: number
       message?: string
     } {
       const alive = live(input.id)
@@ -1400,12 +1715,18 @@ export function createGroups(deps: GroupsDeps) {
       const group = alive.group
       const hasCap = input.roundCap !== undefined
       const hasWait = input.mergeWaitMs !== undefined
-      if (!hasCap && !hasWait) {
+      const hasTtl = input.pauseTtlMs !== undefined
+      const hasRetry = input.retryMax !== undefined
+      const hasBackoff = input.retryBackoffMs !== undefined
+      if (!hasCap && !hasWait && !hasTtl && !hasRetry && !hasBackoff) {
         return {
           ok: false,
           message: '至少给一个：roundCap（往返闸上限 ' + CODEX_ROUNDTRIP_CAP_MIN + '~' + CODEX_ROUNDTRIP_CAP_MAX +
             '，缺省 ' + CODEX_ROUNDTRIP_CAP_DEFAULT + '）/ mergeWaitMs（合并最长等待 ' + CODEX_MERGE_WAIT_MIN + '~' +
-            CODEX_MERGE_WAIT_MAX + 'ms，缺省 ' + CODEX_MERGE_WAIT_DEFAULT + '）。',
+            CODEX_MERGE_WAIT_MAX + 'ms，缺省 ' + CODEX_MERGE_WAIT_DEFAULT + '）/ pauseTtlMs（暂停自动恢复 ' +
+            CODEX_PAUSE_TTL_MIN + '~' + CODEX_PAUSE_TTL_MAX + 'ms，缺省 ' + CODEX_PAUSE_TTL_DEFAULT +
+            '；0=不自动恢复）/ retryMax（重试上限 ' + CODEX_RETRY_MAX_MIN + '~' + CODEX_RETRY_MAX_MAX +
+            '，缺省 ' + CODEX_RETRY_MAX_DEFAULT + '）。',
         }
       }
       let roundCap: number | undefined
@@ -1424,22 +1745,73 @@ export function createGroups(deps: GroupsDeps) {
         }
         mergeWaitMs = Math.round(raw)
       }
+      let pauseTtlMs: number | undefined
+      if (hasTtl) {
+        const raw = Number(input.pauseTtlMs)
+        if (!Number.isFinite(raw) || raw < CODEX_PAUSE_TTL_MIN || raw > CODEX_PAUSE_TTL_MAX) {
+          return { ok: false, message: 'pauseTtlMs 只认 ' + CODEX_PAUSE_TTL_MIN + '~' + CODEX_PAUSE_TTL_MAX + 'ms（缺省 ' + CODEX_PAUSE_TTL_DEFAULT + '；0=不自动恢复）。' }
+        }
+        pauseTtlMs = Math.round(raw)
+      }
+      let retryMax: number | undefined
+      if (hasRetry) {
+        const raw = Number(input.retryMax)
+        if (!Number.isFinite(raw) || raw < CODEX_RETRY_MAX_MIN || raw > CODEX_RETRY_MAX_MAX) {
+          return { ok: false, message: 'retryMax 只认 ' + CODEX_RETRY_MAX_MIN + '~' + CODEX_RETRY_MAX_MAX + '（缺省 ' + CODEX_RETRY_MAX_DEFAULT + '；0=不重试）。' }
+        }
+        retryMax = Math.round(raw)
+      }
+      let retryBackoffMs: number | undefined
+      if (hasBackoff) {
+        const raw = Number(input.retryBackoffMs)
+        if (!Number.isFinite(raw) || raw < CODEX_RETRY_BACKOFF_MIN || raw > CODEX_RETRY_BACKOFF_MAX) {
+          return { ok: false, message: 'retryBackoffMs 只认 ' + CODEX_RETRY_BACKOFF_MIN + '~' + CODEX_RETRY_BACKOFF_MAX + 'ms（缺省 ' + CODEX_RETRY_BACKOFF_DEFAULT + '）。' }
+        }
+        retryBackoffMs = Math.round(raw)
+      }
       const beforeCap = roundCapOf(group)
       const beforeWait = mergeWaitOf(group)
+      const beforeTtl = pauseTtlOf(group)
+      const beforeRetry = retryMaxOf(group)
+      const beforeBackoff = retryBackoffOf(group)
       const capChanged = roundCap !== undefined && roundCap !== beforeCap
       const waitChanged = mergeWaitMs !== undefined && mergeWaitMs !== beforeWait
-      if (!capChanged && !waitChanged) {
+      const ttlChanged = pauseTtlMs !== undefined && pauseTtlMs !== beforeTtl
+      const retryChanged = retryMax !== undefined && retryMax !== beforeRetry
+      const backoffChanged = retryBackoffMs !== undefined && retryBackoffMs !== beforeBackoff
+      if (!capChanged && !waitChanged && !ttlChanged && !retryChanged && !backoffChanged) {
         // 值没变：不写盘、不刷审计（重复调同一个数不该把群记录刷满）
-        return { ok: true, group, roundCap: beforeCap, mergeWaitMs: beforeWait }
+        return {
+          ok: true,
+          group,
+          roundCap: beforeCap,
+          mergeWaitMs: beforeWait,
+          pauseTtlMs: beforeTtl,
+          retryMax: beforeRetry,
+          retryBackoffMs: beforeBackoff,
+        }
       }
       if (roundCap !== undefined) group.codexRoundCap = roundCap
       if (mergeWaitMs !== undefined) group.codexMergeWaitMs = mergeWaitMs
+      if (pauseTtlMs !== undefined) group.codexPauseTtlMs = pauseTtlMs
+      if (retryMax !== undefined) group.codexRetryMax = retryMax
+      if (retryBackoffMs !== undefined) group.codexRetryBackoffMs = retryBackoffMs
       group.updatedAt = now()
       if (!save(group)) return { ok: false, message: '防烧闸参数没写进去（目录不可写）。' }
-      if (capChanged) resetCodexGates(group)
+      if (capChanged) resetCodexGates(group, { silent: true })
+      if (ttlChanged) {
+        // TTL 改了：暂停中的闸按新 TTL 重新上弦（缩到已过期则立刻恢复）
+        for (const [key, gate] of codexGates) {
+          if (gate.paused !== true || !key.startsWith(group.id + '|')) continue
+          armPauseRecovery(group, key.slice(group.id.length + 1), gate)
+        }
+      }
       const parts: string[] = []
       if (capChanged) parts.push('往返上限：' + beforeCap + ' → ' + roundCap)
       if (waitChanged) parts.push('合并最长等待：' + beforeWait + 'ms → ' + mergeWaitMs + 'ms')
+      if (ttlChanged) parts.push('暂停自动恢复：' + beforeTtl + 'ms → ' + pauseTtlMs + 'ms' + (pauseTtlMs === 0 ? '（不自动恢复）' : ''))
+      if (retryChanged) parts.push('重试上限：' + beforeRetry + ' → ' + retryMax)
+      if (backoffChanged) parts.push('重试退避基数：' + beforeBackoff + 'ms → ' + retryBackoffMs + 'ms')
       append(group.id, {
         at: now(),
         kind: 'system',
@@ -1447,7 +1819,15 @@ export function createGroups(deps: GroupsDeps) {
         text: '【Codex 防烧闸】' + parts.join('；') +
           '（user 消息仍重置计数；合并绝不吞语义不变）',
       })
-      return { ok: true, group, roundCap: roundCapOf(group), mergeWaitMs: mergeWaitOf(group) }
+      return {
+        ok: true,
+        group,
+        roundCap: roundCapOf(group),
+        mergeWaitMs: mergeWaitOf(group),
+        pauseTtlMs: pauseTtlOf(group),
+        retryMax: retryMaxOf(group),
+        retryBackoffMs: retryBackoffOf(group),
+      }
     },
 
     /**
@@ -1562,6 +1942,15 @@ export function createGroups(deps: GroupsDeps) {
       if (subjectMember === undefined) {
         return { ok: false, message: '这个会话不在群里。' }
       }
+      /*
+       * 外部 Codex 成员（204）：移出前先清它的合并桶/重试定时器（双保险：deliver 也会跳过
+       * 已不在群里的成员），再把清掉的条数写进同一行移出记录，不另刷第二条审计。
+       */
+      let dropped = 0
+      if (subjectMember.kind === 'codex') {
+        dropped = clearCodexMemberDelivery(group.id, subjectMember)
+        clearPauseForMember(group, subject)
+      }
       group.members = group.members.filter((member) => member.sessionId !== subject)
       group.updatedAt = now()
       save(group)
@@ -1577,7 +1966,8 @@ export function createGroups(deps: GroupsDeps) {
           at: now(),
           kind: 'system',
           from: 'system',
-          text: '外部 Codex 成员「' + label + '」被移出本群（Codex 线程保留，未归档未删除）',
+          text: '外部 Codex 成员「' + label + '」被移出本群（Codex 线程保留，未归档未删除' +
+            (dropped > 0 ? '；待投消息 ' + dropped + ' 条已清空' : '') + '）',
         })
         const others = await notifyAll(group, subject, memberNotice(group, subject, '离开', titleOf))
         return { ok: true, group, notified: others }
@@ -1806,6 +2196,88 @@ export function createGroups(deps: GroupsDeps) {
       } catch {
         return { ok: false, message: '日志读不出来。' }
       }
+    },
+
+    /**
+     * 记一笔外部成员投递健康度（204，codex transport 状态回调的唯一落点）。
+     *
+     * 审计合并：同成员同状态同原因在窗口（缺省 60s）内**只追加一条** system 记录，后续只把
+     * deliverCount 加上去（面板/工具查得到次数），不逐次刷屏；跨窗口才再写一条，并附
+     * 「上一个窗口同类失败 N 次已合并」。终端状态（delivery-dead / blocked-desktop）落成员 meta；
+     * recovered 清字段且只写一条恢复记录。
+     */
+    noteMemberDelivery(input: {
+      id: string
+      sessionId: string
+      state: 'retrying' | 'blocked-desktop' | 'delivery-dead' | 'recovered'
+      reason: string
+      text: string
+      dropped?: number
+      windowMs?: number
+    }): { ok: boolean; merged: boolean; count: number; message?: string } {
+      const group = readGroup(deps.dir, String(input.id ?? '').trim())
+      if (group === undefined) return { ok: false, merged: false, count: 0, message: '没有这个群。' }
+      const at = now()
+      const member = group.members.find((row) => row.sessionId === input.sessionId)
+      if (input.state === 'recovered') {
+        for (const key of [...deliverAudit.keys()]) {
+          if (key.startsWith(group.id + '|' + input.sessionId + '|')) deliverAudit.delete(key)
+        }
+        if (member === undefined || (member.deliverState === undefined && member.deliverReason === undefined)) {
+          // 没有终端状态可清：不写记录（正常成功不该刷审计）
+          return { ok: true, merged: true, count: 0 }
+        }
+        delete member.deliverState
+        delete member.deliverReason
+        delete member.deliverAt
+        delete member.deliverCount
+        group.updatedAt = at
+        save(group)
+        append(group.id, { at, kind: 'system', from: 'system', text: input.text })
+        return { ok: true, merged: false, count: 1 }
+      }
+      const windowMs = Math.max(0, Math.round(Number(input.windowMs ?? CODEX_DELIVERY_AUDIT_WINDOW_MS) || 0)) || CODEX_DELIVERY_AUDIT_WINDOW_MS
+      const key = group.id + '|' + input.sessionId + '|' + input.state + '|' + String(input.reason ?? '').slice(0, 40)
+      const prev = deliverAudit.get(key)
+      if (prev !== undefined && at - prev.at < windowMs) {
+        // 窗口内同成员同原因：不追加记录，只更新计数（要能看出「其实失败了几次」）
+        const count = prev.count + 1
+        deliverAudit.set(key, { at: prev.at, count })
+        if (member !== undefined && (input.state === 'delivery-dead' || input.state === 'blocked-desktop')) {
+          member.deliverCount = count
+          group.updatedAt = at
+          save(group)
+        }
+        return { ok: true, merged: true, count }
+      }
+      const prior = prev?.count ?? 0
+      const text = prior > 0 ? input.text + '（上一个窗口同类失败 ' + prior + ' 次已合并）' : input.text
+      if (member !== undefined && (input.state === 'delivery-dead' || input.state === 'blocked-desktop')) {
+        member.deliverState = input.state
+        member.deliverReason = String(input.reason ?? '').slice(0, 160)
+        member.deliverAt = at
+        member.deliverCount = 1
+      }
+      deliverAudit.set(key, { at, count: 1 })
+      if (member === undefined) {
+        // 成员已不在群里（退群记录本身已审计）：不重复写
+        return { ok: true, merged: true, count: 0 }
+      }
+      group.updatedAt = at
+      save(group)
+      append(group.id, { at, kind: 'system', from: 'system', text })
+      return { ok: true, merged: false, count: 1 }
+    },
+
+    /** 停机（204）：清暂停自动恢复计时器与审计窗口，幂等。 */
+    stop(): void {
+      for (const gate of codexGates.values()) {
+        if (gate.timer !== undefined) {
+          try { cancelTimer(gate.timer) } catch { /* 停机不许抛 */ }
+        }
+      }
+      codexGates.clear()
+      deliverAudit.clear()
     },
 
     list: () => listGroups(deps.dir),

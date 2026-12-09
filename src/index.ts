@@ -1870,7 +1870,14 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
         const svc = codexHandle?.service
         if (svc === undefined) return { ok: false, message: 'Codex 接入域没起来，外部成员投递不了。' }
         // 203：options.mergeWaitMs = 本群 codexMergeWaitMs（合并最长等待），透传进 transport 的桶
+        // 204：options.retryMax/retryBackoffMs = 本群有界重试参数
         return svc.deliver(groupId, member, text, options)
+      },
+      // 204：外部成员退群/被移出 → 先清它的合并桶与重试定时器（双保险之二在 deliverEach）
+      codexMemberRemoved: (groupId, member) => {
+        const svc = codexHandle?.service
+        if (svc === undefined) return { dropped: 0 }
+        return svc.onMemberRemoved(groupId, member)
       },
       codex: {
         inviteExternal: async (input) => {

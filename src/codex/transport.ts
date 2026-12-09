@@ -14,7 +14,14 @@
  * 连接用 CodexConnectionLike（测试注入假连接）；计时器可注入，判据不真等 30s。
  */
 import type { CodexConnectionLike, CodexMemberConfig, CodexThreadItem, CodexTurnSummary } from './types.js'
-import { CODEX_IDLE_BATCH_MS, CODEX_MAX_WAIT_MS, CODEX_QUEUE_LOCKED_TEXT, DEFAULT_CODEX_POLICY } from './types.js'
+import {
+  CODEX_IDLE_BATCH_MS,
+  CODEX_MAX_WAIT_MS,
+  CODEX_QUEUE_LOCKED_TEXT,
+  CODEX_RETRY_BACKOFF_DEFAULT,
+  CODEX_RETRY_MAX_DEFAULT,
+  DEFAULT_CODEX_POLICY,
+} from './types.js'
 import type { QueueResult } from './queue.js'
 
 export type TimerHandle = ReturnType<typeof setTimeout>
@@ -23,11 +30,19 @@ export interface TransportOptions {
   connection: CodexConnectionLike
   maxWaitMs?: number
   idleBatchMs?: number
+  /** 暂时失败重试上限/退避基数（204 缺省 3 / 5000ms；群 meta 可在 deliver 时按桶覆盖）。 */
+  retryMax?: number
+  retryBackoffMs?: number
   schedule?: (fn: () => void, ms: number) => TimerHandle
   cancel?: (handle: TimerHandle) => void
   log: (message: string, fields?: Record<string, string | number | boolean | undefined>) => void
-  /** flush 失败（断线等）：消息保留在桶里，这里报中文错（service 写 system 记录）。 */
+  /** flush 失败（每次尝试）：消息保留在桶里，这里报中文错（service 只记日志，审计走 onDeliveryState 合并）。 */
   onError?: (bucketKey: string, message: string) => void
+  /**
+   * 投递健康度事件（204）：重试 / 桌面占用 / 永久停用 / 恢复。
+   * service 据此写**合并后**的 system 审计（同成员同原因 60s 窗口一条）并标记成员状态。
+   */
+  onDeliveryState?: (bucketKey: string, event: DeliveryStateEvent) => void
   onItem?: (threadId: string, item: CodexThreadItem) => void
   onTurnCompleted?: (threadId: string, turn: CodexTurnSummary) => void
   /**
@@ -65,6 +80,13 @@ interface Bucket {
    * 定时器已上弦的那一轮仍按上弦时的毫秒数走（改值从下一条消息起生效，不重排已在跑的计时器）。
    */
   maxWaitMs?: number
+  /** 暂时性失败已重试次数（204；成功即清零）。 */
+  attempts: number
+  /** 本桶重试上限/退避基数（204 群 meta codexRetryMax / codexRetryBackoffMs 覆盖）。 */
+  retryMax?: number
+  retryBackoffMs?: number
+  /** 桌面占用（active writer）停重试中：消息保留，等人工处置后新消息再试。 */
+  blocked?: boolean
   flushing: boolean
 }
 
@@ -72,6 +94,67 @@ export interface DeliverOutcome {
   ok: boolean
   queued?: boolean
   message?: string
+}
+
+/** 投递失败分类（204）。 */
+export type DeliveryFailureKind = 'permanent' | 'blocked' | 'transient'
+
+export interface DeliveryClassification {
+  kind: DeliveryFailureKind
+  /** 稳定分类码：thread-not-found / thread-archived / thread-deleted / member-removed / member-invalid / active-writer / transient */
+  code: string
+  /** 中文处置建议（直接进群记录与工具回执）。 */
+  reason: string
+}
+
+/** 投递健康度事件（204）：transport → service 的唯一状态口。 */
+export interface DeliveryStateEvent {
+  state: 'retrying' | 'blocked-desktop' | 'delivery-dead' | 'recovered' | 'removed'
+  kind: DeliveryFailureKind | 'recovered' | 'removed'
+  reason: string
+  /** 原始错误串（截断 160，审计可追）。 */
+  raw?: string
+  attempts?: number
+  retryMax?: number
+  /** 本次被清空的待投消息条数（永久处置/退群）。 */
+  dropped?: number
+}
+
+/**
+ * 失败分类（204，一处判据）：错误串 + 错误码集中在这里，别处不许再正则猜。
+ *
+ * - permanent：线程不存在 / 已归档 / 已删除 / 成员已退群 / 成员失效 ⇒ 停重试 + 清桶 + delivery-dead；
+ * - blocked：active writer（桌面占用）⇒ 停自动重试 + blocked-desktop + 建议改 mode=queue（不自动切）；
+ * - transient：网络/超时/进程未起 ⇒ 有界重试（默认 3 次，5s/15s/45s），超限转 permanent。
+ */
+const PERMANENT_RULES: Array<{ code: string; reason: string; re: RegExp }> = [
+  { code: 'thread-not-found', reason: '线程不存在（thread not found）', re: /thread[\s_-]*(?:not[\s_-]*found|does[\s_-]*not[\s_-]*exist|not[\s_-]*exist)|no[\s_-]+such[\s_-]+thread|thread[\s_-]*not[\s_-]*found/i },
+  { code: 'thread-archived', reason: '线程已归档（archived）', re: /thread[\s\S]{0,24}archiv|archived[\s\S]{0,24}thread/i },
+  { code: 'thread-deleted', reason: '线程已删除（deleted）', re: /thread[\s\S]{0,24}delet|deleted[\s\S]{0,24}thread/i },
+  { code: 'member-removed', reason: '成员已退群（不再可用）', re: /member[\s\S]{0,30}(?:removed|left|gone|missing)|not[\s\S]{0,8}a?[\s\S]{0,8}member|no[\s\S]{0,10}longer[\s\S]{0,10}in[\s\S]{0,10}group|已?被?移出|已退群/i },
+  { code: 'member-invalid', reason: '成员失效（invalid/expired/disabled）', re: /invalid[\s\S]{0,12}member|member[\s\S]{0,16}(?:invalid|expired|disabled)|unknown[\s\S]{0,8}member/i },
+]
+const BLOCKED_RE = /active[\s_-]*writer|writer[\s_-]*conflict|thread[\s_-]*(?:locked|busy)|locked[\s_-]*by[\s_-]*(?:desktop|writer)/i
+const TRANSIENT_HINT = /econnrefused|econnreset|etimedout|epipe|enotfound|eai_again|econnaborted|socket|timed?[\s_-]?out|timeout|disconnect|network|fetch[\s_-]*failed|connection[\s_-]*(?:closed|reset|refused|error)|not[\s_-]*running|process[\s_-]*not|app[\s_-]*server|spawn|unavailable|queue[\s_-]*locked|temporar/i
+
+export function classifyDeliveryError(error: unknown): DeliveryClassification {
+  const record = (error ?? {}) as { message?: unknown; code?: unknown }
+  const raw = String(record.message ?? error ?? '')
+  const code = typeof record.code === 'string' ? record.code : ''
+  const hay = raw + ' ' + code
+  for (const rule of PERMANENT_RULES) {
+    if (rule.re.test(hay)) return { kind: 'permanent', code: rule.code, reason: rule.reason }
+  }
+  if (BLOCKED_RE.test(hay) || /active_writer|thread_busy/i.test(code)) {
+    return {
+      kind: 'blocked',
+      code: 'active-writer',
+      reason: '桌面 Codex 正占用该线程（active writer）：建议该成员改 mode=queue 只递话（不自动切），或桌面关掉该会话',
+    }
+  }
+  // 其余都按暂时处理（网络/超时/进程未起）——有界重试兜底，别把未知错误当永久
+  if (TRANSIENT_HINT.test(hay)) return { kind: 'transient', code: 'transient', reason: '网络/连接/进程暂时不可用（可重试）' }
+  return { kind: 'transient', code: 'transient', reason: '投递暂时失败（' + raw.slice(0, 80) + '）' }
 }
 
 export class CodexTransport {
@@ -83,6 +166,10 @@ export class CodexTransport {
   private readonly opts: TransportOptions
   private readonly threads = new Map<string, ThreadState>()
   private readonly buckets = new Map<string, Bucket>()
+  /** 已停用的桶（永久失败 / 成员退群）：后续 deliver 直接拒，不再重试。 */
+  private readonly closed = new Map<string, { state: 'delivery-dead' | 'removed'; reason: string; at: number }>()
+  private readonly retryMax: number
+  private readonly retryBackoffMs: number
   private stopped = false
 
   constructor(options: TransportOptions) {
@@ -90,6 +177,8 @@ export class CodexTransport {
     this.conn = options.connection
     this.maxWaitMs = options.maxWaitMs ?? CODEX_MAX_WAIT_MS
     this.idleBatchMs = options.idleBatchMs ?? CODEX_IDLE_BATCH_MS
+    this.retryMax = options.retryMax ?? CODEX_RETRY_MAX_DEFAULT
+    this.retryBackoffMs = options.retryBackoffMs ?? CODEX_RETRY_BACKOFF_DEFAULT
     this.schedule = options.schedule ?? ((fn, ms) => setTimeout(fn, ms))
     this.cancel = options.cancel ?? ((handle) => clearTimeout(handle))
     this.conn.setNotificationHandler((method, params) => this.onNotification(method, params))
@@ -184,12 +273,25 @@ export class CodexTransport {
    * 投递入桶（修正②）。bucketKey = groupId|memberSessionId。
    * 立刻返回入队结果；真正的 flush 异步发生，失败不丢消息。
    */
-  deliver(bucketKey: string, threadId: string, text: string, options?: { maxWaitMs?: number }): DeliverOutcome {
+  deliver(
+    bucketKey: string,
+    threadId: string,
+    text: string,
+    options?: { maxWaitMs?: number; retryMax?: number; retryBackoffMs?: number },
+  ): DeliverOutcome {
     if (this.stopped) return { ok: false, message: 'Codex 接入已停止。' }
-    const bucket = this.buckets.get(bucketKey) ?? { threadId, items: [], flushing: false }
+    // 204：已停用（永久失败/成员退群）的成员不再重试，直接给中文原因
+    const closed = this.closed.get(bucketKey)
+    if (closed !== undefined) {
+      return { ok: false, message: '该成员投递已停用（' + closed.reason + '）：重新入群或换线程后再投。' }
+    }
+    const bucket = this.buckets.get(bucketKey) ?? { threadId, items: [], attempts: 0, flushing: false }
     bucket.threadId = threadId
     // 203：合并最长等待按群 meta 传进来（缺省沿用构造参数）；覆盖即从这一条起生效
     if (options?.maxWaitMs !== undefined) bucket.maxWaitMs = Math.max(0, Math.round(options.maxWaitMs))
+    // 204：重试上限/退避基数同样按群 meta 覆盖（每次 deliver 用最新值）
+    if (options?.retryMax !== undefined) bucket.retryMax = Math.max(0, Math.round(options.retryMax))
+    if (options?.retryBackoffMs !== undefined) bucket.retryBackoffMs = Math.max(0, Math.round(options.retryBackoffMs))
     bucket.items.push(text)
     this.buckets.set(bucketKey, bucket)
     const maxWaitMs = bucket.maxWaitMs ?? this.maxWaitMs
@@ -220,7 +322,10 @@ export class CodexTransport {
       : { ok: true, queued: true, message: 'Codex 连接断开，消息已保留在合并桶，重连后自动补投（不丢弃）' }
   }
 
-  /** 合并 flush：运行中 → 一条 turn/steer；空闲 → turn/start。失败留桶重试，绝不吞。 */
+  /**
+   * 合并 flush：运行中 → 一条 turn/steer；空闲 → turn/start。失败按 204 分类处置：
+   * 永久 → 停用清桶；桌面占用 → 停自动重试（消息保留）；暂时 → 有界退避重试，超限转永久。
+   */
   async flush(bucketKey: string): Promise<DeliverOutcome> {
     const bucket = this.buckets.get(bucketKey)
     if (bucket === undefined || bucket.items.length === 0 || bucket.flushing) return { ok: true }
@@ -251,21 +356,118 @@ export class CodexTransport {
       } else {
         await this.conn.request('turn/start', { threadId: bucket.threadId, input: [{ type: 'text', text }] }, 60_000)
       }
+      const recovered = bucket.blocked === true
+      bucket.blocked = false
+      bucket.attempts = 0
       bucket.flushing = false
+      if (recovered) {
+        this.opts.onDeliveryState?.(bucketKey, { state: 'recovered', kind: 'recovered', reason: '投递成功，桌面占用/连接已恢复' })
+      }
       // flush 期间又来消息：补一轮
       if (bucket.items.length > 0) void this.flush(bucketKey)
       return { ok: true }
     } catch (error) {
-      // 绝不吞：原样放回桶首，重试；中文错经 onError 上报
-      bucket.items.unshift(...items)
       bucket.flushing = false
-      const message = 'Codex 合并投递失败（消息已保留，稍后重试）：' + String((error as Error)?.message ?? error).slice(0, 160)
+      return this.failFlush(bucketKey, bucket, items, classifyDeliveryError(error), String((error as Error)?.message ?? error))
+    }
+  }
+
+  /** 失败处置（204）：永久停用 / 桌面占用停重试 / 暂时有界退避。 */
+  private failFlush(bucketKey: string, bucket: Bucket, items: string[], cls: DeliveryClassification, raw: string): DeliverOutcome {
+    const truncated = raw.slice(0, 160)
+    if (cls.kind === 'permanent') {
+      return this.stopBucket(bucketKey, bucket, cls, items.length, truncated)
+    }
+    if (cls.kind === 'blocked') {
+      // 消息原样保留（绝不吞），但**不再自动重试**：等人工改 queue / 关桌面会话，新消息会再试一次
+      bucket.items.unshift(...items)
+      bucket.blocked = true
+      const message = 'Codex 合并投递已停（桌面占用，消息保留）：' + cls.reason
       this.opts.onError?.(bucketKey, message)
-      if (bucket.timer === undefined && !this.stopped) {
-        bucket.timer = this.schedule(() => { bucket.timer = undefined; void this.flush(bucketKey) }, 2_000)
-      }
+      this.opts.onDeliveryState?.(bucketKey, {
+        state: 'blocked-desktop',
+        kind: 'blocked',
+        reason: cls.reason,
+        raw: truncated,
+        attempts: bucket.attempts,
+      })
       return { ok: false, message }
     }
+    bucket.attempts += 1
+    const retryMax = Math.max(0, bucket.retryMax ?? this.retryMax)
+    if (bucket.attempts > retryMax) {
+      // 暂时失败超限 ⇒ 按永久处置（停重试 + 清桶 + delivery-dead）
+      bucket.items.unshift(...items)
+      return this.stopBucket(
+        bucketKey,
+        bucket,
+        { kind: 'permanent', code: cls.code, reason: cls.reason + '（重试 ' + retryMax + ' 次仍失败，转永久处置）' },
+        items.length,
+        truncated,
+      )
+    }
+    bucket.items.unshift(...items)
+    const base = Math.max(0, bucket.retryBackoffMs ?? this.retryBackoffMs)
+    const delay = base * Math.pow(3, bucket.attempts - 1)
+    const message = 'Codex 合并投递失败（消息已保留，' + Math.round(delay / 1000) + 's 后第 ' + bucket.attempts + '/' + retryMax + ' 次重试）：' + truncated
+    this.opts.onError?.(bucketKey, message)
+    this.opts.onDeliveryState?.(bucketKey, {
+      state: 'retrying',
+      kind: 'transient',
+      reason: cls.reason,
+      raw: truncated,
+      attempts: bucket.attempts,
+      retryMax,
+    })
+    if (!this.stopped && bucket.timer === undefined) {
+      bucket.timer = this.schedule(() => { bucket.timer = undefined; void this.flush(bucketKey) }, delay)
+    }
+    return { ok: false, message }
+  }
+
+  /** 永久停用：清空桶、取消计时器、记 closed；不会再重试。 */
+  private stopBucket(
+    bucketKey: string,
+    bucket: Bucket,
+    cls: DeliveryClassification,
+    dropped: number,
+    truncated: string,
+  ): DeliverOutcome {
+    if (bucket.timer !== undefined) { this.cancel(bucket.timer); bucket.timer = undefined }
+    if (bucket.maxWaitTimer !== undefined) { this.cancel(bucket.maxWaitTimer); bucket.maxWaitTimer = undefined }
+    bucket.items = []
+    bucket.blocked = false
+    this.buckets.delete(bucketKey)
+    this.closed.set(bucketKey, { state: 'delivery-dead', reason: cls.reason, at: Date.now() })
+    const message = 'Codex 投递已停用（' + cls.reason + '）：待投 ' + dropped + ' 条已清空，不再重试。'
+    this.opts.log('Codex 投递永久失败，已停用', { bucketKey, dropped, reason: cls.reason })
+    this.opts.onDeliveryState?.(bucketKey, {
+      state: 'delivery-dead',
+      kind: 'permanent',
+      reason: cls.reason,
+      raw: truncated,
+      attempts: bucket.attempts,
+      dropped,
+    })
+    return { ok: false, message }
+  }
+
+  /**
+   * 成员退群：清该成员全部待投消息 + 计时器 + 标记 removed（204 双保险之一；
+   * groups.remove 在删成员关系前调，groups 侧还会跳过已退群成员）。
+   */
+  clearMember(bucketKey: string, reason = '成员已退群，待投消息已清空'): { dropped: number } {
+    const bucket = this.buckets.get(bucketKey)
+    let dropped = 0
+    if (bucket !== undefined) {
+      dropped = bucket.items.length
+      if (bucket.timer !== undefined) this.cancel(bucket.timer)
+      if (bucket.maxWaitTimer !== undefined) this.cancel(bucket.maxWaitTimer)
+      this.buckets.delete(bucketKey)
+    }
+    this.closed.set(bucketKey, { state: 'removed', reason, at: Date.now() })
+    this.opts.log('Codex 成员退群，清空合并桶', { bucketKey, dropped })
+    return { dropped }
   }
 
   /** thread/items/list（拍板 4/6：queue 事后看账；live 线程历史也能用）。倒序取最近 limit 条。 */
@@ -355,10 +557,15 @@ export class CodexTransport {
     }
     this.buckets.clear()
     this.threads.clear()
+    this.closed.clear()
   }
 
   /** 测试/面板观测用。 */
-  snapshot(): { threads: Array<{ threadId: string; mode: 'live' | 'queue'; runningTurnId?: string; runningCommands: number }>; buckets: Array<{ key: string; pending: number }> } {
+  snapshot(): {
+    threads: Array<{ threadId: string; mode: 'live' | 'queue'; runningTurnId?: string; runningCommands: number }>
+    buckets: Array<{ key: string; pending: number; attempts: number; blocked: boolean }>
+    closed: Array<{ key: string; state: 'delivery-dead' | 'removed'; reason: string }>
+  } {
     return {
       threads: [...this.threads.entries()].map(([threadId, state]) => ({
         threadId,
@@ -366,7 +573,13 @@ export class CodexTransport {
         ...(state.runningTurnId === undefined ? {} : { runningTurnId: state.runningTurnId }),
         runningCommands: state.runningCommands.size,
       })),
-      buckets: [...this.buckets.entries()].map(([key, bucket]) => ({ key, pending: bucket.items.length })),
+      buckets: [...this.buckets.entries()].map(([key, bucket]) => ({
+        key,
+        pending: bucket.items.length,
+        attempts: bucket.attempts,
+        blocked: bucket.blocked === true,
+      })),
+      closed: [...this.closed.entries()].map(([key, value]) => ({ key, state: value.state, reason: value.reason })),
     }
   }
 }

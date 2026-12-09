@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.203" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.204" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -38335,6 +38335,20 @@ var CODEX_ROUNDTRIP_CAP_MAX = 200;
 var CODEX_MERGE_WAIT_DEFAULT = 3e4;
 var CODEX_MERGE_WAIT_MIN = 0;
 var CODEX_MERGE_WAIT_MAX = 12e4;
+var CODEX_PAUSE_TTL_DEFAULT = 18e5;
+var CODEX_PAUSE_TTL_MIN = 0;
+var CODEX_PAUSE_TTL_MAX = 864e5;
+var CODEX_RETRY_MAX_DEFAULT = 3;
+var CODEX_RETRY_MAX_MIN = 0;
+var CODEX_RETRY_MAX_MAX = 10;
+var CODEX_RETRY_BACKOFF_DEFAULT = 5e3;
+var CODEX_RETRY_BACKOFF_MIN = 1e3;
+var CODEX_RETRY_BACKOFF_MAX = 6e5;
+var CODEX_DELIVERY_AUDIT_WINDOW_MS = 6e4;
+function codexPauseResumeText(ttlMs, how) {
+  if (how === "user") return "\u3010Codex \u9632\u70E7\u95F8\u3011\u6682\u505C\u5DF2\u88AB\u7528\u6237\u6D88\u606F\u89E3\u9664\uFF1A\u5F80\u8FD4\u8BA1\u6570\u6E05\u96F6";
+  return "\u3010Codex \u9632\u70E7\u95F8\u3011\u6682\u505C\u5DF2\u81EA\u52A8\u6062\u590D\uFF08" + Math.max(1, Math.round(ttlMs / 6e4)) + " \u5206\u949F\u5230\u671F\uFF09\uFF1A\u5F80\u8FD4\u8BA1\u6570\u6E05\u96F6";
+}
 function codexRoundtripPauseText(cap) {
   return "\u5916\u90E8\u6210\u5458\u5F80\u8FD4\u5DF2\u6682\u505C\uFF08\u9632\u70E7\u989D\u5EA6\uFF1A\u8FDE\u7EED " + cap + " \u6B21\u65E0\u7528\u6237\u4ECB\u5165\uFF09\uFF0C\u7528\u6237\u518D @ \u53EF\u6062\u590D";
 }
@@ -38428,7 +38442,14 @@ function readGroup(dir, id) {
       ...parsed.codexObserve === "turn" || parsed.codexObserve === "item" ? { codexObserve: parsed.codexObserve } : {},
       // 防烧闸参数（203）：范围外的值当没写过（宁可用缺省，也不把坏 meta 当真上限）
       ...typeof parsed.codexRoundCap === "number" && Number.isFinite(parsed.codexRoundCap) && parsed.codexRoundCap >= CODEX_ROUNDTRIP_CAP_MIN && parsed.codexRoundCap <= CODEX_ROUNDTRIP_CAP_MAX ? { codexRoundCap: Math.round(parsed.codexRoundCap) } : {},
-      ...typeof parsed.codexMergeWaitMs === "number" && Number.isFinite(parsed.codexMergeWaitMs) && parsed.codexMergeWaitMs >= CODEX_MERGE_WAIT_MIN && parsed.codexMergeWaitMs <= CODEX_MERGE_WAIT_MAX ? { codexMergeWaitMs: Math.round(parsed.codexMergeWaitMs) } : {}
+      ...typeof parsed.codexMergeWaitMs === "number" && Number.isFinite(parsed.codexMergeWaitMs) && parsed.codexMergeWaitMs >= CODEX_MERGE_WAIT_MIN && parsed.codexMergeWaitMs <= CODEX_MERGE_WAIT_MAX ? { codexMergeWaitMs: Math.round(parsed.codexMergeWaitMs) } : {},
+      // 暂停持久化 / 重试参数（204）：越界或类型不对当没写过（宁可用缺省）
+      ...typeof parsed.codexPausedAt === "number" && Number.isFinite(parsed.codexPausedAt) && parsed.codexPausedAt >= 0 ? { codexPausedAt: parsed.codexPausedAt } : {},
+      ...typeof parsed.codexPauseReason === "string" && parsed.codexPauseReason.trim() !== "" ? { codexPauseReason: parsed.codexPauseReason.slice(0, 300) } : {},
+      ...Array.isArray(parsed.codexPausedMembers) ? { codexPausedMembers: parsed.codexPausedMembers.filter((id2) => typeof id2 === "string" && id2.trim() !== "") } : {},
+      ...typeof parsed.codexPauseTtlMs === "number" && Number.isFinite(parsed.codexPauseTtlMs) && parsed.codexPauseTtlMs >= CODEX_PAUSE_TTL_MIN && parsed.codexPauseTtlMs <= CODEX_PAUSE_TTL_MAX ? { codexPauseTtlMs: Math.round(parsed.codexPauseTtlMs) } : {},
+      ...typeof parsed.codexRetryMax === "number" && Number.isFinite(parsed.codexRetryMax) && parsed.codexRetryMax >= CODEX_RETRY_MAX_MIN && parsed.codexRetryMax <= CODEX_RETRY_MAX_MAX ? { codexRetryMax: Math.round(parsed.codexRetryMax) } : {},
+      ...typeof parsed.codexRetryBackoffMs === "number" && Number.isFinite(parsed.codexRetryBackoffMs) && parsed.codexRetryBackoffMs >= CODEX_RETRY_BACKOFF_MIN && parsed.codexRetryBackoffMs <= CODEX_RETRY_BACKOFF_MAX ? { codexRetryBackoffMs: Math.round(parsed.codexRetryBackoffMs) } : {}
     };
   } catch {
     return void 0;
@@ -38602,6 +38623,29 @@ function createGroups(deps) {
     const wait4 = group.codexMergeWaitMs;
     return typeof wait4 === "number" && Number.isFinite(wait4) ? wait4 : CODEX_MERGE_WAIT_DEFAULT;
   };
+  const pauseTtlOf = (group) => {
+    const ttl = group.codexPauseTtlMs;
+    return typeof ttl === "number" && Number.isFinite(ttl) ? ttl : CODEX_PAUSE_TTL_DEFAULT;
+  };
+  const retryMaxOf = (group) => {
+    const value = group.codexRetryMax;
+    return typeof value === "number" && Number.isFinite(value) ? value : CODEX_RETRY_MAX_DEFAULT;
+  };
+  const retryBackoffOf = (group) => {
+    const value = group.codexRetryBackoffMs;
+    return typeof value === "number" && Number.isFinite(value) ? value : CODEX_RETRY_BACKOFF_DEFAULT;
+  };
+  const schedule = deps.schedule ?? ((fn, ms) => {
+    const handle = setTimeout(fn, Math.max(0, ms));
+    try {
+      handle.unref?.();
+    } catch {
+    }
+    return handle;
+  });
+  const cancelTimer = deps.cancel ?? ((handle) => {
+    clearTimeout(handle);
+  });
   const titleOf = deps.titleOf;
   imagesRoot = path18.join(deps.dir, "images");
   const save = (group) => {
@@ -38638,14 +38682,26 @@ function createGroups(deps) {
       const targetMember = group.members.find((member) => member.sessionId === target);
       if (targetMember === void 0) continue;
       if (targetMember.kind === "codex") {
-        const gate = codexGates.get(group.id + "|" + target);
+        if (targetMember.deliverState === "delivery-dead") {
+          out.push({
+            sessionId: target,
+            ok: false,
+            message: "\u8BE5\u5916\u90E8\u6210\u5458\u6295\u9012\u5DF2\u505C\u7528\uFF08" + (targetMember.deliverReason ?? "\u6C38\u4E45\u5931\u8D25") + "\uFF09\uFF1A\u91CD\u65B0\u5165\u7FA4\u6216\u6362\u7EBF\u7A0B\u540E\u518D\u6295\u3002"
+          });
+          continue;
+        }
+        const gate = ensureGate(group, target);
         if (gate?.paused === true) {
           out.push({ sessionId: target, ok: false, message: codexRoundtripPauseText(gate.cap || roundCapOf(group)) });
           continue;
         }
         const briefCodex = group.briefed?.[target] !== void 0;
         const bodyCodex = raw ? text2 : deliveryText(group, from, text2, targets, titleOf, target, briefCodex, sectionReady);
-        const resultCodex = deps.deliverCodex === void 0 ? { ok: false, message: "Codex \u63A5\u5165\u672A\u542F\u7528\uFF08\u7F3A deliverCodex\uFF09\uFF0C\u5916\u90E8\u6210\u5458\u6295\u9012\u4E0D\u4E86\u3002" } : await deps.deliverCodex(group.id, targetMember, bodyCodex, { mergeWaitMs: mergeWaitOf(group) }).catch((error62) => ({
+        const resultCodex = deps.deliverCodex === void 0 ? { ok: false, message: "Codex \u63A5\u5165\u672A\u542F\u7528\uFF08\u7F3A deliverCodex\uFF09\uFF0C\u5916\u90E8\u6210\u5458\u6295\u9012\u4E0D\u4E86\u3002" } : await deps.deliverCodex(group.id, targetMember, bodyCodex, {
+          mergeWaitMs: mergeWaitOf(group),
+          retryMax: retryMaxOf(group),
+          retryBackoffMs: retryBackoffOf(group)
+        }).catch((error62) => ({
           ok: false,
           message: String(error62?.message ?? error62)
         }));
@@ -38707,35 +38763,198 @@ function createGroups(deps) {
   const pendingDispatch = /* @__PURE__ */ new Map();
   const lastDeliveryAt = /* @__PURE__ */ new Map();
   const codexGates = /* @__PURE__ */ new Map();
+  const deliverAudit = /* @__PURE__ */ new Map();
+  const labelOf = (group, codexId) => group.members.find((row) => row.sessionId === codexId)?.label?.trim() || shortId2(codexId);
+  const resumePausedGate = (groupId, codexId, how) => {
+    const key = groupId + "|" + codexId;
+    const gate = codexGates.get(key);
+    if (gate !== void 0) {
+      if (gate.timer !== void 0) {
+        try {
+          cancelTimer(gate.timer);
+        } catch {
+        }
+      }
+      gate.timer = void 0;
+      gate.paused = false;
+      gate.count = 0;
+    }
+    const fresh = readGroup(deps.dir, groupId);
+    if (fresh === void 0) return false;
+    const rest = (fresh.codexPausedMembers ?? []).filter((id) => id !== codexId);
+    if (rest.length > 0) fresh.codexPausedMembers = rest;
+    else {
+      delete fresh.codexPausedAt;
+      delete fresh.codexPauseReason;
+      delete fresh.codexPausedMembers;
+    }
+    fresh.updatedAt = now();
+    save(fresh);
+    append(fresh.id, {
+      at: now(),
+      kind: "system",
+      from: "system",
+      text: codexPauseResumeText(pauseTtlOf(fresh), how) + "\uFF08" + labelOf(fresh, codexId) + "\uFF09"
+    });
+    deps.log("\u9632\u70E7\u95F8\u6682\u505C\u81EA\u52A8\u6062\u590D", { id: groupId, member: codexId, how });
+    return true;
+  };
+  const armPauseRecovery = (group, codexId, gate) => {
+    if (gate.timer !== void 0) {
+      try {
+        cancelTimer(gate.timer);
+      } catch {
+      }
+      gate.timer = void 0;
+    }
+    const ttl = pauseTtlOf(group);
+    if (ttl <= 0) return;
+    const at = Number(group.codexPausedAt ?? -1);
+    const elapsed = at >= 0 ? Math.max(0, now() - at) : 0;
+    const remaining = Math.max(0, ttl - elapsed);
+    gate.timer = schedule(() => {
+      gate.timer = void 0;
+      resumePausedGate(group.id, codexId, "auto");
+    }, remaining);
+  };
+  const ensureGate = (group, codexId) => {
+    const key = group.id + "|" + codexId;
+    let gate = codexGates.get(key);
+    if (gate === void 0) {
+      const members2 = group.codexPausedMembers;
+      const pausedForMember = group.codexPausedAt !== void 0 && (members2 === void 0 || members2.includes(codexId));
+      if (!pausedForMember) {
+        gate = { count: 0, paused: false, cap: roundCapOf(group) };
+        codexGates.set(key, gate);
+        return gate;
+      }
+      const ttl = pauseTtlOf(group);
+      const at = Number(group.codexPausedAt ?? -1);
+      if (ttl > 0 && at >= 0 && now() - at >= ttl) {
+        resumePausedGate(group.id, codexId, "auto");
+        gate = { count: 0, paused: false, cap: roundCapOf(group) };
+        codexGates.set(key, gate);
+        return gate;
+      }
+      gate = { count: roundCapOf(group), paused: true, cap: roundCapOf(group) };
+      codexGates.set(key, gate);
+      if (ttl > 0) armPauseRecovery(group, codexId, gate);
+      deps.log("\u9632\u70E7\u95F8\u6309\u7FA4 meta \u6062\u590D\u6682\u505C", { id: group.id, member: codexId });
+      return gate;
+    }
+    if (gate.paused) {
+      const ttl = pauseTtlOf(group);
+      const at = Number(group.codexPausedAt ?? -1);
+      if (ttl > 0 && at >= 0 && now() - at >= ttl) {
+        resumePausedGate(group.id, codexId, "auto");
+        gate.paused = false;
+        gate.count = 0;
+      }
+    }
+    return gate;
+  };
   const bumpCodexRoundtrip = (group, codexId) => {
     const key = group.id + "|" + codexId;
-    const cap = roundCapOf(group);
-    const gate = codexGates.get(key) ?? { count: 0, paused: false, cap };
+    const gate = ensureGate(group, codexId);
     if (gate.paused) return;
+    const cap = roundCapOf(group);
     gate.cap = cap;
     gate.count += 1;
     if (gate.count >= cap) {
       gate.paused = true;
-      const member = group.members.find((row) => row.sessionId === codexId);
+      const pausedMembers = new Set(group.codexPausedMembers ?? []);
+      pausedMembers.add(codexId);
+      group.codexPausedAt = now();
+      group.codexPauseReason = codexRoundtripPauseText(cap) + "\uFF08" + labelOf(group, codexId) + "\uFF09";
+      group.codexPausedMembers = [...pausedMembers];
+      group.updatedAt = now();
+      save(group);
       append(group.id, {
         at: now(),
         kind: "system",
         from: "system",
-        text: codexRoundtripPauseText(cap) + "\uFF08" + (member?.label?.trim() || shortId2(codexId)) + "\uFF09"
+        text: codexRoundtripPauseText(cap) + "\uFF08" + labelOf(group, codexId) + "\uFF09"
       });
+      armPauseRecovery(group, codexId, gate);
       deps.log("\u5916\u90E8\u6210\u5458\u5F80\u8FD4\u95F8\u6682\u505C", { id: group.id, member: codexId, count: gate.count, cap });
     }
     codexGates.set(key, gate);
   };
-  const resetCodexGates = (group) => {
+  const resetCodexGates = (group, options = {}) => {
+    let wasPaused = false;
     for (const member of group.members) {
-      if (member.kind === "codex") codexGates.delete(group.id + "|" + member.sessionId);
+      if (member.kind !== "codex") continue;
+      const key = group.id + "|" + member.sessionId;
+      const gate = codexGates.get(key);
+      if (gate?.paused === true) wasPaused = true;
+      if (gate?.timer !== void 0) {
+        try {
+          cancelTimer(gate.timer);
+        } catch {
+        }
+      }
+      codexGates.delete(key);
+    }
+    const hadMeta = group.codexPausedAt !== void 0 || group.codexPausedMembers !== void 0;
+    if (hadMeta) {
+      delete group.codexPausedAt;
+      delete group.codexPauseReason;
+      delete group.codexPausedMembers;
+      group.updatedAt = now();
+      save(group);
+      if (options.silent !== true && wasPaused) {
+        append(group.id, { at: now(), kind: "system", from: "system", text: codexPauseResumeText(0, "user") });
+      }
+    }
+  };
+  const clearPauseForMember = (group, codexId) => {
+    const key = group.id + "|" + codexId;
+    const gate = codexGates.get(key);
+    if (gate?.timer !== void 0) {
+      try {
+        cancelTimer(gate.timer);
+      } catch {
+      }
+    }
+    codexGates.delete(key);
+    if (group.codexPausedMembers !== void 0) {
+      const rest = group.codexPausedMembers.filter((id) => id !== codexId);
+      if (rest.length > 0) group.codexPausedMembers = rest;
+      else {
+        delete group.codexPausedAt;
+        delete group.codexPauseReason;
+        delete group.codexPausedMembers;
+      }
+    } else if (group.codexPausedAt !== void 0) {
+      if (group.members.filter((member) => member.kind === "codex").length <= 1) {
+        delete group.codexPausedAt;
+        delete group.codexPauseReason;
+      }
+    }
+  };
+  const clearCodexMemberDelivery = (groupId, member) => {
+    const hook = deps.codexMemberRemoved;
+    if (hook === void 0) return 0;
+    try {
+      const result2 = hook(groupId, member);
+      const dropped = Number(result2?.dropped);
+      return Number.isFinite(dropped) && dropped > 0 ? Math.round(dropped) : 0;
+    } catch (error62) {
+      deps.log("\u6E05\u5916\u90E8\u6210\u5458\u5F85\u6295\u961F\u5217\u5931\u8D25\uFF08\u9000\u7FA4\u4ECD\u7EE7\u7EED\uFF09", { id: groupId, message: String(error62?.message ?? error62).slice(0, 120) });
+      return 0;
     }
   };
   const deliverToMember = async (group, member, text2) => {
     if (member.kind === "codex") {
       if (deps.deliverCodex === void 0) return { ok: false, message: "Codex \u63A5\u5165\u672A\u542F\u7528\uFF08\u7F3A deliverCodex\uFF09\u3002" };
-      return deps.deliverCodex(group.id, member, text2, { mergeWaitMs: mergeWaitOf(group) });
+      if (member.deliverState === "delivery-dead") {
+        return { ok: false, message: "\u8BE5\u5916\u90E8\u6210\u5458\u6295\u9012\u5DF2\u505C\u7528\uFF08" + (member.deliverReason ?? "\u6C38\u4E45\u5931\u8D25") + "\uFF09\uFF1A\u91CD\u65B0\u5165\u7FA4\u6216\u6362\u7EBF\u7A0B\u540E\u518D\u6295\u3002" };
+      }
+      return deps.deliverCodex(group.id, member, text2, {
+        mergeWaitMs: mergeWaitOf(group),
+        retryMax: retryMaxOf(group),
+        retryBackoffMs: retryBackoffOf(group)
+      });
     }
     return deps.deliver(member.sessionId, text2);
   };
@@ -38958,16 +39177,27 @@ function createGroups(deps) {
       notified.push(...others);
       return { ok: true, group, added: [sessionId], notified };
     },
-    /** 退群。 */
+    /** 退群（外部 codex 成员退群＝清它的合并桶/重试计时器，204）。 */
     leave(input2) {
       const group = readGroup(deps.dir, String(input2.id ?? "").trim());
       if (group === void 0) return { ok: false, message: "\u6CA1\u6709\u8FD9\u4E2A\u7FA4\u3002" };
       const before = group.members.length;
+      const leaving = group.members.find((member) => member.sessionId === input2.sessionId);
+      let dropped = 0;
+      if (leaving?.kind === "codex") {
+        dropped = clearCodexMemberDelivery(group.id, leaving);
+        clearPauseForMember(group, leaving.sessionId);
+      }
       group.members = group.members.filter((member) => member.sessionId !== input2.sessionId);
       group.updatedAt = now();
       if (!save(group)) return { ok: false, message: "\u6CA1\u4FDD\u5B58\u6210\u529F\uFF08\u76EE\u5F55\u4E0D\u53EF\u5199\uFF09\u3002" };
       if (before !== group.members.length) {
-        append(group.id, { at: now(), kind: "system", from: "system", text: shortId2(input2.sessionId) + " \u9000\u51FA\u4E86\u7FA4" });
+        append(group.id, {
+          at: now(),
+          kind: "system",
+          from: "system",
+          text: shortId2(input2.sessionId) + " \u9000\u51FA\u4E86\u7FA4" + (dropped > 0 ? "\uFF08\u5F85\u6295\u6D88\u606F " + dropped + " \u6761\u5DF2\u6E05\u7A7A\uFF09" : "")
+        });
       }
       return before === group.members.length ? { ok: true, message: "\u672C\u6765\u5C31\u4E0D\u5728\u7FA4\u91CC\u3002" } : { ok: true };
     },
@@ -39144,10 +39374,13 @@ function createGroups(deps) {
       const group = alive.group;
       const hasCap = input2.roundCap !== void 0;
       const hasWait = input2.mergeWaitMs !== void 0;
-      if (!hasCap && !hasWait) {
+      const hasTtl = input2.pauseTtlMs !== void 0;
+      const hasRetry = input2.retryMax !== void 0;
+      const hasBackoff = input2.retryBackoffMs !== void 0;
+      if (!hasCap && !hasWait && !hasTtl && !hasRetry && !hasBackoff) {
         return {
           ok: false,
-          message: "\u81F3\u5C11\u7ED9\u4E00\u4E2A\uFF1AroundCap\uFF08\u5F80\u8FD4\u95F8\u4E0A\u9650 " + CODEX_ROUNDTRIP_CAP_MIN + "~" + CODEX_ROUNDTRIP_CAP_MAX + "\uFF0C\u7F3A\u7701 " + CODEX_ROUNDTRIP_CAP_DEFAULT + "\uFF09/ mergeWaitMs\uFF08\u5408\u5E76\u6700\u957F\u7B49\u5F85 " + CODEX_MERGE_WAIT_MIN + "~" + CODEX_MERGE_WAIT_MAX + "ms\uFF0C\u7F3A\u7701 " + CODEX_MERGE_WAIT_DEFAULT + "\uFF09\u3002"
+          message: "\u81F3\u5C11\u7ED9\u4E00\u4E2A\uFF1AroundCap\uFF08\u5F80\u8FD4\u95F8\u4E0A\u9650 " + CODEX_ROUNDTRIP_CAP_MIN + "~" + CODEX_ROUNDTRIP_CAP_MAX + "\uFF0C\u7F3A\u7701 " + CODEX_ROUNDTRIP_CAP_DEFAULT + "\uFF09/ mergeWaitMs\uFF08\u5408\u5E76\u6700\u957F\u7B49\u5F85 " + CODEX_MERGE_WAIT_MIN + "~" + CODEX_MERGE_WAIT_MAX + "ms\uFF0C\u7F3A\u7701 " + CODEX_MERGE_WAIT_DEFAULT + "\uFF09/ pauseTtlMs\uFF08\u6682\u505C\u81EA\u52A8\u6062\u590D " + CODEX_PAUSE_TTL_MIN + "~" + CODEX_PAUSE_TTL_MAX + "ms\uFF0C\u7F3A\u7701 " + CODEX_PAUSE_TTL_DEFAULT + "\uFF1B0=\u4E0D\u81EA\u52A8\u6062\u590D\uFF09/ retryMax\uFF08\u91CD\u8BD5\u4E0A\u9650 " + CODEX_RETRY_MAX_MIN + "~" + CODEX_RETRY_MAX_MAX + "\uFF0C\u7F3A\u7701 " + CODEX_RETRY_MAX_DEFAULT + "\uFF09\u3002"
         };
       }
       let roundCap;
@@ -39166,28 +39399,86 @@ function createGroups(deps) {
         }
         mergeWaitMs = Math.round(raw);
       }
+      let pauseTtlMs;
+      if (hasTtl) {
+        const raw = Number(input2.pauseTtlMs);
+        if (!Number.isFinite(raw) || raw < CODEX_PAUSE_TTL_MIN || raw > CODEX_PAUSE_TTL_MAX) {
+          return { ok: false, message: "pauseTtlMs \u53EA\u8BA4 " + CODEX_PAUSE_TTL_MIN + "~" + CODEX_PAUSE_TTL_MAX + "ms\uFF08\u7F3A\u7701 " + CODEX_PAUSE_TTL_DEFAULT + "\uFF1B0=\u4E0D\u81EA\u52A8\u6062\u590D\uFF09\u3002" };
+        }
+        pauseTtlMs = Math.round(raw);
+      }
+      let retryMax;
+      if (hasRetry) {
+        const raw = Number(input2.retryMax);
+        if (!Number.isFinite(raw) || raw < CODEX_RETRY_MAX_MIN || raw > CODEX_RETRY_MAX_MAX) {
+          return { ok: false, message: "retryMax \u53EA\u8BA4 " + CODEX_RETRY_MAX_MIN + "~" + CODEX_RETRY_MAX_MAX + "\uFF08\u7F3A\u7701 " + CODEX_RETRY_MAX_DEFAULT + "\uFF1B0=\u4E0D\u91CD\u8BD5\uFF09\u3002" };
+        }
+        retryMax = Math.round(raw);
+      }
+      let retryBackoffMs;
+      if (hasBackoff) {
+        const raw = Number(input2.retryBackoffMs);
+        if (!Number.isFinite(raw) || raw < CODEX_RETRY_BACKOFF_MIN || raw > CODEX_RETRY_BACKOFF_MAX) {
+          return { ok: false, message: "retryBackoffMs \u53EA\u8BA4 " + CODEX_RETRY_BACKOFF_MIN + "~" + CODEX_RETRY_BACKOFF_MAX + "ms\uFF08\u7F3A\u7701 " + CODEX_RETRY_BACKOFF_DEFAULT + "\uFF09\u3002" };
+        }
+        retryBackoffMs = Math.round(raw);
+      }
       const beforeCap = roundCapOf(group);
       const beforeWait = mergeWaitOf(group);
+      const beforeTtl = pauseTtlOf(group);
+      const beforeRetry = retryMaxOf(group);
+      const beforeBackoff = retryBackoffOf(group);
       const capChanged = roundCap !== void 0 && roundCap !== beforeCap;
       const waitChanged = mergeWaitMs !== void 0 && mergeWaitMs !== beforeWait;
-      if (!capChanged && !waitChanged) {
-        return { ok: true, group, roundCap: beforeCap, mergeWaitMs: beforeWait };
+      const ttlChanged = pauseTtlMs !== void 0 && pauseTtlMs !== beforeTtl;
+      const retryChanged = retryMax !== void 0 && retryMax !== beforeRetry;
+      const backoffChanged = retryBackoffMs !== void 0 && retryBackoffMs !== beforeBackoff;
+      if (!capChanged && !waitChanged && !ttlChanged && !retryChanged && !backoffChanged) {
+        return {
+          ok: true,
+          group,
+          roundCap: beforeCap,
+          mergeWaitMs: beforeWait,
+          pauseTtlMs: beforeTtl,
+          retryMax: beforeRetry,
+          retryBackoffMs: beforeBackoff
+        };
       }
       if (roundCap !== void 0) group.codexRoundCap = roundCap;
       if (mergeWaitMs !== void 0) group.codexMergeWaitMs = mergeWaitMs;
+      if (pauseTtlMs !== void 0) group.codexPauseTtlMs = pauseTtlMs;
+      if (retryMax !== void 0) group.codexRetryMax = retryMax;
+      if (retryBackoffMs !== void 0) group.codexRetryBackoffMs = retryBackoffMs;
       group.updatedAt = now();
       if (!save(group)) return { ok: false, message: "\u9632\u70E7\u95F8\u53C2\u6570\u6CA1\u5199\u8FDB\u53BB\uFF08\u76EE\u5F55\u4E0D\u53EF\u5199\uFF09\u3002" };
-      if (capChanged) resetCodexGates(group);
+      if (capChanged) resetCodexGates(group, { silent: true });
+      if (ttlChanged) {
+        for (const [key, gate] of codexGates) {
+          if (gate.paused !== true || !key.startsWith(group.id + "|")) continue;
+          armPauseRecovery(group, key.slice(group.id.length + 1), gate);
+        }
+      }
       const parts = [];
       if (capChanged) parts.push("\u5F80\u8FD4\u4E0A\u9650\uFF1A" + beforeCap + " \u2192 " + roundCap);
       if (waitChanged) parts.push("\u5408\u5E76\u6700\u957F\u7B49\u5F85\uFF1A" + beforeWait + "ms \u2192 " + mergeWaitMs + "ms");
+      if (ttlChanged) parts.push("\u6682\u505C\u81EA\u52A8\u6062\u590D\uFF1A" + beforeTtl + "ms \u2192 " + pauseTtlMs + "ms" + (pauseTtlMs === 0 ? "\uFF08\u4E0D\u81EA\u52A8\u6062\u590D\uFF09" : ""));
+      if (retryChanged) parts.push("\u91CD\u8BD5\u4E0A\u9650\uFF1A" + beforeRetry + " \u2192 " + retryMax);
+      if (backoffChanged) parts.push("\u91CD\u8BD5\u9000\u907F\u57FA\u6570\uFF1A" + beforeBackoff + "ms \u2192 " + retryBackoffMs + "ms");
       append(group.id, {
         at: now(),
         kind: "system",
         from: "system",
         text: "\u3010Codex \u9632\u70E7\u95F8\u3011" + parts.join("\uFF1B") + "\uFF08user \u6D88\u606F\u4ECD\u91CD\u7F6E\u8BA1\u6570\uFF1B\u5408\u5E76\u7EDD\u4E0D\u541E\u8BED\u4E49\u4E0D\u53D8\uFF09"
       });
-      return { ok: true, group, roundCap: roundCapOf(group), mergeWaitMs: mergeWaitOf(group) };
+      return {
+        ok: true,
+        group,
+        roundCap: roundCapOf(group),
+        mergeWaitMs: mergeWaitOf(group),
+        pauseTtlMs: pauseTtlOf(group),
+        retryMax: retryMaxOf(group),
+        retryBackoffMs: retryBackoffOf(group)
+      };
     },
     /**
      * 头像积分记账（2026-11-25 需求④）：**每个 agent 60 积分**，记在本群目录的 `avatar-budget.json`。
@@ -39281,6 +39572,11 @@ function createGroups(deps) {
       if (subjectMember === void 0) {
         return { ok: false, message: "\u8FD9\u4E2A\u4F1A\u8BDD\u4E0D\u5728\u7FA4\u91CC\u3002" };
       }
+      let dropped = 0;
+      if (subjectMember.kind === "codex") {
+        dropped = clearCodexMemberDelivery(group.id, subjectMember);
+        clearPauseForMember(group, subject);
+      }
       group.members = group.members.filter((member) => member.sessionId !== subject);
       group.updatedAt = now();
       save(group);
@@ -39290,7 +39586,7 @@ function createGroups(deps) {
           at: now(),
           kind: "system",
           from: "system",
-          text: "\u5916\u90E8 Codex \u6210\u5458\u300C" + label + "\u300D\u88AB\u79FB\u51FA\u672C\u7FA4\uFF08Codex \u7EBF\u7A0B\u4FDD\u7559\uFF0C\u672A\u5F52\u6863\u672A\u5220\u9664\uFF09"
+          text: "\u5916\u90E8 Codex \u6210\u5458\u300C" + label + "\u300D\u88AB\u79FB\u51FA\u672C\u7FA4\uFF08Codex \u7EBF\u7A0B\u4FDD\u7559\uFF0C\u672A\u5F52\u6863\u672A\u5220\u9664" + (dropped > 0 ? "\uFF1B\u5F85\u6295\u6D88\u606F " + dropped + " \u6761\u5DF2\u6E05\u7A7A" : "") + "\uFF09"
         });
         const others2 = await notifyAll(group, subject, memberNotice(group, subject, "\u79BB\u5F00", titleOf));
         return { ok: true, group, notified: others2 };
@@ -39444,6 +39740,78 @@ function createGroups(deps) {
       } catch {
         return { ok: false, message: "\u65E5\u5FD7\u8BFB\u4E0D\u51FA\u6765\u3002" };
       }
+    },
+    /**
+     * 记一笔外部成员投递健康度（204，codex transport 状态回调的唯一落点）。
+     *
+     * 审计合并：同成员同状态同原因在窗口（缺省 60s）内**只追加一条** system 记录，后续只把
+     * deliverCount 加上去（面板/工具查得到次数），不逐次刷屏；跨窗口才再写一条，并附
+     * 「上一个窗口同类失败 N 次已合并」。终端状态（delivery-dead / blocked-desktop）落成员 meta；
+     * recovered 清字段且只写一条恢复记录。
+     */
+    noteMemberDelivery(input2) {
+      const group = readGroup(deps.dir, String(input2.id ?? "").trim());
+      if (group === void 0) return { ok: false, merged: false, count: 0, message: "\u6CA1\u6709\u8FD9\u4E2A\u7FA4\u3002" };
+      const at = now();
+      const member = group.members.find((row) => row.sessionId === input2.sessionId);
+      if (input2.state === "recovered") {
+        for (const key2 of [...deliverAudit.keys()]) {
+          if (key2.startsWith(group.id + "|" + input2.sessionId + "|")) deliverAudit.delete(key2);
+        }
+        if (member === void 0 || member.deliverState === void 0 && member.deliverReason === void 0) {
+          return { ok: true, merged: true, count: 0 };
+        }
+        delete member.deliverState;
+        delete member.deliverReason;
+        delete member.deliverAt;
+        delete member.deliverCount;
+        group.updatedAt = at;
+        save(group);
+        append(group.id, { at, kind: "system", from: "system", text: input2.text });
+        return { ok: true, merged: false, count: 1 };
+      }
+      const windowMs = Math.max(0, Math.round(Number(input2.windowMs ?? CODEX_DELIVERY_AUDIT_WINDOW_MS) || 0)) || CODEX_DELIVERY_AUDIT_WINDOW_MS;
+      const key = group.id + "|" + input2.sessionId + "|" + input2.state + "|" + String(input2.reason ?? "").slice(0, 40);
+      const prev = deliverAudit.get(key);
+      if (prev !== void 0 && at - prev.at < windowMs) {
+        const count = prev.count + 1;
+        deliverAudit.set(key, { at: prev.at, count });
+        if (member !== void 0 && (input2.state === "delivery-dead" || input2.state === "blocked-desktop")) {
+          member.deliverCount = count;
+          group.updatedAt = at;
+          save(group);
+        }
+        return { ok: true, merged: true, count };
+      }
+      const prior = prev?.count ?? 0;
+      const text2 = prior > 0 ? input2.text + "\uFF08\u4E0A\u4E00\u4E2A\u7A97\u53E3\u540C\u7C7B\u5931\u8D25 " + prior + " \u6B21\u5DF2\u5408\u5E76\uFF09" : input2.text;
+      if (member !== void 0 && (input2.state === "delivery-dead" || input2.state === "blocked-desktop")) {
+        member.deliverState = input2.state;
+        member.deliverReason = String(input2.reason ?? "").slice(0, 160);
+        member.deliverAt = at;
+        member.deliverCount = 1;
+      }
+      deliverAudit.set(key, { at, count: 1 });
+      if (member === void 0) {
+        return { ok: true, merged: true, count: 0 };
+      }
+      group.updatedAt = at;
+      save(group);
+      append(group.id, { at, kind: "system", from: "system", text: text2 });
+      return { ok: true, merged: false, count: 1 };
+    },
+    /** 停机（204）：清暂停自动恢复计时器与审计窗口，幂等。 */
+    stop() {
+      for (const gate of codexGates.values()) {
+        if (gate.timer !== void 0) {
+          try {
+            cancelTimer(gate.timer);
+          } catch {
+          }
+        }
+      }
+      codexGates.clear();
+      deliverAudit.clear();
     },
     list: () => listGroups(deps.dir),
     get: (id) => readGroup(deps.dir, id)
@@ -40741,13 +41109,16 @@ function buildCodexGroupTools(codex, log) {
     },
     {
       name: "group_codex_guard",
-      description: "\u8C03\u672C\u7FA4\u5916\u90E8 Codex \u6210\u5458\u7684\u9632\u70E7\u95F8\uFF08\u653E\u5BBD/\u6536\u7D27\uFF0C203\uFF09\u3002roundCap\uFF1D\u5F80\u8FD4\u95F8\u4E0A\u9650\uFF1A\u540C\u4E00 codex \u6210\u5458\u8FDE\u7EED agent\u2194agent \u6295\u9012\u8FBE\u8FD9\u4E48\u591A\u6B21\u4E14\u671F\u95F4\u65E0 user \u6D88\u606F\u5C31\u6682\u505C\uFF081~200\uFF0C\u7F3A\u7701 20\uFF1B\u539F\u5199\u6B7B 6 \u592A\u65E9\uFF09\uFF1BmergeWaitMs\uFF1D\u5408\u5E76\u6700\u957F\u7B49\u5F85\uFF1A\u56DE\u5408\u8FD0\u884C\u4E2D\u7D2F\u79EF\u7684\u7FA4\u6D88\u606F\u6700\u591A\u7B49\u8FD9\u4E48\u4E45\u5C31\u5408\u5E76\u6210**\u4E00\u6761 steer**\uFF080~120000ms\uFF0C\u7F3A\u7701 30000\uFF09\u3002\u5199\u7FA4 meta \uFF0B\u4E00\u6761 system \u5BA1\u8BA1\u8BB0\u5F55\uFF1B\u6539 roundCap \u4F1A\u91CD\u7F6E\u672C\u7FA4\u8BA1\u6570\uFF08\u65B0\u4E0A\u9650\u7ACB\u5373\u751F\u6548\uFF09\uFF1Buser \u6D88\u606F\u4ECD\u91CD\u7F6E\u8BA1\u6570\uFF1B**\u5408\u5E76\u7EDD\u4E0D\u541E**\u8BED\u4E49\u4E0D\u53D8\uFF08\u6876\u91CC\u6D88\u606F\u4E00\u6761\u4E0D\u4E22\uFF09\u3002\u53EA\u4F20\u4E00\u4E2A\u53C2\u6570\u65F6\u53E6\u4E00\u4E2A\u4FDD\u6301\u4E0D\u53D8\uFF1B\u60F3\u77E5\u9053\u5F53\u524D\u503C\u7528 group_list / group_read\uFF08system \u5BA1\u8BA1\u91CC\u4E5F\u6709\uFF09\u3002",
+      description: "\u8C03\u672C\u7FA4\u5916\u90E8 Codex \u6210\u5458\u7684\u9632\u70E7\u95F8\uFF08\u653E\u5BBD/\u6536\u7D27\uFF0C203/204\uFF09\u3002roundCap\uFF1D\u5F80\u8FD4\u95F8\u4E0A\u9650\uFF1A\u8FDE\u7EED agent\u2194agent \u6295\u9012\u8FBE\u8FD9\u4E48\u591A\u6B21\u4E14\u65E0 user \u6D88\u606F\u5C31\u6682\u505C\uFF081~200\uFF0C\u7F3A\u7701 20\uFF09\uFF1BmergeWaitMs\uFF1D\u5408\u5E76\u6700\u957F\u7B49\u5F85\uFF1A\u56DE\u5408\u8FD0\u884C\u4E2D\u6700\u591A\u7B49\u8FD9\u4E48\u4E45\u5408\u5E76\u6210\u4E00\u6761 steer\uFF080~120000ms\uFF0C\u7F3A\u7701 30000\uFF09\uFF1BpauseTtlMs\uFF1D\u6682\u505C\u81EA\u52A8\u6062\u590D\uFF080~86400000ms\uFF0C\u7F3A\u7701 1800000=30 \u5206\u949F\uFF0C0=\u4E0D\u81EA\u52A8\u6062\u590D\uFF1B\u5230\u70B9\u6E05\u96F6\u8BA1\u6570\u5E76\u5199\u4E00\u6761\u5BA1\u8BA1\uFF09\uFF1BretryMax\uFF1D\u6682\u65F6\u5931\u8D25\u91CD\u8BD5\u4E0A\u9650\uFF080~10\uFF0C\u7F3A\u7701 3\uFF1B\u6C38\u4E45\u9519\u8BEF\u4E0D\u91CD\u8BD5\uFF09\u3002\u5199\u7FA4 meta \uFF0B\u4E00\u6761 system \u5BA1\u8BA1\uFF1B\u6539 roundCap \u91CD\u7F6E\u672C\u7FA4\u8BA1\u6570\uFF1Buser \u6D88\u606F\u4ECD\u91CD\u7F6E\uFF1B**\u5408\u5E76\u7EDD\u4E0D\u541E**\u4E0D\u53D8\u3002\u53EA\u4F20\u4E00\u4E2A\u53C2\u6570\u65F6\u5176\u4F59\u4E0D\u53D8\u3002",
       parameters: {
         type: "object",
         properties: {
           groupId: { type: "string", description: "\u7FA4 id\u3002" },
           roundCap: { type: "integer", minimum: 1, maximum: 200, description: "\u5F80\u8FD4\u95F8\u4E0A\u9650\uFF081~200\uFF09\uFF0C\u7F3A\u7701 20\u3002" },
-          mergeWaitMs: { type: "integer", minimum: 0, maximum: 12e4, description: "\u5408\u5E76\u6700\u957F\u7B49\u5F85\u6BEB\u79D2\uFF080~120000\uFF09\uFF0C\u7F3A\u7701 30000\u3002" }
+          mergeWaitMs: { type: "integer", minimum: 0, maximum: 12e4, description: "\u5408\u5E76\u6700\u957F\u7B49\u5F85\u6BEB\u79D2\uFF080~120000\uFF09\uFF0C\u7F3A\u7701 30000\u3002" },
+          pauseTtlMs: { type: "integer", minimum: 0, maximum: 864e5, description: "\u6682\u505C\u81EA\u52A8\u6062\u590D\u6BEB\u79D2\uFF080~86400000\uFF09\uFF0C\u7F3A\u7701 1800000\uFF1B0=\u4E0D\u81EA\u52A8\u6062\u590D\u3002" },
+          retryMax: { type: "integer", minimum: 0, maximum: 10, description: "\u6682\u65F6\u5931\u8D25\u91CD\u8BD5\u4E0A\u9650\uFF080~10\uFF09\uFF0C\u7F3A\u7701 3\uFF1B0=\u4E0D\u91CD\u8BD5\u3002" },
+          retryBackoffMs: { type: "integer", minimum: 1e3, maximum: 6e5, description: "\u91CD\u8BD5\u9000\u907F\u57FA\u6570\u6BEB\u79D2\uFF081000~600000\uFF09\uFF0C\u7F3A\u7701 5000\uFF08\u5E8F\u5217 \xD73\uFF1A5s/15s/45s\uFF09\u3002" }
         },
         required: ["groupId"]
       },
@@ -40759,9 +41130,15 @@ function buildCodexGroupTools(codex, log) {
         if (codex.setCodexGuard === void 0) return JSON.stringify({ ok: false, message: "\u8FD9\u4E2A Codex \u6865\u6CA1\u6709\u9632\u70E7\u95F8\u53E3\uFF08\u65E7\u7248\u672C\uFF09\uFF0C\u5148\u5347\u7EA7\u63D2\u4EF6\u3002" });
         const groupId = asString(input2.groupId);
         if (groupId === "") return JSON.stringify({ ok: false, message: "\u8981\u7ED9 groupId\u3002" });
-        const hasCap = input2.roundCap !== void 0 && input2.roundCap !== null;
-        const hasWait = input2.mergeWaitMs !== void 0 && input2.mergeWaitMs !== null;
-        if (!hasCap && !hasWait) return JSON.stringify({ ok: false, message: "\u81F3\u5C11\u7ED9\u4E00\u4E2A\uFF1AroundCap\uFF081~200\uFF0C\u7F3A\u7701 20\uFF09/ mergeWaitMs\uFF080~120000ms\uFF0C\u7F3A\u7701 30000\uFF09\u3002" });
+        const pick2 = (value) => value !== void 0 && value !== null;
+        const hasCap = pick2(input2.roundCap);
+        const hasWait = pick2(input2.mergeWaitMs);
+        const hasTtl = pick2(input2.pauseTtlMs);
+        const hasRetry = pick2(input2.retryMax);
+        const hasBackoff = pick2(input2.retryBackoffMs);
+        if (!hasCap && !hasWait && !hasTtl && !hasRetry && !hasBackoff) {
+          return JSON.stringify({ ok: false, message: "\u81F3\u5C11\u7ED9\u4E00\u4E2A\uFF1AroundCap\uFF081~200\uFF0C\u7F3A\u7701 20\uFF09/ mergeWaitMs\uFF080~120000ms\uFF0C\u7F3A\u7701 30000\uFF09/ pauseTtlMs\uFF080~86400000ms\uFF0C\u7F3A\u7701 1800000\uFF0C0=\u4E0D\u81EA\u52A8\u6062\u590D\uFF09/ retryMax\uFF080~10\uFF0C\u7F3A\u7701 3\uFF09\u3002" });
+        }
         let roundCap;
         if (hasCap) {
           const raw = Number(input2.roundCap);
@@ -40774,12 +41151,39 @@ function buildCodexGroupTools(codex, log) {
           if (!Number.isFinite(raw) || raw < 0 || raw > 12e4) return JSON.stringify({ ok: false, message: "mergeWaitMs \u53EA\u8BA4 0~120000ms\uFF08\u7F3A\u7701 30000\uFF09\u3002" });
           mergeWaitMs = Math.round(raw);
         }
+        let pauseTtlMs;
+        if (hasTtl) {
+          const raw = Number(input2.pauseTtlMs);
+          if (!Number.isFinite(raw) || raw < 0 || raw > 864e5) return JSON.stringify({ ok: false, message: "pauseTtlMs \u53EA\u8BA4 0~86400000ms\uFF08\u7F3A\u7701 1800000\uFF1B0=\u4E0D\u81EA\u52A8\u6062\u590D\uFF09\u3002" });
+          pauseTtlMs = Math.round(raw);
+        }
+        let retryMax;
+        if (hasRetry) {
+          const raw = Number(input2.retryMax);
+          if (!Number.isFinite(raw) || raw < 0 || raw > 10) return JSON.stringify({ ok: false, message: "retryMax \u53EA\u8BA4 0~10\uFF08\u7F3A\u7701 3\uFF1B0=\u4E0D\u91CD\u8BD5\uFF09\u3002" });
+          retryMax = Math.round(raw);
+        }
+        let retryBackoffMs;
+        if (hasBackoff) {
+          const raw = Number(input2.retryBackoffMs);
+          if (!Number.isFinite(raw) || raw < 1e3 || raw > 6e5) return JSON.stringify({ ok: false, message: "retryBackoffMs \u53EA\u8BA4 1000~600000ms\uFF08\u7F3A\u7701 5000\uFF09\u3002" });
+          retryBackoffMs = Math.round(raw);
+        }
         const result2 = await codex.setCodexGuard({
           groupId,
           ...roundCap === void 0 ? {} : { roundCap },
-          ...mergeWaitMs === void 0 ? {} : { mergeWaitMs }
+          ...mergeWaitMs === void 0 ? {} : { mergeWaitMs },
+          ...pauseTtlMs === void 0 ? {} : { pauseTtlMs },
+          ...retryMax === void 0 ? {} : { retryMax },
+          ...retryBackoffMs === void 0 ? {} : { retryBackoffMs }
         });
-        log("\u8C03 Codex \u9632\u70E7\u95F8", { ok: String(result2.ok), roundCap: String(result2.roundCap ?? ""), mergeWaitMs: String(result2.mergeWaitMs ?? "") });
+        log("\u8C03 Codex \u9632\u70E7\u95F8", {
+          ok: String(result2.ok),
+          roundCap: String(result2.roundCap ?? ""),
+          mergeWaitMs: String(result2.mergeWaitMs ?? ""),
+          pauseTtlMs: String(result2.pauseTtlMs ?? ""),
+          retryMax: String(result2.retryMax ?? "")
+        });
         return JSON.stringify(result2);
       }
     }
@@ -40934,7 +41338,16 @@ function groupsHandlers(deps) {
               sessionId: member.sessionId,
               role: member.role,
               // 外部 Codex 成员（199）：面板靠 kind 画「外部」徽标与叫停菜单
-              ...member.kind === "codex" ? { kind: "codex", codex: member.codex } : {},
+              // 204：投递健康度（delivery-dead / blocked-desktop）与防烧暂停态一并给面板画状态
+              ...member.kind === "codex" ? {
+                kind: "codex",
+                codex: member.codex,
+                ...member.deliverState === void 0 ? {} : { deliverState: member.deliverState },
+                ...member.deliverReason === void 0 ? {} : { deliverReason: member.deliverReason },
+                ...member.deliverAt === void 0 ? {} : { deliverAt: member.deliverAt },
+                ...member.deliverCount === void 0 ? {} : { deliverCount: member.deliverCount },
+                ...group.codexPausedAt !== void 0 && (group.codexPausedMembers === void 0 || group.codexPausedMembers.includes(member.sessionId)) ? { paused: true } : {}
+              } : {},
               // 头像（2026-11-25 需求④ 补漏）：列表投影里漏了 avatar，面板只能退回"远"字首字母
               ...typeof member.avatar === "string" && member.avatar !== "" ? { avatar: member.avatar } : {},
               // 名字优先级：成员自带的 label → 会话标题 → 短号（对用户显示的是名字，不是 id）
@@ -41226,6 +41639,7 @@ function startGroups(ctx, input2) {
     batchMs: 400,
     deliver: async (sessionId, text2) => input2.deliver(sessionId, text2),
     ...input2.deliverCodex === void 0 ? {} : { deliverCodex: input2.deliverCodex },
+    ...input2.codexMemberRemoved === void 0 ? {} : { codexMemberRemoved: input2.codexMemberRemoved },
     ...input2.titleOf === void 0 ? {} : { titleOf: input2.titleOf },
     ...input2.refreshTitles === void 0 ? {} : { refreshTitles: input2.refreshTitles },
     ...input2.sectionReady === void 0 ? {} : { sectionReady: input2.sectionReady },
@@ -41356,6 +41770,10 @@ function startGroups(ctx, input2) {
       stopped = true;
       try {
         if (toolTimer !== void 0) clearInterval(toolTimer);
+      } catch {
+      }
+      try {
+        groups.stop();
       } catch {
       }
       for (const dispose of disposers.splice(0)) {
@@ -41832,6 +42250,8 @@ var CODEX_FAILURE_TAIL_LINES = 3;
 var CODEX_FAILURE_TAIL_CHARS = 300;
 var CODEX_MAX_WAIT_MS = 3e4;
 var CODEX_IDLE_BATCH_MS = 400;
+var CODEX_RETRY_MAX_DEFAULT2 = 3;
+var CODEX_RETRY_BACKOFF_DEFAULT2 = 5e3;
 
 // src/codex/aggregate.ts
 function commandSummary(item, overflowPath) {
@@ -41999,12 +42419,24 @@ var CodexService = class {
   async deliver(groupId, member, text2, options) {
     if (member.kind !== "codex" || member.codex === void 0) return { ok: false, message: "\u8FD9\u4E2A\u6210\u5458\u4E0D\u662F\u5916\u90E8 Codex \u6210\u5458\u3002" };
     this.opts.transport.registerThread(member.codex.threadId, member.codex.cwd, member.codex.mode ?? "live");
+    const transportOptions = {};
+    if (options?.mergeWaitMs !== void 0) transportOptions.maxWaitMs = options.mergeWaitMs;
+    if (options?.retryMax !== void 0) transportOptions.retryMax = options.retryMax;
+    if (options?.retryBackoffMs !== void 0) transportOptions.retryBackoffMs = options.retryBackoffMs;
     return this.opts.transport.deliver(
       groupId + "|" + member.sessionId,
       member.codex.threadId,
       text2,
-      options?.mergeWaitMs === void 0 ? void 0 : { maxWaitMs: options.mergeWaitMs }
+      Object.keys(transportOptions).length === 0 ? void 0 : transportOptions
     );
+  }
+  /**
+   * 成员退群（204）：清该成员的合并桶/重试定时器并标记 removed；返回被清空的待投条数。
+   * 由 groups.remove/leave 在删成员关系前调（双保险：deliverEach 也跳过已不在群里的成员）。
+   */
+  onMemberRemoved(groupId, member) {
+    if (member.kind !== "codex") return { dropped: 0 };
+    return this.opts.transport.clearMember(groupId + "|" + member.sessionId, "\u6210\u5458\u5DF2\u9000\u7FA4\uFF0C\u5F85\u6295\u6D88\u606F\u5DF2\u6E05\u7A7A");
   }
   /**
    * 拉外部成员入群（工作流 C）：默认 live——不给 threadId 就 thread/start 群派新线程
@@ -42133,12 +42565,22 @@ var CodexService = class {
   async setGuard(input2) {
     const groups = this.opts.getGroups();
     if (groups === void 0) return { ok: false, message: "\u7FA4\u670D\u52A1\u6CA1\u8D77\u6765\uFF0C\u6539\u4E0D\u4E86\u9632\u70E7\u95F8\u3002" };
-    const updated = groups.setCodexGuard({ id: input2.groupId, roundCap: input2.roundCap, mergeWaitMs: input2.mergeWaitMs });
+    const updated = groups.setCodexGuard({
+      id: input2.groupId,
+      roundCap: input2.roundCap,
+      mergeWaitMs: input2.mergeWaitMs,
+      pauseTtlMs: input2.pauseTtlMs,
+      retryMax: input2.retryMax,
+      retryBackoffMs: input2.retryBackoffMs
+    });
     if (!updated.ok) return { ok: false, message: updated.message };
     return {
       ok: true,
       ...updated.roundCap === void 0 ? {} : { roundCap: updated.roundCap },
-      ...updated.mergeWaitMs === void 0 ? {} : { mergeWaitMs: updated.mergeWaitMs }
+      ...updated.mergeWaitMs === void 0 ? {} : { mergeWaitMs: updated.mergeWaitMs },
+      ...updated.pauseTtlMs === void 0 ? {} : { pauseTtlMs: updated.pauseTtlMs },
+      ...updated.retryMax === void 0 ? {} : { retryMax: updated.retryMax },
+      ...updated.retryBackoffMs === void 0 ? {} : { retryBackoffMs: updated.retryBackoffMs }
     };
   }
   /**
@@ -42192,16 +42634,49 @@ var CodexService = class {
       this.systemToGroup(group, member, "\u3010Codex \u89C2\u6D4B\xB7\u56DE\u5408\u3011" + turnSummary(turn));
     }
   }
-  /** 合并投递失败（断线等）：中文错写进群记录，不静默。 */
+  /**
+   * 合并投递失败（每次尝试）：只记日志——群记录走 onDeliveryState 的**合并审计**
+   * （同成员同原因 60s 一条），避免 204 之前「每次失败一条 system」的刷屏。
+   */
   onFlushError(bucketKey, message) {
+    this.opts.log("Codex \u5408\u5E76\u6295\u9012\u5931\u8D25", { bucketKey, message: message.slice(0, 200) });
+  }
+  /**
+   * 投递健康度事件（204）：transport 的唯一状态口。
+   * 文案在这里生成（知道成员显示名），落盘/窗口合并归 groups.noteMemberDelivery。
+   */
+  onDeliveryState(bucketKey, event) {
     const groupId = bucketKey.split("|")[0] ?? "";
+    const memberSessionId = bucketKey.slice(groupId.length + 1);
     const groups = this.opts.getGroups();
     const group = groups?.get(groupId);
-    if (group === void 0) {
-      this.opts.log("Codex \u5408\u5E76\u6295\u9012\u5931\u8D25", { bucketKey, message });
+    if (group === void 0 || groups === void 0) {
+      this.opts.log("Codex \u6295\u9012\u72B6\u6001\u4E8B\u4EF6\u627E\u4E0D\u5230\u7FA4", { bucketKey, state: event.state });
       return;
     }
-    void groups?.post({ id: groupId, from: "system", text: message, kind: "system" });
+    const member = group.members.find((row) => row.sessionId === memberSessionId);
+    const name2 = "\u5916\u90E8\u6210\u5458\u300C" + (member?.label?.trim() || shortId2(memberSessionId)) + "\u300D";
+    const dropped = event.dropped ?? 0;
+    let text2 = "";
+    if (event.state === "retrying") {
+      text2 = "\u3010Codex \u6295\u9012\xB7\u91CD\u8BD5\u3011" + name2 + "\u7B2C " + (event.attempts ?? 1) + "/" + (event.retryMax ?? 0) + " \u6B21\u5931\u8D25\uFF08" + event.reason + "\uFF09\uFF0C\u6D88\u606F\u4FDD\u7559\uFF0C\u9000\u907F\u540E\u91CD\u8BD5\u3002";
+    } else if (event.state === "blocked-desktop") {
+      text2 = "\u3010Codex \u6295\u9012\xB7\u684C\u9762\u5360\u7528\u3011" + name2 + "\u6295\u9012\u5DF2\u505C\uFF08\u6D88\u606F\u4FDD\u7559\uFF09\uFF1A" + event.reason + "\u3002\u4FEE\u597D\u524D\u4E0D\u4F1A\u81EA\u52A8\u91CD\u8BD5\uFF08\u65B0\u6D88\u606F\u4F1A\u518D\u8BD5\u4E00\u6B21\uFF09\u3002";
+    } else if (event.state === "delivery-dead") {
+      text2 = "\u3010Codex \u6295\u9012\xB7\u6C38\u4E45\u5931\u8D25\u3011" + name2 + "\u6295\u9012\u5DF2\u505C\u7528\uFF0C\u4E0D\u518D\u91CD\u8BD5\uFF1A" + event.reason + "\u3002\u5DF2\u6E05\u7A7A\u5F85\u6295 " + dropped + " \u6761\uFF1B\u6362\u7EBF\u7A0B\u6216\u91CD\u65B0\u5165\u7FA4\u540E\u518D\u6295\uFF08group_invite_codex\uFF09\u3002";
+    } else if (event.state === "recovered") {
+      text2 = "\u3010Codex \u6295\u9012\xB7\u6062\u590D\u3011" + name2 + "\u6295\u9012\u5DF2\u6062\u590D\uFF1A" + event.reason + "\u3002";
+    } else {
+      return;
+    }
+    groups.noteMemberDelivery({
+      id: groupId,
+      sessionId: memberSessionId,
+      state: event.state,
+      reason: event.reason,
+      text: text2,
+      ...event.state === "delivery-dead" ? { dropped } : {}
+    });
   }
   /** 连接状态：断开/恢复写 system 记录；reconnecting 只记日志（防刷屏）。 */
   onConnection(state, detail) {
@@ -42253,6 +42728,33 @@ var CodexService = class {
 };
 
 // src/codex/transport.ts
+var PERMANENT_RULES = [
+  { code: "thread-not-found", reason: "\u7EBF\u7A0B\u4E0D\u5B58\u5728\uFF08thread not found\uFF09", re: /thread[\s_-]*(?:not[\s_-]*found|does[\s_-]*not[\s_-]*exist|not[\s_-]*exist)|no[\s_-]+such[\s_-]+thread|thread[\s_-]*not[\s_-]*found/i },
+  { code: "thread-archived", reason: "\u7EBF\u7A0B\u5DF2\u5F52\u6863\uFF08archived\uFF09", re: /thread[\s\S]{0,24}archiv|archived[\s\S]{0,24}thread/i },
+  { code: "thread-deleted", reason: "\u7EBF\u7A0B\u5DF2\u5220\u9664\uFF08deleted\uFF09", re: /thread[\s\S]{0,24}delet|deleted[\s\S]{0,24}thread/i },
+  { code: "member-removed", reason: "\u6210\u5458\u5DF2\u9000\u7FA4\uFF08\u4E0D\u518D\u53EF\u7528\uFF09", re: /member[\s\S]{0,30}(?:removed|left|gone|missing)|not[\s\S]{0,8}a?[\s\S]{0,8}member|no[\s\S]{0,10}longer[\s\S]{0,10}in[\s\S]{0,10}group|已?被?移出|已退群/i },
+  { code: "member-invalid", reason: "\u6210\u5458\u5931\u6548\uFF08invalid/expired/disabled\uFF09", re: /invalid[\s\S]{0,12}member|member[\s\S]{0,16}(?:invalid|expired|disabled)|unknown[\s\S]{0,8}member/i }
+];
+var BLOCKED_RE = /active[\s_-]*writer|writer[\s_-]*conflict|thread[\s_-]*(?:locked|busy)|locked[\s_-]*by[\s_-]*(?:desktop|writer)/i;
+var TRANSIENT_HINT = /econnrefused|econnreset|etimedout|epipe|enotfound|eai_again|econnaborted|socket|timed?[\s_-]?out|timeout|disconnect|network|fetch[\s_-]*failed|connection[\s_-]*(?:closed|reset|refused|error)|not[\s_-]*running|process[\s_-]*not|app[\s_-]*server|spawn|unavailable|queue[\s_-]*locked|temporar/i;
+function classifyDeliveryError(error62) {
+  const record2 = error62 ?? {};
+  const raw = String(record2.message ?? error62 ?? "");
+  const code = typeof record2.code === "string" ? record2.code : "";
+  const hay = raw + " " + code;
+  for (const rule of PERMANENT_RULES) {
+    if (rule.re.test(hay)) return { kind: "permanent", code: rule.code, reason: rule.reason };
+  }
+  if (BLOCKED_RE.test(hay) || /active_writer|thread_busy/i.test(code)) {
+    return {
+      kind: "blocked",
+      code: "active-writer",
+      reason: "\u684C\u9762 Codex \u6B63\u5360\u7528\u8BE5\u7EBF\u7A0B\uFF08active writer\uFF09\uFF1A\u5EFA\u8BAE\u8BE5\u6210\u5458\u6539 mode=queue \u53EA\u9012\u8BDD\uFF08\u4E0D\u81EA\u52A8\u5207\uFF09\uFF0C\u6216\u684C\u9762\u5173\u6389\u8BE5\u4F1A\u8BDD"
+    };
+  }
+  if (TRANSIENT_HINT.test(hay)) return { kind: "transient", code: "transient", reason: "\u7F51\u7EDC/\u8FDE\u63A5/\u8FDB\u7A0B\u6682\u65F6\u4E0D\u53EF\u7528\uFF08\u53EF\u91CD\u8BD5\uFF09" };
+  return { kind: "transient", code: "transient", reason: "\u6295\u9012\u6682\u65F6\u5931\u8D25\uFF08" + raw.slice(0, 80) + "\uFF09" };
+}
 var CodexTransport = class {
   conn;
   maxWaitMs;
@@ -42262,12 +42764,18 @@ var CodexTransport = class {
   opts;
   threads = /* @__PURE__ */ new Map();
   buckets = /* @__PURE__ */ new Map();
+  /** 已停用的桶（永久失败 / 成员退群）：后续 deliver 直接拒，不再重试。 */
+  closed = /* @__PURE__ */ new Map();
+  retryMax;
+  retryBackoffMs;
   stopped = false;
   constructor(options) {
     this.opts = options;
     this.conn = options.connection;
     this.maxWaitMs = options.maxWaitMs ?? CODEX_MAX_WAIT_MS;
     this.idleBatchMs = options.idleBatchMs ?? CODEX_IDLE_BATCH_MS;
+    this.retryMax = options.retryMax ?? CODEX_RETRY_MAX_DEFAULT2;
+    this.retryBackoffMs = options.retryBackoffMs ?? CODEX_RETRY_BACKOFF_DEFAULT2;
     this.schedule = options.schedule ?? ((fn, ms) => setTimeout(fn, ms));
     this.cancel = options.cancel ?? ((handle) => clearTimeout(handle));
     this.conn.setNotificationHandler((method, params) => this.onNotification(method, params));
@@ -42354,9 +42862,15 @@ var CodexTransport = class {
    */
   deliver(bucketKey, threadId, text2, options) {
     if (this.stopped) return { ok: false, message: "Codex \u63A5\u5165\u5DF2\u505C\u6B62\u3002" };
-    const bucket = this.buckets.get(bucketKey) ?? { threadId, items: [], flushing: false };
+    const closed = this.closed.get(bucketKey);
+    if (closed !== void 0) {
+      return { ok: false, message: "\u8BE5\u6210\u5458\u6295\u9012\u5DF2\u505C\u7528\uFF08" + closed.reason + "\uFF09\uFF1A\u91CD\u65B0\u5165\u7FA4\u6216\u6362\u7EBF\u7A0B\u540E\u518D\u6295\u3002" };
+    }
+    const bucket = this.buckets.get(bucketKey) ?? { threadId, items: [], attempts: 0, flushing: false };
     bucket.threadId = threadId;
     if (options?.maxWaitMs !== void 0) bucket.maxWaitMs = Math.max(0, Math.round(options.maxWaitMs));
+    if (options?.retryMax !== void 0) bucket.retryMax = Math.max(0, Math.round(options.retryMax));
+    if (options?.retryBackoffMs !== void 0) bucket.retryBackoffMs = Math.max(0, Math.round(options.retryBackoffMs));
     bucket.items.push(text2);
     this.buckets.set(bucketKey, bucket);
     const maxWaitMs = bucket.maxWaitMs ?? this.maxWaitMs;
@@ -42381,7 +42895,10 @@ var CodexTransport = class {
     }
     return this.conn.connected ? { ok: true, queued: true, message: running ? "Codex \u56DE\u5408\u8FD0\u884C\u4E2D\uFF0C\u6D88\u606F\u5DF2\u5165\u5408\u5E76\u6876\uFF08\u56DE\u5408\u7ED3\u675F\u6216\u6700\u957F " + Math.round(maxWaitMs / 1e3) + "s \u540E\u4E00\u6761 steer \u6295\u51FA\uFF09" : "\u5DF2\u5165\u5408\u5E76\u6876\uFF08" + this.idleBatchMs + "ms \u7A97\u53E3\uFF09" } : { ok: true, queued: true, message: "Codex \u8FDE\u63A5\u65AD\u5F00\uFF0C\u6D88\u606F\u5DF2\u4FDD\u7559\u5728\u5408\u5E76\u6876\uFF0C\u91CD\u8FDE\u540E\u81EA\u52A8\u8865\u6295\uFF08\u4E0D\u4E22\u5F03\uFF09" };
   }
-  /** 合并 flush：运行中 → 一条 turn/steer；空闲 → turn/start。失败留桶重试，绝不吞。 */
+  /**
+   * 合并 flush：运行中 → 一条 turn/steer；空闲 → turn/start。失败按 204 分类处置：
+   * 永久 → 停用清桶；桌面占用 → 停自动重试（消息保留）；暂时 → 有界退避重试，超限转永久。
+   */
   async flush(bucketKey) {
     const bucket = this.buckets.get(bucketKey);
     if (bucket === void 0 || bucket.items.length === 0 || bucket.flushing) return { ok: true };
@@ -42416,22 +42933,115 @@ var CodexTransport = class {
       } else {
         await this.conn.request("turn/start", { threadId: bucket.threadId, input: [{ type: "text", text: text2 }] }, 6e4);
       }
+      const recovered = bucket.blocked === true;
+      bucket.blocked = false;
+      bucket.attempts = 0;
       bucket.flushing = false;
+      if (recovered) {
+        this.opts.onDeliveryState?.(bucketKey, { state: "recovered", kind: "recovered", reason: "\u6295\u9012\u6210\u529F\uFF0C\u684C\u9762\u5360\u7528/\u8FDE\u63A5\u5DF2\u6062\u590D" });
+      }
       if (bucket.items.length > 0) void this.flush(bucketKey);
       return { ok: true };
     } catch (error62) {
-      bucket.items.unshift(...items);
       bucket.flushing = false;
-      const message = "Codex \u5408\u5E76\u6295\u9012\u5931\u8D25\uFF08\u6D88\u606F\u5DF2\u4FDD\u7559\uFF0C\u7A0D\u540E\u91CD\u8BD5\uFF09\uFF1A" + String(error62?.message ?? error62).slice(0, 160);
-      this.opts.onError?.(bucketKey, message);
-      if (bucket.timer === void 0 && !this.stopped) {
-        bucket.timer = this.schedule(() => {
-          bucket.timer = void 0;
-          void this.flush(bucketKey);
-        }, 2e3);
-      }
-      return { ok: false, message };
+      return this.failFlush(bucketKey, bucket, items, classifyDeliveryError(error62), String(error62?.message ?? error62));
     }
+  }
+  /** 失败处置（204）：永久停用 / 桌面占用停重试 / 暂时有界退避。 */
+  failFlush(bucketKey, bucket, items, cls, raw) {
+    const truncated = raw.slice(0, 160);
+    if (cls.kind === "permanent") {
+      return this.stopBucket(bucketKey, bucket, cls, items.length, truncated);
+    }
+    if (cls.kind === "blocked") {
+      bucket.items.unshift(...items);
+      bucket.blocked = true;
+      const message2 = "Codex \u5408\u5E76\u6295\u9012\u5DF2\u505C\uFF08\u684C\u9762\u5360\u7528\uFF0C\u6D88\u606F\u4FDD\u7559\uFF09\uFF1A" + cls.reason;
+      this.opts.onError?.(bucketKey, message2);
+      this.opts.onDeliveryState?.(bucketKey, {
+        state: "blocked-desktop",
+        kind: "blocked",
+        reason: cls.reason,
+        raw: truncated,
+        attempts: bucket.attempts
+      });
+      return { ok: false, message: message2 };
+    }
+    bucket.attempts += 1;
+    const retryMax = Math.max(0, bucket.retryMax ?? this.retryMax);
+    if (bucket.attempts > retryMax) {
+      bucket.items.unshift(...items);
+      return this.stopBucket(
+        bucketKey,
+        bucket,
+        { kind: "permanent", code: cls.code, reason: cls.reason + "\uFF08\u91CD\u8BD5 " + retryMax + " \u6B21\u4ECD\u5931\u8D25\uFF0C\u8F6C\u6C38\u4E45\u5904\u7F6E\uFF09" },
+        items.length,
+        truncated
+      );
+    }
+    bucket.items.unshift(...items);
+    const base = Math.max(0, bucket.retryBackoffMs ?? this.retryBackoffMs);
+    const delay = base * Math.pow(3, bucket.attempts - 1);
+    const message = "Codex \u5408\u5E76\u6295\u9012\u5931\u8D25\uFF08\u6D88\u606F\u5DF2\u4FDD\u7559\uFF0C" + Math.round(delay / 1e3) + "s \u540E\u7B2C " + bucket.attempts + "/" + retryMax + " \u6B21\u91CD\u8BD5\uFF09\uFF1A" + truncated;
+    this.opts.onError?.(bucketKey, message);
+    this.opts.onDeliveryState?.(bucketKey, {
+      state: "retrying",
+      kind: "transient",
+      reason: cls.reason,
+      raw: truncated,
+      attempts: bucket.attempts,
+      retryMax
+    });
+    if (!this.stopped && bucket.timer === void 0) {
+      bucket.timer = this.schedule(() => {
+        bucket.timer = void 0;
+        void this.flush(bucketKey);
+      }, delay);
+    }
+    return { ok: false, message };
+  }
+  /** 永久停用：清空桶、取消计时器、记 closed；不会再重试。 */
+  stopBucket(bucketKey, bucket, cls, dropped, truncated) {
+    if (bucket.timer !== void 0) {
+      this.cancel(bucket.timer);
+      bucket.timer = void 0;
+    }
+    if (bucket.maxWaitTimer !== void 0) {
+      this.cancel(bucket.maxWaitTimer);
+      bucket.maxWaitTimer = void 0;
+    }
+    bucket.items = [];
+    bucket.blocked = false;
+    this.buckets.delete(bucketKey);
+    this.closed.set(bucketKey, { state: "delivery-dead", reason: cls.reason, at: Date.now() });
+    const message = "Codex \u6295\u9012\u5DF2\u505C\u7528\uFF08" + cls.reason + "\uFF09\uFF1A\u5F85\u6295 " + dropped + " \u6761\u5DF2\u6E05\u7A7A\uFF0C\u4E0D\u518D\u91CD\u8BD5\u3002";
+    this.opts.log("Codex \u6295\u9012\u6C38\u4E45\u5931\u8D25\uFF0C\u5DF2\u505C\u7528", { bucketKey, dropped, reason: cls.reason });
+    this.opts.onDeliveryState?.(bucketKey, {
+      state: "delivery-dead",
+      kind: "permanent",
+      reason: cls.reason,
+      raw: truncated,
+      attempts: bucket.attempts,
+      dropped
+    });
+    return { ok: false, message };
+  }
+  /**
+   * 成员退群：清该成员全部待投消息 + 计时器 + 标记 removed（204 双保险之一；
+   * groups.remove 在删成员关系前调，groups 侧还会跳过已退群成员）。
+   */
+  clearMember(bucketKey, reason = "\u6210\u5458\u5DF2\u9000\u7FA4\uFF0C\u5F85\u6295\u6D88\u606F\u5DF2\u6E05\u7A7A") {
+    const bucket = this.buckets.get(bucketKey);
+    let dropped = 0;
+    if (bucket !== void 0) {
+      dropped = bucket.items.length;
+      if (bucket.timer !== void 0) this.cancel(bucket.timer);
+      if (bucket.maxWaitTimer !== void 0) this.cancel(bucket.maxWaitTimer);
+      this.buckets.delete(bucketKey);
+    }
+    this.closed.set(bucketKey, { state: "removed", reason, at: Date.now() });
+    this.opts.log("Codex \u6210\u5458\u9000\u7FA4\uFF0C\u6E05\u7A7A\u5408\u5E76\u6876", { bucketKey, dropped });
+    return { dropped };
   }
   /** thread/items/list（拍板 4/6：queue 事后看账；live 线程历史也能用）。倒序取最近 limit 条。 */
   async listThreadItems(threadId, limit = 20) {
@@ -42512,6 +43122,7 @@ var CodexTransport = class {
     }
     this.buckets.clear();
     this.threads.clear();
+    this.closed.clear();
   }
   /** 测试/面板观测用。 */
   snapshot() {
@@ -42522,7 +43133,13 @@ var CodexTransport = class {
         ...state.runningTurnId === void 0 ? {} : { runningTurnId: state.runningTurnId },
         runningCommands: state.runningCommands.size
       })),
-      buckets: [...this.buckets.entries()].map(([key, bucket]) => ({ key, pending: bucket.items.length }))
+      buckets: [...this.buckets.entries()].map(([key, bucket]) => ({
+        key,
+        pending: bucket.items.length,
+        attempts: bucket.attempts,
+        blocked: bucket.blocked === true
+      })),
+      closed: [...this.closed.entries()].map(([key, value]) => ({ key, state: value.state, reason: value.reason }))
     };
   }
 };
@@ -42556,6 +43173,8 @@ function startCodex(input2) {
     ...input2.cancel === void 0 ? {} : { cancel: input2.cancel },
     log: input2.log,
     onError: (bucketKey, message) => service.onFlushError(bucketKey, message),
+    // 204：投递健康度（重试/桌面占用/永久停用/恢复）→ 合并审计 + 成员状态
+    onDeliveryState: (bucketKey, event) => service.onDeliveryState(bucketKey, event),
     onItem: (threadId, item) => service.onItem(threadId, item),
     onTurnCompleted: (threadId, turn) => service.onTurnCompleted(threadId, turn)
   });
@@ -51640,6 +52259,12 @@ function applyInner(ctx, injected, clock) {
         const svc = codexHandle?.service;
         if (svc === void 0) return { ok: false, message: "Codex \u63A5\u5165\u57DF\u6CA1\u8D77\u6765\uFF0C\u5916\u90E8\u6210\u5458\u6295\u9012\u4E0D\u4E86\u3002" };
         return svc.deliver(groupId, member, text2, options);
+      },
+      // 204：外部成员退群/被移出 → 先清它的合并桶与重试定时器（双保险之二在 deliverEach）
+      codexMemberRemoved: (groupId, member) => {
+        const svc = codexHandle?.service;
+        if (svc === void 0) return { dropped: 0 };
+        return svc.onMemberRemoved(groupId, member);
       },
       codex: {
         inviteExternal: async (input2) => {

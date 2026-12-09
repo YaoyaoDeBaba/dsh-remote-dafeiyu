@@ -74,6 +74,8 @@ export function startCodex(input: CodexStartInput): CodexHandle {
     ...(input.cancel === undefined ? {} : { cancel: input.cancel }),
     log: input.log,
     onError: (bucketKey, message) => service.onFlushError(bucketKey, message),
+    // 204：投递健康度（重试/桌面占用/永久停用/恢复）→ 合并审计 + 成员状态
+    onDeliveryState: (bucketKey, event) => service.onDeliveryState(bucketKey, event),
     onItem: (threadId, item) => service.onItem(threadId, item),
     onTurnCompleted: (threadId, turn) => service.onTurnCompleted(threadId, turn),
   })

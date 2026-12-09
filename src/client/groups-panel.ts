@@ -25,6 +25,13 @@ interface MemberView {
   /** 外部 Codex 成员（2026-12-08，199）：kind='codex' 时画「外部」徽标 + 右键叫停；mode=queue 只递话（叫停置灰）。 */
   kind?: 'codex'
   codex?: { threadId: string; cwd: string; transport: 'daemon'; mode?: 'live' | 'queue' }
+  /** 投递健康度（204）：delivery-dead＝永久停用；blocked-desktop＝桌面占用已停重试。 */
+  deliverState?: 'delivery-dead' | 'blocked-desktop'
+  deliverReason?: string
+  deliverAt?: number
+  deliverCount?: number
+  /** 防烧闸暂停中（204，群 meta codexPausedMembers）。 */
+  paused?: boolean
 }
 
 interface GroupView {
@@ -892,7 +899,17 @@ const msgs = doc.createElement('div')
           : initial
       const info = el('div', 'min-width:0;flex:1;')
       // 200 拍板④：外部成员名字玫红（DSH 成员颜色不变）；头像入口对外部成员隐藏（右键菜单里不给）
-      const nameRow = el('div', 'font-size:12.5px;' + nameColor(member) + 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;', (group.owner === member.sessionId ? '👑 ' : '') + name + (member.kind === 'codex' ? (member.codex?.mode === 'queue' ? ' ⚡外部·递话' : ' ⚡外部') : ''))
+      // 204：外部成员徽标追加投递健康度（⛔投递停用 / ⏳桌面占用 / ⏸防烧暂停）
+      const codexBadge = member.kind === 'codex'
+        ? (member.codex?.mode === 'queue' ? ' ⚡外部·递话' : ' ⚡外部') +
+          (member.deliverState === 'delivery-dead' ? ' ⛔投递停用' : member.deliverState === 'blocked-desktop' ? ' ⏳桌面占用' : '') +
+          (member.paused === true ? ' ⏸防烧暂停' : '')
+        : ''
+      const nameRow = el('div', 'font-size:12.5px;' + nameColor(member) + 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;', (group.owner === member.sessionId ? '👑 ' : '') + name + codexBadge)
+      if (member.deliverState !== undefined) {
+        row.title = (member.deliverState === 'delivery-dead' ? '投递已停用：' : '桌面占用，投递已停：') +
+          (member.deliverReason ?? '原因未知') + (member.deliverCount !== undefined && member.deliverCount > 1 ? '（窗口内 ' + member.deliverCount + ' 次）' : '')
+      }
       const roleRow = el('div', 'font-size:11px;color:#5b7bb5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;',
         typeof member.role === 'string' && member.role.trim() !== '' ? member.role : '未设身份')
       info.append(nameRow, roleRow)

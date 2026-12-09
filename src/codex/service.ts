@@ -18,7 +18,7 @@ import type { Groups, GroupMember, GroupRecord } from '../groups/service.js'
 import { shortId } from '../groups/service.js'
 import { commandFailureSummary, commandSummary, fileChangeSummary, isWorthyItem, turnSummary } from './aggregate.js'
 import { autoApproval } from './policy.js'
-import type { CodexItemEntry, CodexTransport } from './transport.js'
+import type { CodexItemEntry, CodexTransport, DeliveryStateEvent } from './transport.js'
 import { CODEX_QUEUE_LOCKED_TEXT, type CodexConnectionLike, type CodexObserveLevel, type CodexThreadItem, type CodexTurnSummary } from './types.js'
 
 export interface CodexConnectionFull extends CodexConnectionLike {
@@ -85,17 +85,30 @@ export class CodexService {
     groupId: string,
     member: GroupMember,
     text: string,
-    options?: { mergeWaitMs?: number },
+    options?: { mergeWaitMs?: number; retryMax?: number; retryBackoffMs?: number },
   ): Promise<{ ok: boolean; queued?: boolean; message?: string }> {
     if (member.kind !== 'codex' || member.codex === undefined) return { ok: false, message: '这个成员不是外部 Codex 成员。' }
     // 幂等登记（重启后桶/线程状态丢了也能按成员模型恢复 mode 分流）
     this.opts.transport.registerThread(member.codex.threadId, member.codex.cwd, member.codex.mode ?? 'live')
+    const transportOptions: { maxWaitMs?: number; retryMax?: number; retryBackoffMs?: number } = {}
+    if (options?.mergeWaitMs !== undefined) transportOptions.maxWaitMs = options.mergeWaitMs
+    if (options?.retryMax !== undefined) transportOptions.retryMax = options.retryMax
+    if (options?.retryBackoffMs !== undefined) transportOptions.retryBackoffMs = options.retryBackoffMs
     return this.opts.transport.deliver(
       groupId + '|' + member.sessionId,
       member.codex.threadId,
       text,
-      options?.mergeWaitMs === undefined ? undefined : { maxWaitMs: options.mergeWaitMs },
+      Object.keys(transportOptions).length === 0 ? undefined : transportOptions,
     )
+  }
+
+  /**
+   * 成员退群（204）：清该成员的合并桶/重试定时器并标记 removed；返回被清空的待投条数。
+   * 由 groups.remove/leave 在删成员关系前调（双保险：deliverEach 也跳过已不在群里的成员）。
+   */
+  onMemberRemoved(groupId: string, member: GroupMember): { dropped: number } {
+    if (member.kind !== 'codex') return { dropped: 0 }
+    return this.opts.transport.clearMember(groupId + '|' + member.sessionId, '成员已退群，待投消息已清空')
   }
 
   /**
@@ -254,20 +267,40 @@ export class CodexService {
    * 群 meta 的写盘与 system 审计都归 groups.setCodexGuard（一处真源），这里只做"桥有没有"的中文错兜底。
    * 注意：跑飞/卡死仍走 group_interrupt；这里只调闸的松紧，不动"合并绝不吞"。
    */
-  async setGuard(input: { groupId: string; roundCap?: number; mergeWaitMs?: number }): Promise<{
+  async setGuard(input: {
+    groupId: string
+    roundCap?: number
+    mergeWaitMs?: number
+    pauseTtlMs?: number
+    retryMax?: number
+    retryBackoffMs?: number
+  }): Promise<{
     ok: boolean
     roundCap?: number
     mergeWaitMs?: number
+    pauseTtlMs?: number
+    retryMax?: number
+    retryBackoffMs?: number
     message?: string
   }> {
     const groups = this.opts.getGroups()
     if (groups === undefined) return { ok: false, message: '群服务没起来，改不了防烧闸。' }
-    const updated = groups.setCodexGuard({ id: input.groupId, roundCap: input.roundCap, mergeWaitMs: input.mergeWaitMs })
+    const updated = groups.setCodexGuard({
+      id: input.groupId,
+      roundCap: input.roundCap,
+      mergeWaitMs: input.mergeWaitMs,
+      pauseTtlMs: input.pauseTtlMs,
+      retryMax: input.retryMax,
+      retryBackoffMs: input.retryBackoffMs,
+    })
     if (!updated.ok) return { ok: false, message: updated.message }
     return {
       ok: true,
       ...(updated.roundCap === undefined ? {} : { roundCap: updated.roundCap }),
       ...(updated.mergeWaitMs === undefined ? {} : { mergeWaitMs: updated.mergeWaitMs }),
+      ...(updated.pauseTtlMs === undefined ? {} : { pauseTtlMs: updated.pauseTtlMs }),
+      ...(updated.retryMax === undefined ? {} : { retryMax: updated.retryMax }),
+      ...(updated.retryBackoffMs === undefined ? {} : { retryBackoffMs: updated.retryBackoffMs }),
     }
   }
 
@@ -330,13 +363,52 @@ export class CodexService {
     }
   }
 
-  /** 合并投递失败（断线等）：中文错写进群记录，不静默。 */
+  /**
+   * 合并投递失败（每次尝试）：只记日志——群记录走 onDeliveryState 的**合并审计**
+   * （同成员同原因 60s 一条），避免 204 之前「每次失败一条 system」的刷屏。
+   */
   onFlushError(bucketKey: string, message: string): void {
+    this.opts.log('Codex 合并投递失败', { bucketKey, message: message.slice(0, 200) })
+  }
+
+  /**
+   * 投递健康度事件（204）：transport 的唯一状态口。
+   * 文案在这里生成（知道成员显示名），落盘/窗口合并归 groups.noteMemberDelivery。
+   */
+  onDeliveryState(bucketKey: string, event: DeliveryStateEvent): void {
     const groupId = bucketKey.split('|')[0] ?? ''
+    const memberSessionId = bucketKey.slice(groupId.length + 1)
     const groups = this.opts.getGroups()
     const group = groups?.get(groupId)
-    if (group === undefined) { this.opts.log('Codex 合并投递失败', { bucketKey, message }); return }
-    void groups?.post({ id: groupId, from: 'system', text: message, kind: 'system' })
+    if (group === undefined || groups === undefined) {
+      this.opts.log('Codex 投递状态事件找不到群', { bucketKey, state: event.state })
+      return
+    }
+    const member = group.members.find((row) => row.sessionId === memberSessionId)
+    const name = '外部成员「' + (member?.label?.trim() || shortId(memberSessionId)) + '」'
+    const dropped = event.dropped ?? 0
+    let text = ''
+    if (event.state === 'retrying') {
+      text = '【Codex 投递·重试】' + name + '第 ' + (event.attempts ?? 1) + '/' + (event.retryMax ?? 0) +
+        ' 次失败（' + event.reason + '），消息保留，退避后重试。'
+    } else if (event.state === 'blocked-desktop') {
+      text = '【Codex 投递·桌面占用】' + name + '投递已停（消息保留）：' + event.reason + '。修好前不会自动重试（新消息会再试一次）。'
+    } else if (event.state === 'delivery-dead') {
+      text = '【Codex 投递·永久失败】' + name + '投递已停用，不再重试：' + event.reason +
+        '。已清空待投 ' + dropped + ' 条；换线程或重新入群后再投（group_invite_codex）。'
+    } else if (event.state === 'recovered') {
+      text = '【Codex 投递·恢复】' + name + '投递已恢复：' + event.reason + '。'
+    } else {
+      return
+    }
+    groups.noteMemberDelivery({
+      id: groupId,
+      sessionId: memberSessionId,
+      state: event.state,
+      reason: event.reason,
+      text,
+      ...(event.state === 'delivery-dead' ? { dropped } : {}),
+    })
   }
 
   /** 连接状态：断开/恢复写 system 记录；reconnecting 只记日志（防刷屏）。 */

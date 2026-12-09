@@ -215,7 +215,21 @@ export function groupsHandlers(deps: GroupsRouteDeps): Array<{ path: string; han
               sessionId: member.sessionId,
               role: member.role,
               // 外部 Codex 成员（199）：面板靠 kind 画「外部」徽标与叫停菜单
-              ...(member.kind === 'codex' ? { kind: 'codex', codex: member.codex } : {}),
+              // 204：投递健康度（delivery-dead / blocked-desktop）与防烧暂停态一并给面板画状态
+              ...(member.kind === 'codex'
+                ? {
+                    kind: 'codex',
+                    codex: member.codex,
+                    ...(member.deliverState === undefined ? {} : { deliverState: member.deliverState }),
+                    ...(member.deliverReason === undefined ? {} : { deliverReason: member.deliverReason }),
+                    ...(member.deliverAt === undefined ? {} : { deliverAt: member.deliverAt }),
+                    ...(member.deliverCount === undefined ? {} : { deliverCount: member.deliverCount }),
+                    ...(group.codexPausedAt !== undefined &&
+                    (group.codexPausedMembers === undefined || group.codexPausedMembers.includes(member.sessionId))
+                      ? { paused: true }
+                      : {}),
+                  }
+                : {}),
               // 头像（2026-11-25 需求④ 补漏）：列表投影里漏了 avatar，面板只能退回"远"字首字母
               ...(typeof member.avatar === 'string' && member.avatar !== '' ? { avatar: member.avatar } : {}),
               // 名字优先级：成员自带的 label → 会话标题 → 短号（对用户显示的是名字，不是 id）

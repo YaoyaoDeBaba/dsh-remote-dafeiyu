@@ -63,10 +63,20 @@ export interface CodexBridge {
    */
   setCodexObserve?(input: { groupId: string; level: 'turn' | 'item' }): Promise<{ ok: boolean; level?: 'turn' | 'item'; message?: string }>
   /**
-   * 防烧闸参数（2026-12-09，203 放宽）：roundCap＝往返闸上限（1~200，缺省 20）；
-   * mergeWaitMs＝合并最长等待（0~120000ms，缺省 30000）。可选：老桥没有时工具报中文错。
+   * 防烧闸参数（2026-12-09，203 放宽；204 加 pauseTtl/retry）：
+   * roundCap＝往返闸上限（1~200，缺省 20）；mergeWaitMs＝合并最长等待（0~120000ms，缺省 30000）；
+   * pauseTtlMs＝暂停自动恢复（0~86400000ms，缺省 1800000，0=不自动恢复）；
+   * retryMax＝暂时失败重试上限（0~10，缺省 3）。可选：老桥没有时工具报中文错。
    */
-  setCodexGuard?(input: { groupId: string; roundCap?: number; mergeWaitMs?: number }): Promise<{ ok: boolean; roundCap?: number; mergeWaitMs?: number; message?: string }>
+  setCodexGuard?(input: { groupId: string; roundCap?: number; mergeWaitMs?: number; pauseTtlMs?: number; retryMax?: number; retryBackoffMs?: number }): Promise<{
+    ok: boolean
+    roundCap?: number
+    mergeWaitMs?: number
+    pauseTtlMs?: number
+    retryMax?: number
+    retryBackoffMs?: number
+    message?: string
+  }>
   /** thread/items/list 事后看账（queue 只递话模式的观测口；可选：老桥没有时工具报中文错）。 */
   listThreadItems?(threadId: string, limit?: number): Promise<{
     items: Array<{ item: Record<string, unknown>; turnId?: string; startedAtMs?: number | null; completedAtMs?: number | null }>
@@ -568,27 +578,43 @@ function buildCodexGroupTools(codex: CodexBridge, log: (message: string, fields?
     },
     {
       name: 'group_codex_guard',
-      description: '调本群外部 Codex 成员的防烧闸（放宽/收紧，203）。roundCap＝往返闸上限：同一 codex 成员连续 agent↔agent 投递达这么多次且期间无 user 消息就暂停（1~200，缺省 20；原写死 6 太早）；mergeWaitMs＝合并最长等待：回合运行中累积的群消息最多等这么久就合并成**一条 steer**（0~120000ms，缺省 30000）。写群 meta ＋一条 system 审计记录；改 roundCap 会重置本群计数（新上限立即生效）；user 消息仍重置计数；**合并绝不吞**语义不变（桶里消息一条不丢）。只传一个参数时另一个保持不变；想知道当前值用 group_list / group_read（system 审计里也有）。',
+      description: '调本群外部 Codex 成员的防烧闸（放宽/收紧，203/204）。roundCap＝往返闸上限：连续 agent↔agent 投递达这么多次且无 user 消息就暂停（1~200，缺省 20）；mergeWaitMs＝合并最长等待：回合运行中最多等这么久合并成一条 steer（0~120000ms，缺省 30000）；pauseTtlMs＝暂停自动恢复（0~86400000ms，缺省 1800000=30 分钟，0=不自动恢复；到点清零计数并写一条审计）；retryMax＝暂时失败重试上限（0~10，缺省 3；永久错误不重试）。写群 meta ＋一条 system 审计；改 roundCap 重置本群计数；user 消息仍重置；**合并绝不吞**不变。只传一个参数时其余不变。',
       parameters: {
         type: 'object',
         properties: {
           groupId: { type: 'string', description: '群 id。' },
           roundCap: { type: 'integer', minimum: 1, maximum: 200, description: '往返闸上限（1~200），缺省 20。' },
           mergeWaitMs: { type: 'integer', minimum: 0, maximum: 120000, description: '合并最长等待毫秒（0~120000），缺省 30000。' },
+          pauseTtlMs: { type: 'integer', minimum: 0, maximum: 86400000, description: '暂停自动恢复毫秒（0~86400000），缺省 1800000；0=不自动恢复。' },
+          retryMax: { type: 'integer', minimum: 0, maximum: 10, description: '暂时失败重试上限（0~10），缺省 3；0=不重试。' },
+          retryBackoffMs: { type: 'integer', minimum: 1000, maximum: 600000, description: '重试退避基数毫秒（1000~600000），缺省 5000（序列 ×3：5s/15s/45s）。' },
         },
         required: ['groupId'],
       },
       output: OUT,
       timeoutMs: 15_000,
       async execute(args: unknown): Promise<string> {
-        const input = (args ?? {}) as { groupId?: unknown; roundCap?: unknown; mergeWaitMs?: unknown }
+        const input = (args ?? {}) as {
+          groupId?: unknown
+          roundCap?: unknown
+          mergeWaitMs?: unknown
+          pauseTtlMs?: unknown
+          retryMax?: unknown
+          retryBackoffMs?: unknown
+        }
         if (codex === undefined) return JSON.stringify({ ok: false, message: 'Codex 接入域没起来，改不了防烧闸。' })
         if (codex.setCodexGuard === undefined) return JSON.stringify({ ok: false, message: '这个 Codex 桥没有防烧闸口（旧版本），先升级插件。' })
         const groupId = asString(input.groupId)
         if (groupId === '') return JSON.stringify({ ok: false, message: '要给 groupId。' })
-        const hasCap = input.roundCap !== undefined && input.roundCap !== null
-        const hasWait = input.mergeWaitMs !== undefined && input.mergeWaitMs !== null
-        if (!hasCap && !hasWait) return JSON.stringify({ ok: false, message: '至少给一个：roundCap（1~200，缺省 20）/ mergeWaitMs（0~120000ms，缺省 30000）。' })
+        const pick = (value: unknown): boolean => value !== undefined && value !== null
+        const hasCap = pick(input.roundCap)
+        const hasWait = pick(input.mergeWaitMs)
+        const hasTtl = pick(input.pauseTtlMs)
+        const hasRetry = pick(input.retryMax)
+        const hasBackoff = pick(input.retryBackoffMs)
+        if (!hasCap && !hasWait && !hasTtl && !hasRetry && !hasBackoff) {
+          return JSON.stringify({ ok: false, message: '至少给一个：roundCap（1~200，缺省 20）/ mergeWaitMs（0~120000ms，缺省 30000）/ pauseTtlMs（0~86400000ms，缺省 1800000，0=不自动恢复）/ retryMax（0~10，缺省 3）。' })
+        }
         let roundCap: number | undefined
         if (hasCap) {
           const raw = Number(input.roundCap)
@@ -601,12 +627,39 @@ function buildCodexGroupTools(codex: CodexBridge, log: (message: string, fields?
           if (!Number.isFinite(raw) || raw < 0 || raw > 120_000) return JSON.stringify({ ok: false, message: 'mergeWaitMs 只认 0~120000ms（缺省 30000）。' })
           mergeWaitMs = Math.round(raw)
         }
+        let pauseTtlMs: number | undefined
+        if (hasTtl) {
+          const raw = Number(input.pauseTtlMs)
+          if (!Number.isFinite(raw) || raw < 0 || raw > 86_400_000) return JSON.stringify({ ok: false, message: 'pauseTtlMs 只认 0~86400000ms（缺省 1800000；0=不自动恢复）。' })
+          pauseTtlMs = Math.round(raw)
+        }
+        let retryMax: number | undefined
+        if (hasRetry) {
+          const raw = Number(input.retryMax)
+          if (!Number.isFinite(raw) || raw < 0 || raw > 10) return JSON.stringify({ ok: false, message: 'retryMax 只认 0~10（缺省 3；0=不重试）。' })
+          retryMax = Math.round(raw)
+        }
+        let retryBackoffMs: number | undefined
+        if (hasBackoff) {
+          const raw = Number(input.retryBackoffMs)
+          if (!Number.isFinite(raw) || raw < 1_000 || raw > 600_000) return JSON.stringify({ ok: false, message: 'retryBackoffMs 只认 1000~600000ms（缺省 5000）。' })
+          retryBackoffMs = Math.round(raw)
+        }
         const result = await codex.setCodexGuard({
           groupId,
           ...(roundCap === undefined ? {} : { roundCap }),
           ...(mergeWaitMs === undefined ? {} : { mergeWaitMs }),
+          ...(pauseTtlMs === undefined ? {} : { pauseTtlMs }),
+          ...(retryMax === undefined ? {} : { retryMax }),
+          ...(retryBackoffMs === undefined ? {} : { retryBackoffMs }),
         })
-        log('调 Codex 防烧闸', { ok: String(result.ok), roundCap: String(result.roundCap ?? ''), mergeWaitMs: String(result.mergeWaitMs ?? '') })
+        log('调 Codex 防烧闸', {
+          ok: String(result.ok),
+          roundCap: String(result.roundCap ?? ''),
+          mergeWaitMs: String(result.mergeWaitMs ?? ''),
+          pauseTtlMs: String(result.pauseTtlMs ?? ''),
+          retryMax: String(result.retryMax ?? ''),
+        })
         return JSON.stringify(result)
       },
     },

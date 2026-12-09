@@ -220,7 +220,8 @@ function queueSetup(over: { failFirst?: boolean; idleBatchMs?: number; noSendQue
     ...(over.noSendQueue === true ? {} : {
       sendQueue: async (threadId: string, text: string) => {
         queueCalls.push({ threadId, text })
-        if (fail) { fail = false; return { ok: false, message: 'codex queue 失败（exit 1）：thread locked' } }
+        // 204：用**暂时性**失败（EPIPE）验「留桶重试」；thread locked 属桌面占用，已按阻塞分类不重试
+        if (fail) { fail = false; return { ok: false, message: 'codex queue 失败（exit 1）：EPIPE' } }
         return { ok: true, queueId: 'q-1' }
       },
     }),
@@ -265,7 +266,8 @@ test('queue：失败中文错经 onError 上报＋消息留桶重试，绝不吞
   assert.equal(errors.length, 1)
   assert.ok(errors[0]!.message.includes('合并投递失败') && errors[0]!.message.includes('codex queue 失败'), '失败要中文错不静默')
   assert.equal(transport.snapshot().buckets[0]!.pending, 1, '失败消息留桶')
-  clock.advance(2_000)
+  // 204：退避基数缺省 5000ms（原写死 2s 重试是「无限重试刷屏」的来源）
+  clock.advance(5_000)
   await Promise.resolve(); await Promise.resolve()
   assert.equal(queueCalls.length, 2, '重试投出')
   assert.ok(queueCalls[1]!.text.includes('不丢我'), '重试的还是原文')

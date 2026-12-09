@@ -67,6 +67,19 @@ export const CODEX_ROUNDTRIP_CAP_DEFAULT = 20
 export const CODEX_MAX_WAIT_MS = 30_000
 export const CODEX_IDLE_BATCH_MS = 400
 
+/**
+ * 有界重试（2026-12-09，204 治「无限重试刷屏」）：
+ * 暂时性失败（网络/超时/进程未起）最多重试 codexRetryMax 次，退避 codexRetryBackoffMs × 3^n
+ * （缺省 5000ms ⇒ 5s / 15s / 45s）；超限转永久处置（停重试 + 清桶 + 标记 delivery-dead）。
+ * 群 meta 同名覆盖（group_codex_guard 可调）；与 src/groups/service.ts 的缺省一字不差（判据钉 parity）。
+ */
+export const CODEX_RETRY_MAX_DEFAULT = 3
+export const CODEX_RETRY_MAX_MIN = 0
+export const CODEX_RETRY_MAX_MAX = 10
+export const CODEX_RETRY_BACKOFF_DEFAULT = 5_000
+export const CODEX_RETRY_BACKOFF_MIN = 1_000
+export const CODEX_RETRY_BACKOFF_MAX = 600_000
+
 /** transport 对上层（service）的事件回调。 */
 export interface CodexTransportEvents {
   /** item/completed 聚合后的群记录素材（service 负责 post 进群）。 */
