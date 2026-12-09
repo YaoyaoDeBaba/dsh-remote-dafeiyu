@@ -137,8 +137,8 @@ description: 用「肥鱼拉群」把几个顶层会话放进一个群互相同�
 - **叫停**：`group_interrupt(groupId, memberId)` 直接 `turn/interrupt`（有跑飞命令顺手 `command/exec/terminate`）。
   **无需二次确认**——用户在手机远程指挥群主，够不到确认面。面板里右键外部成员也有「叫停当前回合」。
   **queue 只递话成员会被拒**（桌面持有线程，外部不可控），面板置灰标原因。
-- **审批预声明、不交互式问**：加入即定死 `sandbox=workspace-write` 限定 `cwd`、`approval_policy=never`。
-  残留的服务端审批请求按 cwd 边界**自动答**（界内 allow / 越界 deny），**每次决策写一条 system 群记录供事后审计**。
+- **策略预声明、不交互式问**（205 口径）：加入即预声明成员策略——默认 `sandbox=danger-full-access`（用户 2026-12-09 standing 授权，留痕 `CODEX_FULL_ACCESS_AUTHORIZATION`）、`model=gpt-6.2-sol`（别名 sol/astra→gpt-6.2-astra）、`effort=medium`、`approval_policy=never`；限制档（read-only/workspace-write＋可写根）**仅用户显式指定**生效。
+  残留的服务端审批请求按成员策略**自动答**，**每次决策写一条 system 群记录供事后审计**；策略变更经 `group_codex_policy`（下一 turn 生效）并审计 old→new＋来源。
   不用 `ask_user_question` 问 codex 审批（手机答不了）。
 - **观测粒度（201 降噪，默认 turn 档）**：群记录只留三类——① agentMessage 全文（代投群主）
   ② 回合摘要（status/时长/item 计数＋**失败计数**）③ **失败例外**：命令退出码≠0 或 status failed/declined 的一条短摘要
