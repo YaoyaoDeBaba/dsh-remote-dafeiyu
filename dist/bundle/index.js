@@ -6229,7 +6229,7 @@ var require_websocket_server = __commonJS({
 });
 
 // src/index.ts
-import path42 from "node:path";
+import path43 from "node:path";
 
 // src/shell/log-line.ts
 var MAX_LOG_VALUE_CHARS = 256;
@@ -7228,10 +7228,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path43) {
-  if (!path43)
+function getElementAtPath(obj, path44) {
+  if (!path44)
     return obj;
-  return path43.reduce((acc, key) => acc?.[key], obj);
+  return path44.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -7571,11 +7571,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path43, issues) {
+function prefixIssues(path44, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path43);
+    iss.path.unshift(path44);
     return iss;
   });
 }
@@ -8037,16 +8037,16 @@ function flattenError(error62, mapper = (issue2) => issue2.message) {
 }
 function formatError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error63, path43 = []) => {
+  const processError = (error63, path44 = []) => {
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path43, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path44, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path43, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path44, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path43, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path44, ...issue2.path]);
       } else {
-        const fullpath = [...path43, ...issue2.path];
+        const fullpath = [...path44, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -8085,17 +8085,17 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error62, mapper = (issue2) => issue2.message) {
   const result2 = { errors: [] };
-  const processError = (error63, path43 = []) => {
+  const processError = (error63, path44 = []) => {
     var _a3;
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path43, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path44, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path43, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path44, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path43, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path44, ...issue2.path]);
       } else {
-        const fullpath = [...path43, ...issue2.path];
+        const fullpath = [...path44, ...issue2.path];
         if (fullpath.length === 0) {
           result2.errors.push(mapper(issue2));
           continue;
@@ -8134,8 +8134,8 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path43 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path43) {
+  const path44 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path44) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -25273,13 +25273,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path43 = ref.slice(1).split("/").filter(Boolean);
-  if (path43.length === 0) {
+  const path44 = ref.slice(1).split("/").filter(Boolean);
+  if (path44.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path43[0] === defsKey) {
-    const key = path43[1] === void 0 ? void 0 : decodeJSONPointerSegment(path43[1]);
+  if (path44[0] === defsKey) {
+    const key = path44[1] === void 0 ? void 0 : decodeJSONPointerSegment(path44[1]);
     if (!key || !ctx.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.204" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.205" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -35147,12 +35147,12 @@ function clientReportHandler() {
     });
     request.on("end", () => {
       try {
-        const path43 = __require("node:path");
+        const path44 = __require("node:path");
         const fs9 = __require("node:fs");
-        const dir = path43.join(process.env.HOME ?? "", ".dsh", "dsh-remote-control");
+        const dir = path44.join(process.env.HOME ?? "", ".dsh", "dsh-remote-control");
         fs9.mkdirSync(dir, { recursive: true, mode: 448 });
         fs9.writeFileSync(
-          path43.join(dir, "client-report.json"),
+          path44.join(dir, "client-report.json"),
           `${JSON.stringify({ at: Date.now(), bytes: size, body: Buffer.concat(chunks).toString("utf8").slice(0, 4096) })}
 `,
           { mode: 384 }
@@ -39141,11 +39141,25 @@ function createGroups(deps) {
       if (group.members.length >= MAX_MEMBERS) return { ok: false, message: "\u4E00\u4E2A\u7FA4\u6700\u591A " + MAX_MEMBERS + " \u4E2A\u6210\u5458\u3002" };
       const label = String(input2.label ?? "").trim().slice(0, 40) || "Codex \u5916\u63F4";
       const role = String(input2.role ?? "").trim().slice(0, 20);
+      const roots = (input2.writableRoots ?? []).map((one) => String(one ?? "").trim()).filter((one) => one !== "");
+      const model2 = String(input2.model ?? "").trim();
+      const effort = String(input2.effort ?? "").trim();
       const member = {
         sessionId,
         kind: "codex",
         // mode 缺省=live 不落盘（老记录/既有判据形状不变）；queue 显式落盘
-        codex: { threadId, cwd, transport: "daemon", ...input2.mode === "queue" ? { mode: "queue" } : {} },
+        codex: {
+          threadId,
+          cwd,
+          transport: "daemon",
+          ...input2.mode === "queue" ? { mode: "queue" } : {},
+          // 205：策略字段只在有值时落盘（缺 model 时由 codex 用自己的默认）
+          ...model2 === "" ? {} : { model: model2 },
+          ...effort === "" ? {} : { effort },
+          ...input2.sandbox === void 0 ? {} : { sandbox: input2.sandbox },
+          ...input2.approvalPolicy === void 0 ? {} : { approvalPolicy: input2.approvalPolicy },
+          ...roots.length === 0 ? {} : { writableRoots: roots }
+        },
         label,
         joinedAt: now(),
         ...role === "" ? {} : { role }
@@ -39330,6 +39344,85 @@ function createGroups(deps) {
         text: shortId2(member.sessionId) + (role === "" ? " \u7684\u8EAB\u4EFD\u5DF2\u6E05\u7A7A" : " \u7684\u8EAB\u4EFD\u8BBE\u4E3A\u300C" + role + "\u300D")
       });
       return { ok: true, group };
+    },
+    /**
+     * 改外部成员策略（2026-12-09，205）：group_codex_policy 的"群这一半"（线程侧由 codex service 同步）。
+     *
+     * 只动成员 codex 上的策略字段（model/effort/sandbox/approvalPolicy/writableRoots）；
+     * 落盘 + 一条 system 审计——**old→new + 授权来源**都写进去（全开是 standing 授权，也要留痕）。
+     * 值没变就既不写盘也不刷审计（重复调同一个数不该把群记录刷满）。
+     */
+    setCodexPolicy(input2) {
+      const alive = live(input2.id);
+      if (alive.group === void 0) return { ok: false, message: alive.message };
+      const group = alive.group;
+      const want = String(input2.sessionId ?? "").trim();
+      const member = group.members.find((row) => row.sessionId === want) ?? group.members.find((row) => shortId2(row.sessionId) === want) ?? group.members.find((row) => row.label === want);
+      if (member === void 0) return { ok: false, message: "\u8FD9\u4E2A\u6210\u5458\u4E0D\u5728\u7FA4\u91CC\u3002" };
+      if (member.kind !== "codex" || member.codex === void 0) {
+        return { ok: false, message: "\u53EA\u6709\u5916\u90E8 Codex \u6210\u5458\u6709\u7B56\u7565\uFF08DSH \u4F1A\u8BDD\u8D70\u5BBF\u4E3B\u81EA\u5DF1\u7684\u6A21\u578B/\u6743\u9650\u8BBE\u7F6E\uFF09\u3002" };
+      }
+      const cfg = member.codex;
+      const before = {
+        model: cfg.model,
+        effort: cfg.effort,
+        sandbox: cfg.sandbox,
+        approvalPolicy: cfg.approvalPolicy,
+        writableRoots: (cfg.writableRoots ?? []).join(", ")
+      };
+      const nextRoots = input2.writableRoots === void 0 ? cfg.writableRoots : input2.writableRoots.map((one) => String(one ?? "").trim()).filter((one) => one !== "");
+      const parts = [];
+      const apply3 = (key, shown) => {
+        const value = input2[key];
+        if (value === void 0) return;
+        const oldValue = cfg[key];
+        if (oldValue === value) return;
+        if (value === "") delete cfg[key];
+        else cfg[key] = value;
+        parts.push(shown + " " + (oldValue === void 0 || oldValue === "" ? "\uFF08\u672A\u8BBE\uFF09" : oldValue) + "\u2192" + (value === "" ? "\uFF08\u6E05\u7A7A\uFF09" : value));
+      };
+      apply3("model", "model");
+      apply3("effort", "effort");
+      apply3("sandbox", "sandbox");
+      apply3("approvalPolicy", "approvalPolicy");
+      if (nextRoots !== void 0 && nextRoots.join(", ") !== before.writableRoots) {
+        const roots = nextRoots;
+        if (roots.length === 0) delete cfg.writableRoots;
+        else cfg.writableRoots = roots;
+        parts.push("\u53EF\u5199\u6839 [" + (before.writableRoots === "" ? "\u65E0" : before.writableRoots) + "]\u2192[" + (roots.length === 0 ? "\u65E0" : roots.join(", ")) + "]");
+      }
+      if (parts.length === 0) {
+        return {
+          ok: true,
+          group,
+          policy: {
+            ...cfg.model === void 0 ? {} : { model: cfg.model },
+            ...cfg.effort === void 0 ? {} : { effort: cfg.effort },
+            ...cfg.sandbox === void 0 ? {} : { sandbox: cfg.sandbox },
+            ...cfg.approvalPolicy === void 0 ? {} : { approvalPolicy: cfg.approvalPolicy },
+            ...cfg.writableRoots === void 0 ? {} : { writableRoots: cfg.writableRoots }
+          }
+        };
+      }
+      group.updatedAt = now();
+      if (!save(group)) return { ok: false, message: "\u7B56\u7565\u6CA1\u5199\u8FDB\u53BB\uFF08\u76EE\u5F55\u4E0D\u53EF\u5199\uFF09\u3002" };
+      append(group.id, {
+        at: now(),
+        kind: "system",
+        from: "system",
+        text: "\u5916\u90E8\u6210\u5458\u300C" + (member.label?.trim() || shortId2(member.sessionId)) + "\u300D\u7B56\u7565\u53D8\u66F4\uFF1A" + parts.join("\uFF1B") + "\uFF08\u6765\u6E90\uFF1A" + (input2.authorization ?? "\u7FA4\u4E3B\u7ECF group_codex_policy \u663E\u5F0F\u6307\u5B9A") + "\uFF09"
+      });
+      return {
+        ok: true,
+        group,
+        policy: {
+          ...cfg.model === void 0 ? {} : { model: cfg.model },
+          ...cfg.effort === void 0 ? {} : { effort: cfg.effort },
+          ...cfg.sandbox === void 0 ? {} : { sandbox: cfg.sandbox },
+          ...cfg.approvalPolicy === void 0 ? {} : { approvalPolicy: cfg.approvalPolicy },
+          ...cfg.writableRoots === void 0 ? {} : { writableRoots: cfg.writableRoots }
+        }
+      };
     },
     /**
      * 切 Codex 观测档位（2026-12-08，201 降噪）：群 meta 的 codexObserve = turn | item。
@@ -40610,6 +40703,8 @@ var OUT3 = {
 function asString(value) {
   return typeof value === "string" ? value.trim() : "";
 }
+var GROUP_CODEX_SANDBOX_MODES = ["read-only", "workspace-write", "danger-full-access"];
+var GROUP_CODEX_APPROVAL_POLICIES = ["untrusted", "on-request", "never"];
 function asStringList(value) {
   return Array.isArray(value) ? value.map((item) => asString(item)).filter((item) => item !== "") : [];
 }
@@ -40968,7 +41063,12 @@ function buildCodexGroupTools(codex, log) {
           name: { type: "string", description: "\u663E\u793A\u540D\uFF081~40 \u5B57\uFF09\uFF1A\u7ED9\u4E86\u5C31**\u4E24\u8FB9\u540C\u6B65**\uFF08thread/name/set + \u7FA4\u91CC\u6210\u5458\u540D\uFF09\uFF1B\u4E0D\u7ED9\u7528\u9ED8\u8BA4\u540D\u3002" },
           label: { type: "string", description: "\u663E\u793A\u540D\uFF08\u9ED8\u8BA4\u300CCodex \u5916\u63F4\u300D\uFF1Bname \u4F18\u5148\uFF0C\u4E24\u5904\u53EA\u4F20\u4E00\u4E2A\uFF09\u3002" },
           role: { type: "string", description: "\u8EAB\u4EFD\u5907\u6CE8\uFF08\u226420 \u5B57\uFF09\u3002" },
-          mode: { type: "string", enum: ["live", "queue"], description: "\u63A7\u5236\u6A21\u5F0F\uFF0C\u7F3A\u7701 live\uFF08\u5DE5\u4F5C\u6D41 C\uFF0C\u63A8\u8350\u76F4\u63A5\u65B0\u5EFA\u7EBF\u7A0B\uFF09\u3002queue\uFF1D\u684C\u9762\u6301\u9501\u65E7\u7EBF\u7A0B\u53EA\u9012\u8BDD\uFF08\u5FC5\u987B\u7ED9 threadId\uFF1B\u53EB\u505C/\u76F4\u64AD/\u5BA1\u6279\u6865\u4E0D\u53EF\u7528\uFF09\u3002" }
+          mode: { type: "string", enum: ["live", "queue"], description: "\u63A7\u5236\u6A21\u5F0F\uFF0C\u7F3A\u7701 live\uFF08\u5DE5\u4F5C\u6D41 C\uFF0C\u63A8\u8350\u76F4\u63A5\u65B0\u5EFA\u7EBF\u7A0B\uFF09\u3002queue\uFF1D\u684C\u9762\u6301\u9501\u65E7\u7EBF\u7A0B\u53EA\u9012\u8BDD\uFF08\u5FC5\u987B\u7ED9 threadId\uFF1B\u53EB\u505C/\u76F4\u64AD/\u5BA1\u6279\u6865\u4E0D\u53EF\u7528\uFF09\u3002" },
+          model: { type: "string", description: "\u6A21\u578B\uFF08\u7F3A\u7701 gpt-6.2-sol\uFF1B\u4E5F\u6536\u522B\u540D sol / astra \u2192 gpt-6.2-sol / gpt-6.2-astra\uFF09\u3002\u7ECF model/list \u6821\u9A8C\uFF0C\u4E0D\u5728\u5217\u8868\uFF1D\u4E2D\u6587\u9519\u5E76\u5217\u51FA\u53EF\u7528\u6A21\u578B\u3002" },
+          effort: { type: "string", description: "\u63A8\u7406\u6863\u4F4D\uFF08\u7F3A\u7701 medium\uFF1D\u4E2D\u6863\uFF1Bstart \u4E0E\u6BCF turn \u90FD\u5E26\uFF09\u3002" },
+          sandbox: { type: "string", enum: ["read-only", "workspace-write", "danger-full-access"], description: "\u6C99\u7BB1\uFF08\u7F3A\u7701 danger-full-access\uFF1D\u5168\u5F00\uFF0C\u7528\u6237 2026-12-09 standing \u6388\u6743\uFF1B\u9650\u5236\u6863\u53EA\u5728\u663E\u5F0F\u6307\u5B9A\u65F6\u751F\u6548\uFF09\u3002" },
+          approvalPolicy: { type: "string", enum: ["untrusted", "on-request", "never"], description: "\u5BA1\u6279\u7B56\u7565\uFF08\u7F3A\u7701 never\uFF0C\u4FDD\u6301 199 \u53E3\u5F84\uFF09\u3002" },
+          writableRoots: { type: "array", items: { type: "string" }, description: "\u989D\u5916\u53EF\u5199\u6839\uFF08\u7EDD\u5BF9\u8DEF\u5F84\uFF1B\u4EC5 workspace-write \u6709\u610F\u4E49\uFF0C\u4E0E cwd \u4E00\u8D77\u8FDB writable_roots\uFF09\u3002" }
         },
         required: ["groupId", "cwd"]
       },
@@ -40979,6 +41079,15 @@ function buildCodexGroupTools(codex, log) {
         if (codex === void 0) return JSON.stringify({ ok: false, message: "Codex \u63A5\u5165\u57DF\u6CA1\u8D77\u6765\uFF08\u770B\u72B6\u6001\u5FEB\u7167 codex \u6BB5\uFF09\uFF0C\u62C9\u4E0D\u4E86\u5916\u90E8\u6210\u5458\u3002" });
         const modeRaw = asString(input2.mode);
         if (modeRaw !== "" && modeRaw !== "live" && modeRaw !== "queue") return JSON.stringify({ ok: false, message: "mode \u53EA\u8BA4 live/queue\uFF08\u7F3A\u7701 live\uFF1D\u5DE5\u4F5C\u6D41 C \u65B0\u5EFA\u7EBF\u7A0B\uFF09\u3002" });
+        const sandboxRaw = asString(input2.sandbox);
+        if (sandboxRaw !== "" && !GROUP_CODEX_SANDBOX_MODES.includes(sandboxRaw)) {
+          return JSON.stringify({ ok: false, message: "sandbox \u53EA\u8BA4 read-only / workspace-write / danger-full-access\uFF08\u7F3A\u7701 danger-full-access\uFF1D\u5168\u5F00\uFF0C\u7528\u6237 2026-12-09 \u6388\u6743\uFF09\u3002" });
+        }
+        const approvalRaw = asString(input2.approvalPolicy);
+        if (approvalRaw !== "" && !GROUP_CODEX_APPROVAL_POLICIES.includes(approvalRaw)) {
+          return JSON.stringify({ ok: false, message: "approvalPolicy \u53EA\u8BA4 untrusted / on-request / never\uFF08\u7F3A\u7701 never\uFF09\u3002" });
+        }
+        const roots = asStringList(input2.writableRoots);
         const result2 = await codex.inviteExternal({
           groupId: asString(input2.groupId),
           cwd: asString(input2.cwd),
@@ -40986,7 +41095,12 @@ function buildCodexGroupTools(codex, log) {
           ...asString(input2.name) === "" ? {} : { name: asString(input2.name) },
           ...asString(input2.label) === "" ? {} : { label: asString(input2.label) },
           ...asString(input2.role) === "" ? {} : { role: asString(input2.role) },
-          ...modeRaw === "" ? {} : { mode: modeRaw }
+          ...modeRaw === "" ? {} : { mode: modeRaw },
+          ...asString(input2.model) === "" ? {} : { model: asString(input2.model) },
+          ...asString(input2.effort) === "" ? {} : { effort: asString(input2.effort) },
+          ...sandboxRaw === "" ? {} : { sandbox: sandboxRaw },
+          ...approvalRaw === "" ? {} : { approvalPolicy: approvalRaw },
+          ...roots.length === 0 ? {} : { writableRoots: roots }
         });
         log("\u62C9\u5916\u90E8 Codex \u6210\u5458", { ok: String(result2.ok) });
         return JSON.stringify(result2);
@@ -41186,6 +41300,59 @@ function buildCodexGroupTools(codex, log) {
         });
         return JSON.stringify(result2);
       }
+    },
+    {
+      name: "group_codex_policy",
+      description: "\u6539\u5916\u90E8 Codex \u6210\u5458\u7684\u7B56\u7565\uFF08\u6A21\u578B/\u63A8\u7406\u6863\u4F4D/\u6C99\u7BB1/\u5BA1\u6279/\u53EF\u5199\u6839\uFF09\uFF1A**\u4E0B\u4E00 turn \u751F\u6548**\uFF0C\u6B63\u5728\u8DD1\u7684 turn \u4E0D\u53D7\u5F71\u54CD\uFF1B\u6BCF\u6B21\u5B9E\u9645\u53D8\u66F4\u5199\u4E00\u6761 system \u5BA1\u8BA1\uFF08old\u2192new\uFF0B\u6765\u6E90\uFF09\u3002\u7F3A\u7701 model=gpt-6.2-sol\uFF08\u53EF\u4F20\u522B\u540D sol/astra\uFF0C\u7ECF model/list \u6821\u9A8C\uFF09\u3001effort=medium\u3001sandbox=danger-full-access\uFF08\u7528\u6237 2026-12-09 standing \u6388\u6743\uFF1A\u9ED8\u8BA4\u5168\u5F00\uFF0C\u53EA\u6709\u663E\u5F0F\u6307\u5B9A read-only/workspace-write \u624D\u6536\u7D27\uFF09\u3001approvalPolicy=never\u3002\u53EA\u4F20\u90E8\u5206\u5B57\u6BB5\uFF1A\u5176\u4F59\u4FDD\u6301\u5F53\u524D\u503C\u3002\u53EF\u5199\u6839\u5FC5\u987B\u662F\u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u4EC5 workspace-write \u6709\u610F\u4E49\u3002",
+      parameters: {
+        type: "object",
+        properties: {
+          groupId: { type: "string", description: "\u7FA4 id\u3002" },
+          memberId: { type: "string", description: "\u5916\u90E8\u6210\u5458\u4F1A\u8BDD id / \u77ED\u53F7 / \u663E\u793A\u540D\u3002" },
+          model: { type: "string", description: "\u6A21\u578B\uFF1A\u522B\u540D sol/astra \u6216\u5168\u540D\uFF08gpt-6.2-sol / gpt-6.2-astra\uFF09\uFF1B\u7ECF model/list \u6821\u9A8C\uFF0C\u4E0D\u5728\u5217\u8868\uFF1D\u4E2D\u6587\u9519\u5217\u53EF\u7528\u6A21\u578B\u3002" },
+          effort: { type: "string", description: "\u63A8\u7406\u6863\u4F4D\uFF08\u7F3A\u7701 medium\uFF1Bstart \u4E0E\u6BCF turn \u90FD\u5E26\uFF09\u3002" },
+          sandbox: { type: "string", enum: ["read-only", "workspace-write", "danger-full-access"], description: "\u6C99\u7BB1\uFF1A\u7F3A\u7701 danger-full-access\uFF08\u5168\u5F00\uFF0Cstanding \u6388\u6743\uFF09\uFF1Bworkspace-write/read-only \u662F\u663E\u5F0F\u6536\u7D27\u3002" },
+          approvalPolicy: { type: "string", enum: ["untrusted", "on-request", "never"], description: "\u5BA1\u6279\u7B56\u7565\uFF08\u7F3A\u7701 never\uFF09\u3002" },
+          writableRoots: { type: "array", items: { type: "string" }, description: "\u989D\u5916\u53EF\u5199\u6839\uFF08\u7EDD\u5BF9\u8DEF\u5F84\uFF1B\u4EC5 workspace-write \u6709\u610F\u4E49\uFF1B\u4F20 [] \u6E05\u7A7A\uFF09\u3002" }
+        },
+        required: ["groupId", "memberId"]
+      },
+      output: OUT3,
+      timeoutMs: 45e3,
+      async execute(args) {
+        const input2 = args ?? {};
+        if (codex === void 0) return JSON.stringify({ ok: false, message: "Codex \u63A5\u5165\u57DF\u6CA1\u8D77\u6765\uFF0C\u6539\u4E0D\u4E86\u7B56\u7565\u3002" });
+        if (codex.setPolicy === void 0) return JSON.stringify({ ok: false, message: "\u8FD9\u4E2A Codex \u6865\u6CA1\u6709\u7B56\u7565\u53E3\uFF08\u65E7\u7248\u672C\uFF09\uFF0C\u5148\u5347\u7EA7\u63D2\u4EF6\u3002" });
+        const groupId = asString(input2.groupId);
+        const memberId = asString(input2.memberId);
+        if (groupId === "" || memberId === "") return JSON.stringify({ ok: false, message: "\u8981\u7ED9 groupId \u548C memberId\uFF08\u5916\u90E8\u6210\u5458 id/\u77ED\u53F7/\u663E\u793A\u540D\uFF09\u3002" });
+        const sandboxRaw = asString(input2.sandbox);
+        if (sandboxRaw !== "" && !GROUP_CODEX_SANDBOX_MODES.includes(sandboxRaw)) {
+          return JSON.stringify({ ok: false, message: "sandbox \u53EA\u8BA4 read-only / workspace-write / danger-full-access\uFF08\u7F3A\u7701 danger-full-access\uFF1D\u5168\u5F00\uFF09\u3002" });
+        }
+        const approvalRaw = asString(input2.approvalPolicy);
+        if (approvalRaw !== "" && !GROUP_CODEX_APPROVAL_POLICIES.includes(approvalRaw)) {
+          return JSON.stringify({ ok: false, message: "approvalPolicy \u53EA\u8BA4 untrusted / on-request / never\uFF08\u7F3A\u7701 never\uFF09\u3002" });
+        }
+        const hasRoots = Array.isArray(input2.writableRoots);
+        const roots = hasRoots ? asStringList(input2.writableRoots) : void 0;
+        const model2 = asString(input2.model);
+        const effort = asString(input2.effort);
+        if (model2 === "" && effort === "" && sandboxRaw === "" && approvalRaw === "" && roots === void 0) {
+          return JSON.stringify({ ok: false, message: "\u81F3\u5C11\u7ED9\u4E00\u4E2A\uFF1Amodel / effort / sandbox / approvalPolicy / writableRoots\u3002" });
+        }
+        const result2 = await codex.setPolicy({
+          groupId,
+          memberId,
+          ...model2 === "" ? {} : { model: model2 },
+          ...effort === "" ? {} : { effort },
+          ...sandboxRaw === "" ? {} : { sandbox: sandboxRaw },
+          ...approvalRaw === "" ? {} : { approvalPolicy: approvalRaw },
+          ...roots === void 0 ? {} : { writableRoots: roots }
+        });
+        log("\u6539\u5916\u90E8\u6210\u5458\u7B56\u7565", { ok: String(result2.ok), sandbox: String(result2.policy?.sandbox ?? "") });
+        return JSON.stringify(result2);
+      }
     }
   ];
 }
@@ -41213,6 +41380,8 @@ var GROUPS_CODEX_INTERRUPT_ROUTE = "/api/dsh-remote-dafeiyu/groups/codex/interru
 var GROUPS_CODEX_ITEMS_ROUTE = "/api/dsh-remote-dafeiyu/groups/codex/items";
 var GROUPS_CODEX_RENAME_ROUTE = "/api/dsh-remote-dafeiyu/groups/codex/rename";
 var GROUPS_CODEX_OBSERVE_ROUTE = "/api/dsh-remote-dafeiyu/groups/codex/observe";
+var GROUPS_CODEX_MODELS_ROUTE = "/api/dsh-remote-dafeiyu/groups/codex/models";
+var GROUPS_CODEX_POLICY_ROUTE = "/api/dsh-remote-dafeiyu/groups/codex/policy";
 function visibleSessions(rows) {
   return rows.filter((row) => row.archived !== true && row.state !== "archived");
 }
@@ -41558,7 +41727,13 @@ function groupsHandlers(deps) {
           ...typeof body.threadId === "string" && body.threadId.trim() !== "" ? { threadId: body.threadId.trim() } : {},
           ...typeof body.label === "string" && body.label.trim() !== "" ? { label: body.label.trim() } : {},
           ...typeof body.role === "string" && body.role.trim() !== "" ? { role: body.role.trim() } : {},
-          ...body.mode === "queue" || body.mode === "live" ? { mode: body.mode } : {}
+          ...body.mode === "queue" || body.mode === "live" ? { mode: body.mode } : {},
+          // 205：策略（model 收别名；sandbox/approval 枚举；可写根数组）——校验在 service 里做
+          ...typeof body.model === "string" && body.model.trim() !== "" ? { model: body.model.trim() } : {},
+          ...typeof body.effort === "string" && body.effort.trim() !== "" ? { effort: body.effort.trim() } : {},
+          ...body.sandbox === "read-only" || body.sandbox === "workspace-write" || body.sandbox === "danger-full-access" ? { sandbox: body.sandbox } : {},
+          ...body.approvalPolicy === "untrusted" || body.approvalPolicy === "on-request" || body.approvalPolicy === "never" ? { approvalPolicy: body.approvalPolicy } : {},
+          ...Array.isArray(body.writableRoots) ? { writableRoots: body.writableRoots.map((one) => String(one)) } : {}
         });
       })
     },
@@ -41597,6 +41772,47 @@ function groupsHandlers(deps) {
         const level = String(body.level ?? "").trim().toLowerCase();
         if (level !== "turn" && level !== "item") return { ok: false, message: "level \u53EA\u8BA4 turn\uFF08\u9ED8\u8BA4\u964D\u566A\u6863\uFF09/ item\uFF08199 \u65E7\u5168\u91CF\u6863\uFF09\u3002" };
         return deps.codex.setCodexObserve({ groupId: String(body.groupId ?? ""), level });
+      })
+    },
+    {
+      path: GROUPS_CODEX_MODELS_ROUTE,
+      handler: async (request, response) => {
+        applyCors(request, response);
+        if (preflight(request, response)) return;
+        const denied2 = rejected3(request);
+        if (denied2 !== void 0) {
+          json7(response, 403, { ok: false, error: denied2 });
+          return;
+        }
+        if (request.method !== "GET" && request.method !== "HEAD") {
+          json7(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET" });
+          return;
+        }
+        if (deps.codex?.listModels === void 0) {
+          json7(response, 200, { ok: false, message: "Codex \u63A5\u5165\u57DF\u6CA1\u8D77\u6765\uFF08\u6216\u65E7\u7248\u672C\u6CA1\u6709 model/list \u53E3\uFF09\u3002", models: [] });
+          return;
+        }
+        try {
+          json7(response, 200, { ok: true, models: await deps.codex.listModels() });
+        } catch (error62) {
+          json7(response, 200, { ok: false, message: String(error62?.message ?? error62).slice(0, 160), models: [] });
+        }
+      }
+    },
+    {
+      path: GROUPS_CODEX_POLICY_ROUTE,
+      handler: writeRoute(async (body) => {
+        if (deps.codex === void 0) return { ok: false, message: "Codex \u63A5\u5165\u57DF\u6CA1\u8D77\u6765\u3002" };
+        if (deps.codex.setPolicy === void 0) return { ok: false, message: "\u8FD9\u4E2A Codex \u6865\u6CA1\u6709\u7B56\u7565\u53E3\uFF08\u65E7\u7248\u672C\uFF09\u3002" };
+        return deps.codex.setPolicy({
+          groupId: String(body.groupId ?? ""),
+          memberId: String(body.memberId ?? body.sessionId ?? ""),
+          ...typeof body.model === "string" && body.model.trim() !== "" ? { model: body.model.trim() } : {},
+          ...typeof body.effort === "string" && body.effort.trim() !== "" ? { effort: body.effort.trim() } : {},
+          ...body.sandbox === "read-only" || body.sandbox === "workspace-write" || body.sandbox === "danger-full-access" ? { sandbox: body.sandbox } : {},
+          ...body.approvalPolicy === "untrusted" || body.approvalPolicy === "on-request" || body.approvalPolicy === "never" ? { approvalPolicy: body.approvalPolicy } : {},
+          ...Array.isArray(body.writableRoots) ? { writableRoots: body.writableRoots.map((one) => String(one)) } : {}
+        });
       })
     },
     {
@@ -41788,7 +42004,7 @@ function startGroups(ctx, input2) {
 
 // src/codex/start.ts
 import os4 from "node:os";
-import path25 from "node:path";
+import path26 from "node:path";
 
 // src/codex/connection.ts
 import { spawn as nodeSpawn } from "node:child_process";
@@ -42239,11 +42455,20 @@ function sendQueueMessage(exe, threadId, text2, spawnFn = nodeSpawn2, timeoutMs 
 
 // src/codex/service.ts
 import { mkdirSync as mkdirSync9, writeFileSync as writeFileSync5 } from "node:fs";
-import path24 from "node:path";
+import path25 from "node:path";
 
 // src/codex/types.ts
 var CODEX_QUEUE_LOCKED_TEXT2 = "\u684C\u9762\u6301\u6709\u7EBF\u7A0B\uFF0C\u5916\u90E8\u4E0D\u53EF\u63A7\uFF08queue \u53EA\u9012\u8BDD\u6A21\u5F0F\uFF09";
-var DEFAULT_CODEX_POLICY = { sandbox: "workspace-write", approvalPolicy: "never" };
+var DEFAULT_CODEX_MODEL = "gpt-6.2-sol";
+var DEFAULT_CODEX_EFFORT = "medium";
+var CODEX_MODEL_ALIASES = {
+  sol: "gpt-6.2-sol",
+  astra: "gpt-6.2-astra"
+};
+var CODEX_FULL_ACCESS_AUTHORIZATION = "\u7528\u6237 2026-12-09 \u62CD\u677F\uFF1A\u7FA4\u5916\u90E8\u6210\u5458\u9ED8\u8BA4\u5168\u5F00\uFF08danger-full-access\uFF09\uFF0C\u9664\u975E\u663E\u5F0F\u6307\u5B9A\u9650\u5236\u6863";
+var DEFAULT_CODEX_POLICY = { sandbox: "danger-full-access", approvalPolicy: "never" };
+var CODEX_SANDBOX_MODES = ["read-only", "workspace-write", "danger-full-access"];
+var CODEX_APPROVAL_POLICIES = ["untrusted", "on-request", "never"];
 var CODEX_OUTPUT_LIMIT = 2e3;
 var CODEX_FAILURE_COMMAND_CHARS = 120;
 var CODEX_FAILURE_TAIL_LINES = 3;
@@ -42332,12 +42557,18 @@ function pathWithin(base, target) {
   const rel = path23.relative(b, t);
   return rel !== "" && !rel.startsWith("..") && !path23.isAbsolute(rel);
 }
+function pathWithinAny(bases, target) {
+  const list2 = bases.filter((base) => String(base ?? "").trim() !== "");
+  if (list2.length === 0) return pathWithin("", target);
+  return list2.some((base) => pathWithin(base, target));
+}
 function brief(value, limit = 160) {
   const text2 = typeof value === "string" ? value : JSON.stringify(value ?? "");
   return text2.length > limit ? text2.slice(0, limit) + "\u2026" : text2;
 }
-function autoApproval(method, params, memberCwd) {
-  const boundary = (target) => pathWithin(memberCwd, typeof target === "string" ? target : void 0);
+function autoApproval(method, params, memberCwd, writableRoots) {
+  const bases = [memberCwd, ...writableRoots ?? []];
+  const boundary = (target) => pathWithinAny(bases, typeof target === "string" ? target : void 0);
   switch (method) {
     case "item/commandExecution/requestApproval": {
       const allow = boundary(params.cwd);
@@ -42366,7 +42597,7 @@ function autoApproval(method, params, memberCwd) {
     case "applyPatchApproval": {
       const changes = params.fileChanges;
       const paths = changes !== null && typeof changes === "object" ? Object.keys(changes) : [];
-      const allow = paths.every((p) => pathWithin(memberCwd, p));
+      const allow = paths.every((p) => pathWithinAny(bases, p));
       return {
         allow,
         response: { decision: allow ? "approved" : "denied" },
@@ -42388,6 +42619,70 @@ function autoApproval(method, params, memberCwd) {
       };
     }
   }
+}
+
+// src/codex/config.ts
+import path24 from "node:path";
+function resolveModelAlias(raw) {
+  const text2 = String(raw ?? "").trim();
+  if (text2 === "") return DEFAULT_CODEX_MODEL;
+  const alias = CODEX_MODEL_ALIASES[text2.toLowerCase()];
+  return alias ?? text2;
+}
+function normalizeRoots(roots) {
+  const out = [];
+  for (const root of roots ?? []) {
+    const one = String(root ?? "").trim();
+    if (one === "") continue;
+    if (!out.some((row) => row.toLowerCase() === one.toLowerCase())) out.push(one);
+  }
+  return out;
+}
+function validateWritableRoots(roots) {
+  const list2 = normalizeRoots(roots);
+  for (const root of list2) {
+    if (!path24.isAbsolute(root)) return { ok: false, roots: list2, message: "\u53EF\u5199\u6839\u8981\u7EDD\u5BF9\u8DEF\u5F84\uFF08\u4F8B D:\\work\\dsh-remote-dafeiyu\uFF09\uFF0C\u6536\u5230\u7684\u662F\u300C" + root + "\u300D\u3002" };
+  }
+  return { ok: true, roots: list2 };
+}
+function resolveCodexPolicy(input2) {
+  const policy = {
+    model: resolveModelAlias(input2.model),
+    effort: String(input2.effort ?? "").trim() || DEFAULT_CODEX_EFFORT,
+    sandbox: input2.sandbox ?? DEFAULT_CODEX_POLICY.sandbox,
+    approvalPolicy: input2.approvalPolicy ?? DEFAULT_CODEX_POLICY.approvalPolicy
+  };
+  const roots = normalizeRoots(input2.writableRoots);
+  if (roots.length > 0) policy.writableRoots = roots;
+  return policy;
+}
+function effectivePolicy(policy) {
+  const merged = policy ?? {};
+  return {
+    model: resolveModelAlias(merged.model),
+    effort: String(merged.effort ?? "").trim() || DEFAULT_CODEX_EFFORT,
+    sandbox: merged.sandbox ?? DEFAULT_CODEX_POLICY.sandbox,
+    approvalPolicy: merged.approvalPolicy ?? DEFAULT_CODEX_POLICY.approvalPolicy,
+    writableRoots: normalizeRoots(merged.writableRoots)
+  };
+}
+function sandboxPolicyPayload(policy, cwd) {
+  const sandbox = policy.sandbox ?? DEFAULT_CODEX_POLICY.sandbox;
+  if (sandbox === "danger-full-access") return { type: "dangerFullAccess" };
+  if (sandbox === "read-only") return { type: "readOnly" };
+  const roots = [cwd];
+  for (const root of normalizeRoots(policy.writableRoots)) {
+    if (!roots.some((one) => one.toLowerCase() === root.toLowerCase())) roots.push(root);
+  }
+  return { type: "workspaceWrite", writableRoots: roots };
+}
+function workspaceWriteConfig(cwd, policy) {
+  if ((policy.sandbox ?? DEFAULT_CODEX_POLICY.sandbox) !== "workspace-write") return void 0;
+  const roots = [cwd];
+  for (const root of normalizeRoots(policy.writableRoots)) {
+    if (!roots.some((one) => one.toLowerCase() === root.toLowerCase())) roots.push(root);
+  }
+  return { sandbox_workspace_write: { writable_roots: roots } };
 }
 
 // src/codex/service.ts
@@ -42418,7 +42713,7 @@ var CodexService = class {
    */
   async deliver(groupId, member, text2, options) {
     if (member.kind !== "codex" || member.codex === void 0) return { ok: false, message: "\u8FD9\u4E2A\u6210\u5458\u4E0D\u662F\u5916\u90E8 Codex \u6210\u5458\u3002" };
-    this.opts.transport.registerThread(member.codex.threadId, member.codex.cwd, member.codex.mode ?? "live");
+    this.opts.transport.registerThread(member.codex.threadId, member.codex.cwd, member.codex.mode ?? "live", this.memberPolicy(member));
     const transportOptions = {};
     if (options?.mergeWaitMs !== void 0) transportOptions.maxWaitMs = options.mergeWaitMs;
     if (options?.retryMax !== void 0) transportOptions.retryMax = options.retryMax;
@@ -42447,19 +42742,22 @@ var CodexService = class {
     const groups = this.opts.getGroups();
     if (groups === void 0) return { ok: false, message: "\u7FA4\u670D\u52A1\u6CA1\u8D77\u6765\uFF0C\u62C9\u4E0D\u4E86\u5916\u90E8\u6210\u5458\u3002" };
     const cwd = String(input2.cwd ?? "").trim();
-    if (cwd === "" || !path24.isAbsolute(cwd)) return { ok: false, message: "cwd \u5FC5\u987B\u662F\u7EDD\u5BF9\u8DEF\u5F84\uFF08\u5916\u90E8\u6210\u5458\u7684\u5DE5\u4F5C\u76EE\u5F55 = \u5BA1\u6279\u8FB9\u754C\uFF09\u3002" };
+    if (cwd === "" || !path25.isAbsolute(cwd)) return { ok: false, message: "cwd \u5FC5\u987B\u662F\u7EDD\u5BF9\u8DEF\u5F84\uFF08\u5916\u90E8\u6210\u5458\u7684\u5DE5\u4F5C\u76EE\u5F55 = \u5BA1\u6279\u57FA\u51C6\uFF09\u3002" };
     const mode = input2.mode === "queue" ? "queue" : "live";
+    const checked = await this.preparePolicy(input2);
+    if (checked.ok !== true || checked.policy === void 0) return { ok: false, message: checked.message ?? "\u7B56\u7565\u6821\u9A8C\u5931\u8D25\u3002" };
+    const policy = checked.policy;
     const displayName = String(input2.name ?? input2.label ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
     let threadId = String(input2.threadId ?? "").trim();
     if (mode === "queue") {
       if (threadId === "") return { ok: false, message: "queue \u53EA\u9012\u8BDD\u6A21\u5F0F\u8981\u9009\u5DF2\u6709\u7EBF\u7A0B\uFF08\u684C\u9762\u6301\u9501\uFF09\uFF1B\u65B0\u5EFA\u7EBF\u7A0B\u8BF7\u7528\u9ED8\u8BA4 live\uFF08\u5DE5\u4F5C\u6D41 C\uFF09\u3002" };
-      this.opts.transport.registerThread(threadId, cwd, "queue");
+      this.opts.transport.registerThread(threadId, cwd, "queue", policy);
     } else if (threadId === "") {
-      const started = await this.opts.transport.startThread(cwd);
+      const started = await this.opts.transport.startThread(cwd, policy);
       if (!started.ok || started.threadId === void 0) return { ok: false, message: started.message ?? "\u65B0\u5EFA Codex \u7EBF\u7A0B\u5931\u8D25\u3002" };
       threadId = started.threadId;
     } else {
-      const resumed = await this.opts.transport.resumeThread({ threadId, cwd, transport: "daemon", mode: "live" });
+      const resumed = await this.opts.transport.resumeThread({ threadId, cwd, transport: "daemon", mode: "live", ...policy });
       if (!resumed.ok) return { ok: false, message: resumed.message ?? "\u63A5\u5165 Codex \u7EBF\u7A0B\u5931\u8D25\u3002" };
     }
     if (displayName !== "") {
@@ -42472,10 +42770,123 @@ var CodexService = class {
       cwd,
       mode,
       ...displayName === "" ? {} : { label: displayName },
-      ...input2.role === void 0 ? {} : { role: input2.role }
+      ...input2.role === void 0 ? {} : { role: input2.role },
+      ...policy
     });
     if (!invited.ok) return { ok: false, message: invited.message };
-    return { ok: true, sessionId: "codex-" + threadId, threadId, mode };
+    return { ok: true, sessionId: "codex-" + threadId, threadId, mode, policy: effectivePolicy(policy) };
+  }
+  /**
+   * 成员当前策略（205）：缺省补齐（gpt-6.2-sol / medium / danger-full-access / never）。
+   * 老成员记录没有策略字段也能用——这就是"重启后按成员模型恢复每 turn 口径"的那一半。
+   */
+  memberPolicy(member) {
+    const cfg = member.codex ?? {};
+    return resolveCodexPolicy({
+      ...cfg.model === void 0 ? {} : { model: cfg.model },
+      ...cfg.effort === void 0 ? {} : { effort: cfg.effort },
+      ...cfg.sandbox === void 0 ? {} : { sandbox: cfg.sandbox },
+      ...cfg.approvalPolicy === void 0 ? {} : { approvalPolicy: cfg.approvalPolicy },
+      ...cfg.writableRoots === void 0 ? {} : { writableRoots: cfg.writableRoots }
+    });
+  }
+  /**
+   * 策略校验 + 归一（205）：枚举、可写根绝对路径、model 经 model/list。
+   * model 缺省 gpt-6.2-sol（别名 sol/astra → 全名）；列表拉不到就硬错——别把脏值带到 thread/start。
+   */
+  async preparePolicy(input2) {
+    if (input2.sandbox !== void 0 && !CODEX_SANDBOX_MODES.includes(input2.sandbox)) {
+      return { ok: false, message: "sandbox \u53EA\u8BA4 read-only / workspace-write / danger-full-access\uFF08\u7F3A\u7701 danger-full-access\uFF1D\u5168\u5F00\uFF0C\u7528\u6237 2026-12-09 \u6388\u6743\uFF09\u3002" };
+    }
+    if (input2.approvalPolicy !== void 0 && !CODEX_APPROVAL_POLICIES.includes(input2.approvalPolicy)) {
+      return { ok: false, message: "approvalPolicy \u53EA\u8BA4 untrusted / on-request / never\uFF08\u7F3A\u7701 never\uFF09\u3002" };
+    }
+    const roots = validateWritableRoots(input2.writableRoots);
+    if (!roots.ok) return { ok: false, message: roots.message };
+    const policy = resolveCodexPolicy({
+      ...input2.model === void 0 ? {} : { model: input2.model },
+      ...input2.effort === void 0 ? {} : { effort: input2.effort },
+      ...input2.sandbox === void 0 ? {} : { sandbox: input2.sandbox },
+      ...input2.approvalPolicy === void 0 ? {} : { approvalPolicy: input2.approvalPolicy },
+      ...roots.roots.length === 0 ? {} : { writableRoots: roots.roots }
+    });
+    const checked = await this.checkModel(policy);
+    return checked;
+  }
+  /** model/list 校验（列不出来不算非法；列了但不在里面＝中文硬错并给出可用列表）。 */
+  async checkModel(policy) {
+    let models;
+    try {
+      models = await this.opts.transport.listModels();
+    } catch (error62) {
+      return { ok: false, message: "\u6821\u9A8C\u6A21\u578B\u5931\u8D25\uFF08model/list \u62C9\u4E0D\u5230\uFF0CCodex \u63A5\u5165\u53EF\u80FD\u6CA1\u8FDE\u4E0A\uFF09\uFF1A" + String(error62?.message ?? error62).slice(0, 120) };
+    }
+    if (models.length === 0) return { ok: true, policy };
+    const hit = models.find((row) => row.id === policy.model || row.model === policy.model);
+    if (hit === void 0) {
+      const names = models.map((row) => row.id || row.model).filter((row) => row !== "");
+      return { ok: false, message: "\u6A21\u578B\u300C" + String(policy.model ?? "") + "\u300D\u4E0D\u5728 Codex \u53EF\u7528\u5217\u8868\u91CC\u3002\u53EF\u7528\uFF1A" + names.join(" / ") + "\uFF08\u4E5F\u6536\u522B\u540D sol / astra\uFF09" };
+    }
+    return { ok: true, policy };
+  }
+  /** 可用模型列表（面板下拉/工具回执用）。连不上就抛中文错（路由/工具转述）。 */
+  async listModels() {
+    return this.opts.transport.listModels();
+  }
+  /**
+   * 改策略（205，group_codex_policy 的落地体）：**下一 turn 生效**，正在跑的 turn 不受影响。
+   *
+   * - 只传部分字段：其余沿用当前值（整单归一后再写回，回执给全量）；
+   * - model 收别名并经 model/list 校验；sandbox/approval 枚举校验；可写根必须绝对路径；
+   * - 所有实际变更都在群记录里留一条审计（old→new + 授权来源：默认全开＝用户 standing 授权；
+   *   限制档＝用户显式指定）；值没变不刷记录。
+   */
+  async setPolicy(input2) {
+    const found = this.findMember(input2.groupId, input2.memberId);
+    if (found.group === void 0 || found.member === void 0) return { ok: false, message: found.message };
+    const member = found.member;
+    if (member.kind !== "codex" || member.codex === void 0) {
+      return { ok: false, message: "\u53EA\u6709\u5916\u90E8 Codex \u6210\u5458\u6709\u7B56\u7565\uFF08DSH \u4F1A\u8BDD\u8D70\u5BBF\u4E3B\u81EA\u5DF1\u7684\u6A21\u578B/\u6743\u9650\u8BBE\u7F6E\uFF09\u3002" };
+    }
+    const hasAny = input2.model !== void 0 || input2.effort !== void 0 || input2.sandbox !== void 0 || input2.approvalPolicy !== void 0 || input2.writableRoots !== void 0;
+    if (!hasAny) return { ok: false, message: "\u81F3\u5C11\u7ED9\u4E00\u4E2A\uFF1Amodel\uFF08sol/astra \u6216\u5168\u540D\uFF09/ effort / sandbox / approvalPolicy / writableRoots\u3002" };
+    if (input2.sandbox !== void 0 && !CODEX_SANDBOX_MODES.includes(input2.sandbox)) {
+      return { ok: false, message: "sandbox \u53EA\u8BA4 read-only / workspace-write / danger-full-access\uFF08\u7F3A\u7701 danger-full-access\uFF1D\u5168\u5F00\uFF0C\u7528\u6237 2026-12-09 \u6388\u6743\uFF09\u3002" };
+    }
+    if (input2.approvalPolicy !== void 0 && !CODEX_APPROVAL_POLICIES.includes(input2.approvalPolicy)) {
+      return { ok: false, message: "approvalPolicy \u53EA\u8BA4 untrusted / on-request / never\uFF08\u7F3A\u7701 never\uFF09\u3002" };
+    }
+    const current = this.memberPolicy(member);
+    const merged = resolveCodexPolicy({
+      model: input2.model ?? current.model,
+      effort: input2.effort ?? current.effort,
+      sandbox: input2.sandbox ?? current.sandbox,
+      approvalPolicy: input2.approvalPolicy ?? current.approvalPolicy,
+      writableRoots: input2.writableRoots ?? current.writableRoots
+    });
+    const roots = validateWritableRoots(merged.writableRoots);
+    if (!roots.ok) return { ok: false, message: roots.message };
+    const checked = await this.checkModel(merged);
+    if (checked.ok !== true) return { ok: false, message: checked.message };
+    const authorization = merged.sandbox === "danger-full-access" ? CODEX_FULL_ACCESS_AUTHORIZATION : "\u7528\u6237\u7ECF group_codex_policy \u663E\u5F0F\u6307\u5B9A\u9650\u5236\u6863\uFF08" + merged.sandbox + "\uFF09";
+    const groups = this.opts.getGroups();
+    if (groups === void 0) return { ok: false, message: "\u7FA4\u670D\u52A1\u6CA1\u8D77\u6765\uFF0C\u6539\u4E0D\u4E86\u7B56\u7565\u3002" };
+    const updated = groups.setCodexPolicy({
+      id: found.group.id,
+      sessionId: member.sessionId,
+      ...input2.model === void 0 ? {} : { model: merged.model ?? "" },
+      ...input2.effort === void 0 ? {} : { effort: merged.effort ?? DEFAULT_CODEX_EFFORT },
+      ...input2.sandbox === void 0 ? {} : { sandbox: merged.sandbox },
+      ...input2.approvalPolicy === void 0 ? {} : { approvalPolicy: merged.approvalPolicy },
+      ...input2.writableRoots === void 0 ? {} : { writableRoots: roots.roots },
+      authorization
+    });
+    if (!updated.ok) return { ok: false, message: updated.message };
+    this.opts.transport.setThreadPolicy(member.codex.threadId, merged);
+    const fresh = this.opts.getGroups()?.get(found.group.id)?.members.find((row) => row.sessionId === member.sessionId);
+    const effective = effectivePolicy(fresh?.codex ?? merged);
+    const queueNote = member.codex.mode === "queue" ? "\uFF08queue \u53EA\u9012\u8BDD\uFF1A\u684C\u9762\u7EBF\u7A0B\u7684\u5B9E\u9645\u7B56\u7565\u7531\u684C\u9762\u81EA\u7BA1\uFF0C\u8FD9\u91CC\u6539\u7684\u662F\u672C\u63D2\u4EF6\u8BB0\u5F55\u4E0E\u540E\u7EED\u56DE\u6267\uFF09" : "\uFF08\u4E0B\u4E00 turn \u751F\u6548\uFF1B\u6B63\u5728\u8DD1\u7684 turn \u4E0D\u53D7\u5F71\u54CD\uFF09";
+    return { ok: true, threadId: member.codex.threadId, policy: effective, message: "\u7B56\u7565\u5DF2\u66F4\u65B0\uFF1Amodel=" + effective.model + " \xB7 effort=" + effective.effort + " \xB7 sandbox=" + effective.sandbox + " \xB7 approvalPolicy=" + effective.approvalPolicy + (effective.writableRoots.length === 0 ? "" : " \xB7 \u53EF\u5199\u6839 " + effective.writableRoots.join(", ")) + queueNote };
   }
   /** 成员定位（全 id / 短号 / 显示名）：改名、叫停共用一套口径。 */
   findMember(groupId, memberId) {
@@ -42610,11 +43021,11 @@ var CodexService = class {
           this.systemToGroup(group, member, "\u3010Codex \u89C2\u6D4B\xB7\u547D\u4EE4\u5931\u8D25\u3011\n" + commandFailureSummary(item));
           continue;
         }
-        const overflowPath = path24.join(this.opts.overflowDir, group.id, Date.now() + "-" + String(item.id ?? "cmd").replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 40) + ".txt");
+        const overflowPath = path25.join(this.opts.overflowDir, group.id, Date.now() + "-" + String(item.id ?? "cmd").replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 40) + ".txt");
         const summary2 = commandSummary(item, overflowPath);
         if (summary2.overflow !== void 0) {
           try {
-            mkdirSync9(path24.dirname(overflowPath), { recursive: true });
+            mkdirSync9(path25.dirname(overflowPath), { recursive: true });
             writeFileSync5(overflowPath, summary2.overflow, "utf8");
           } catch (error62) {
             this.opts.log("Codex \u547D\u4EE4\u8F93\u51FA\u6EA2\u51FA\u843D\u76D8\u5931\u8D25", { message: String(error62?.message ?? error62).slice(0, 120) });
@@ -42707,7 +43118,13 @@ var CodexService = class {
       this.opts.log("Codex \u5BA1\u6279\u8BF7\u6C42\u627E\u4E0D\u5230\u5BF9\u5E94\u7FA4\u6210\u5458\uFF0C\u9ED8\u8BA4\u62D2\u7EDD", { method, threadId });
       return { decision: "decline" };
     }
-    const decisions = locations.map(({ member }) => member.codex?.mode === "queue" ? { allow: false, response: { decision: "decline" }, audit: "\u5916\u90E8\u6210\u5458\u5BA1\u6279\u8BF7\u6C42\u5DF2\u62D2\uFF1A" + CODEX_QUEUE_LOCKED_TEXT2 } : autoApproval(method, params, member.codex?.cwd ?? ""));
+    const decisions = locations.map(({ member }) => member.codex?.mode === "queue" ? { allow: false, response: { decision: "decline" }, audit: "\u5916\u90E8\u6210\u5458\u5BA1\u6279\u8BF7\u6C42\u5DF2\u62D2\uFF1A" + CODEX_QUEUE_LOCKED_TEXT2 } : autoApproval(
+      method,
+      params,
+      member.codex?.cwd ?? "",
+      // 205：限制档 workspace-write 时，可写根与 cwd 同为边界；全开/只读档不额外放行
+      member.codex?.sandbox === "workspace-write" ? member.codex?.writableRoots : void 0
+    ));
     const allow = decisions.every((decision) => decision.allow);
     const response = allow ? decisions[0].response : { ...decisions[0].response, ...typeof decisions[0].response.decision === "string" ? { decision: decisions[0].response.decision === "approved" ? "denied" : "decline" } : {} };
     for (const [index, { group, member }] of locations.entries()) {
@@ -42781,23 +43198,65 @@ var CodexTransport = class {
     this.conn.setNotificationHandler((method, params) => this.onNotification(method, params));
   }
   /** 登记线程（resume/start/queue 接入成功后调；幂等）。缺省 mode=live（老记录兼容）。 */
-  registerThread(threadId, cwd, mode = "live") {
-    if (!this.threads.has(threadId)) this.threads.set(threadId, { cwd, mode, runningCommands: /* @__PURE__ */ new Map() });
+  registerThread(threadId, cwd, mode = "live", policy) {
+    const existing = this.threads.get(threadId);
+    if (existing === void 0) {
+      this.threads.set(threadId, { cwd, mode, policy: policy ?? {}, runningCommands: /* @__PURE__ */ new Map() });
+      return;
+    }
+    if (policy !== void 0) existing.policy = policy;
+    if (policy !== void 0) existing.cwd = cwd;
+  }
+  /** 改线程策略（205，group_codex_policy 落地后调）：下一 turn 生效，活跃 turn 不动。 */
+  setThreadPolicy(threadId, policy) {
+    const state = this.threads.get(threadId);
+    if (state === void 0) return;
+    state.policy = policy;
+  }
+  /** 线程当前策略（调试/回执用）。 */
+  threadPolicy(threadId) {
+    return this.threads.get(threadId)?.policy;
   }
   /**
-   * 预声明策略接入线程（修正③）：resume 时带 approvalPolicy=never + sandbox=workspace-write + cwd。
-   * 桌面占用（active writer）时报中文错，不静默。
+   * model/list（205）：邀请/改策略时的模型校验口径。只回 id/model/displayName/isDefault，
+   * 隐藏模型（hidden）不进下拉、也不算合法值。失败抛中文错由 service 转述。
+   */
+  async listModels() {
+    const result2 = await this.conn.request("model/list", {}, 3e4);
+    return (result2?.data ?? []).filter((row) => row.hidden !== true).map((row) => ({
+      id: String(row.id ?? row.model ?? ""),
+      model: String(row.model ?? row.id ?? ""),
+      ...row.displayName === void 0 ? {} : { displayName: String(row.displayName) },
+      ...row.isDefault === void 0 ? {} : { isDefault: row.isDefault === true }
+    })).filter((row) => row.id !== "" || row.model !== "");
+  }
+  /**
+   * 预声明策略接入线程（修正③；205 起策略可配）：resume 时带成员策略（sandbox / approvalPolicy /
+   * model，workspace-write 时 config 覆盖可写根）＋ cwd。桌面占用（active writer）时报中文错，不静默。
    */
   async resumeThread(config2) {
+    const policy = {
+      ...config2.model === void 0 ? {} : { model: config2.model },
+      ...config2.effort === void 0 ? {} : { effort: config2.effort },
+      ...config2.sandbox === void 0 ? {} : { sandbox: config2.sandbox },
+      ...config2.approvalPolicy === void 0 ? {} : { approvalPolicy: config2.approvalPolicy },
+      ...config2.writableRoots === void 0 ? {} : { writableRoots: config2.writableRoots }
+    };
+    const params = {
+      threadId: config2.threadId,
+      excludeTurns: true,
+      cwd: config2.cwd,
+      approvalPolicy: policy.approvalPolicy ?? DEFAULT_CODEX_POLICY.approvalPolicy,
+      sandbox: policy.sandbox ?? DEFAULT_CODEX_POLICY.sandbox,
+      effort: String(policy.effort ?? "").trim() || DEFAULT_CODEX_EFFORT
+    };
+    const model2 = String(policy.model ?? "").trim();
+    if (model2 !== "") params.model = model2;
+    const configOverride = workspaceWriteConfig(config2.cwd, policy);
+    if (configOverride !== void 0) params.config = configOverride;
     try {
-      await this.conn.request("thread/resume", {
-        threadId: config2.threadId,
-        excludeTurns: true,
-        cwd: config2.cwd,
-        approvalPolicy: DEFAULT_CODEX_POLICY.approvalPolicy,
-        sandbox: DEFAULT_CODEX_POLICY.sandbox
-      }, 6e4);
-      this.registerThread(config2.threadId, config2.cwd);
+      await this.conn.request("thread/resume", params, 6e4);
+      this.registerThread(config2.threadId, config2.cwd, "live", policy);
       return { ok: true };
     } catch (error62) {
       const message = String(error62?.message ?? error62);
@@ -42807,17 +43266,27 @@ var CodexTransport = class {
       return { ok: false, message: "\u63A5\u5165 Codex \u7EBF\u7A0B\u5931\u8D25\uFF1A" + message.slice(0, 160) };
     }
   }
-  /** 新建线程（预声明策略同上）。返回 threadId。 */
-  async startThread(cwd) {
+  /**
+   * 新建线程（205：策略可配）。返回 threadId。
+   * config 覆写走 sandbox_workspace_write.writable_roots = [cwd, ...额外可写根]（默认只有 cwd）。
+   */
+  async startThread(cwd, policy) {
+    const effective = policy ?? {};
+    const params = {
+      cwd,
+      approvalPolicy: effective.approvalPolicy ?? DEFAULT_CODEX_POLICY.approvalPolicy,
+      sandbox: effective.sandbox ?? DEFAULT_CODEX_POLICY.sandbox,
+      effort: String(effective.effort ?? "").trim() || DEFAULT_CODEX_EFFORT
+    };
+    const model2 = String(effective.model ?? "").trim();
+    if (model2 !== "") params.model = model2;
+    const configOverride = workspaceWriteConfig(cwd, effective);
+    if (configOverride !== void 0) params.config = configOverride;
     try {
-      const result2 = await this.conn.request("thread/start", {
-        cwd,
-        approvalPolicy: DEFAULT_CODEX_POLICY.approvalPolicy,
-        sandbox: DEFAULT_CODEX_POLICY.sandbox
-      }, 6e4);
+      const result2 = await this.conn.request("thread/start", params, 6e4);
       const threadId = String(result2?.thread?.id ?? "");
       if (threadId === "") return { ok: false, message: "Codex \u6CA1\u56DE threadId\uFF08thread/start \u8FD4\u56DE\u5F02\u5E38\uFF09\u3002" };
-      this.registerThread(threadId, cwd);
+      this.registerThread(threadId, cwd, "live", effective);
       return { ok: true, threadId };
     } catch (error62) {
       return { ok: false, message: "\u65B0\u5EFA Codex \u7EBF\u7A0B\u5931\u8D25\uFF1A" + String(error62?.message ?? error62).slice(0, 160) };
@@ -42896,6 +43365,24 @@ var CodexTransport = class {
     return this.conn.connected ? { ok: true, queued: true, message: running ? "Codex \u56DE\u5408\u8FD0\u884C\u4E2D\uFF0C\u6D88\u606F\u5DF2\u5165\u5408\u5E76\u6876\uFF08\u56DE\u5408\u7ED3\u675F\u6216\u6700\u957F " + Math.round(maxWaitMs / 1e3) + "s \u540E\u4E00\u6761 steer \u6295\u51FA\uFF09" : "\u5DF2\u5165\u5408\u5E76\u6876\uFF08" + this.idleBatchMs + "ms \u7A97\u53E3\uFF09" } : { ok: true, queued: true, message: "Codex \u8FDE\u63A5\u65AD\u5F00\uFF0C\u6D88\u606F\u5DF2\u4FDD\u7559\u5728\u5408\u5E76\u6876\uFF0C\u91CD\u8FDE\u540E\u81EA\u52A8\u8865\u6295\uFF08\u4E0D\u4E22\u5F03\uFF09" };
   }
   /**
+   * turn/start 的每 turn 策略载荷（205）：model + sandboxPolicy + approvalPolicy 全带上。
+   * 取自 ThreadState.policy —— 改策略后**下一 turn 生效**；正在跑的 turn 不会被改写。
+   */
+  turnStartParams(state, threadId, text2) {
+    const policy = state?.policy ?? {};
+    const cwd = state?.cwd ?? "";
+    const params = {
+      threadId,
+      input: [{ type: "text", text: text2 }],
+      sandboxPolicy: sandboxPolicyPayload(policy, cwd),
+      approvalPolicy: policy.approvalPolicy ?? DEFAULT_CODEX_POLICY.approvalPolicy,
+      effort: String(policy.effort ?? "").trim() || DEFAULT_CODEX_EFFORT
+    };
+    const model2 = String(policy.model ?? "").trim();
+    if (model2 !== "") params.model = model2;
+    return params;
+  }
+  /**
    * 合并 flush：运行中 → 一条 turn/steer；空闲 → turn/start。失败按 204 分类处置：
    * 永久 → 停用清桶；桌面占用 → 停自动重试（消息保留）；暂时 → 有界退避重试，超限转永久。
    */
@@ -42927,11 +43414,11 @@ var CodexTransport = class {
         } catch (error62) {
           const message = String(error62?.message ?? error62);
           if (/turn|expected|not.*running|no.*active/i.test(message)) {
-            await this.conn.request("turn/start", { threadId: bucket.threadId, input: [{ type: "text", text: text2 }] }, 6e4);
+            await this.conn.request("turn/start", this.turnStartParams(state, bucket.threadId, text2), 6e4);
           } else throw error62;
         }
       } else {
-        await this.conn.request("turn/start", { threadId: bucket.threadId, input: [{ type: "text", text: text2 }] }, 6e4);
+        await this.conn.request("turn/start", this.turnStartParams(state, bucket.threadId, text2), 6e4);
       }
       const recovered = bucket.blocked === true;
       bucket.blocked = false;
@@ -43147,13 +43634,13 @@ var CodexTransport = class {
 // src/codex/start.ts
 function startCodex(input2) {
   const probe = {};
-  const base = path25.join(input2.dshHome, "storages", "dsh-remote-dafeiyu", "codex");
-  const ownDir = path25.join(base, "server");
-  const standardSocket = path25.join(os4.homedir(), ".codex", "app-server-control", "app-server-control.sock");
+  const base = path26.join(input2.dshHome, "storages", "dsh-remote-dafeiyu", "codex");
+  const ownDir = path26.join(base, "server");
+  const standardSocket = path26.join(os4.homedir(), ".codex", "app-server-control", "app-server-control.sock");
   const connection = new CodexConnection({
     exePath: input2.exePath ?? (() => resolveCodexExe(input2.spawn)),
     socketPath: standardSocket,
-    ...input2.noOwnServer === true ? {} : { ownServer: { dir: ownDir, socketPath: path25.join(ownDir, "app-server.sock") } },
+    ...input2.noOwnServer === true ? {} : { ownServer: { dir: ownDir, socketPath: path26.join(ownDir, "app-server.sock") } },
     ...input2.spawn === void 0 ? {} : { spawn: input2.spawn },
     ...input2.createWebSocket === void 0 ? {} : { createWebSocket: input2.createWebSocket },
     ...input2.schedule === void 0 ? {} : { schedule: input2.schedule },
@@ -43182,7 +43669,7 @@ function startCodex(input2) {
     connection,
     transport,
     getGroups: input2.getGroups,
-    overflowDir: path25.join(input2.dshHome, "storages", "dsh-remote-dafeiyu", "groups", "codex-overflow"),
+    overflowDir: path26.join(input2.dshHome, "storages", "dsh-remote-dafeiyu", "groups", "codex-overflow"),
     log: input2.log
   });
   connection.start();
@@ -43204,7 +43691,7 @@ function startCodex(input2) {
 }
 
 // src/websearch/start.ts
-import path29 from "node:path";
+import path30 from "node:path";
 
 // src/websearch/extra.ts
 var KESEN_INDEX_URL = "https://kesen.realtimerendering.com/";
@@ -43343,12 +43830,12 @@ function parseGrepAppHits(json13, limit) {
     const record2 = asRecord(item);
     if (record2 === void 0) continue;
     const repo = rawOf(record2.repo);
-    const path43 = rawOf(record2.path);
-    if (repo === "" && path43 === "") continue;
+    const path44 = rawOf(record2.path);
+    if (repo === "" && path44 === "") continue;
     const content = asRecord(record2.content);
     const snippet = asText(content === void 0 ? void 0 : content.snippet);
     const parsed = parseGrepSnippet(snippet);
-    hits.push({ repo, path: path43, line: parsed.line, code: parsed.code });
+    hits.push({ repo, path: path44, line: parsed.line, code: parsed.code });
     if (hits.length >= limit) break;
   }
   return { hits, total };
@@ -44715,13 +45202,13 @@ function buildWebsearchTools(deps) {
 // src/websearch/webai/service.ts
 import fs8 from "node:fs";
 import os5 from "node:os";
-import path27 from "node:path";
+import path28 from "node:path";
 
 // src/websearch/webai/driver.ts
 import { spawn as spawn2, execFileSync } from "node:child_process";
 import http from "node:http";
 import net from "node:net";
-import path26 from "node:path";
+import path27 from "node:path";
 import { existsSync as existsSync4, mkdirSync as mkdirSync10, writeFileSync as writeFileSync6 } from "node:fs";
 
 // src/websearch/webai/types.ts
@@ -45059,7 +45546,7 @@ async function launchWebAiBrowser(options) {
   };
 }
 function profileName(profileDir) {
-  return path26.basename(profileDir);
+  return path27.basename(profileDir);
 }
 
 // src/websearch/webai/site.ts
@@ -45380,16 +45867,16 @@ var SAMPLE_MS = 600;
 var MAX_QUEUE = 2;
 var wait3 = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function webvisionRoot(dshHome) {
-  return path27.join(dshHome, "storages", "dsh-remote-dafeiyu", "webvision");
+  return path28.join(dshHome, "storages", "dsh-remote-dafeiyu", "webvision");
 }
 function resolveProfileDir(profileRoot, env = process.env) {
   const explicit = String(profileRoot ?? "").trim();
   if (explicit !== "") {
-    return path27.basename(explicit) === DOUBAO_WEB_AI.id ? explicit : path27.join(explicit, DOUBAO_WEB_AI.id);
+    return path28.basename(explicit) === DOUBAO_WEB_AI.id ? explicit : path28.join(explicit, DOUBAO_WEB_AI.id);
   }
   const home = resolveDshHome(env);
-  const root = home === "" ? path27.join(os5.homedir(), ".dsh") : home;
-  return path27.join(webvisionRoot(root), DOUBAO_WEB_AI.id);
+  const root = home === "" ? path28.join(os5.homedir(), ".dsh") : home;
+  return path28.join(webvisionRoot(root), DOUBAO_WEB_AI.id);
 }
 function buildSearchResult(input2) {
   const clipped = clipText(input2.answer, input2.maxChars);
@@ -45526,7 +46013,7 @@ function createWebAiService(deps = {}) {
       }
       const answer = state.text.trim();
       if (answer === "") {
-        const shot = path27.join(os5.tmpdir(), "dafeiyu-webai-" + Date.now() + ".png");
+        const shot = path28.join(os5.tmpdir(), "dafeiyu-webai-" + Date.now() + ".png");
         await client.screenshot(shot);
         throw new WebAiError(
           spec.label + "\u6CA1\u6709\u8FD4\u56DE\u53EF\u8BFB\u7684\u56DE\u7B54\uFF08\u7B49\u4E86 " + Math.round((Date.now() - startedAt) / 1e3) + " \u79D2\uFF09\uFF1A\u53EF\u80FD\u6CA1\u767B\u5F55\u3001\u88AB\u98CE\u63A7\uFF0C\u6216\u524D\u7AEF\u6539\u7248\u4E86\u3002\u622A\u56FE\uFF1A" + shot,
@@ -45612,10 +46099,10 @@ function createWebAiService(deps = {}) {
 
 // src/websearch/skill.ts
 import { existsSync as existsSync5, readFileSync as readFileSync9 } from "node:fs";
-import path28 from "node:path";
+import path29 from "node:path";
 function readWebsearchSkillBody(skillDir) {
   try {
-    const file2 = path28.join(skillDir, "SKILL.md");
+    const file2 = path29.join(skillDir, "SKILL.md");
     if (existsSync5(file2)) {
       const text2 = readFileSync9(file2, "utf8");
       if (text2.trim() !== "") return text2;
@@ -45852,7 +46339,7 @@ function websearchHandlers(deps) {
 // src/websearch/start.ts
 function startWebsearch(ctx, input2) {
   const probe = {};
-  const skillDir = path29.join(input2.packageRoot, "assets", "skills", "dafeiyu-websearch");
+  const skillDir = path30.join(input2.packageRoot, "assets", "skills", "dafeiyu-websearch");
   const configFile2 = input2.userConfigFile ?? resolveUserConfigFile(DEFAULT_CONFIG.statusFile);
   const now = input2.now ?? (() => Date.now());
   let toolsRegistered = false;
@@ -45888,7 +46375,7 @@ function startWebsearch(ctx, input2) {
     try {
       webAi = createWebAiService({
         log: input2.log,
-        profileRoot: path29.join(home, "storages", "dsh-remote-dafeiyu", "webvision")
+        profileRoot: path30.join(home, "storages", "dsh-remote-dafeiyu", "webvision")
       });
       probe.webai = "ready";
       return webAi;
@@ -46091,7 +46578,7 @@ function startWebsearch(ctx, input2) {
 
 // src/request/start.ts
 import { existsSync as existsSync6, mkdirSync as mkdirSync12, readFileSync as readFileSync12, writeFileSync as writeFileSync8 } from "node:fs";
-import path32 from "node:path";
+import path33 from "node:path";
 
 // src/request/merge.ts
 var CONFLICT_PRIORITY = [
@@ -46441,7 +46928,7 @@ function checkResearch(raw) {
 
 // src/request/store.ts
 import { mkdirSync as mkdirSync11, readFileSync as readFileSync10, writeFileSync as writeFileSync7 } from "node:fs";
-import path30 from "node:path";
+import path31 from "node:path";
 var DEFAULT_REQUEST_CONFIG = {
   executor: "agent",
   model: "",
@@ -46478,7 +46965,7 @@ function normalizeRequestConfig(input2) {
   };
 }
 function requestConfigFile(dshHome) {
-  return path30.join(dshHome, "storages", "dsh-remote-dafeiyu", "request-config.json");
+  return path31.join(dshHome, "storages", "dsh-remote-dafeiyu", "request-config.json");
 }
 function loadRequestConfig(file2) {
   try {
@@ -46488,7 +46975,7 @@ function loadRequestConfig(file2) {
   }
 }
 function saveRequestConfig(file2, config2) {
-  mkdirSync11(path30.dirname(file2), { recursive: true });
+  mkdirSync11(path31.dirname(file2), { recursive: true });
   writeFileSync7(file2, JSON.stringify(config2, null, 2) + "\n", "utf8");
 }
 
@@ -46821,7 +47308,7 @@ function buildRequestTools(deps) {
 
 // src/request/skill.ts
 import { readFileSync as readFileSync11 } from "node:fs";
-import path31 from "node:path";
+import path32 from "node:path";
 var SKILL_DIR_NAME = "dafeiyu-request";
 var FALLBACK = [
   "# \u80A5\u9C7C\u5199\u9700\u6C42",
@@ -46832,7 +47319,7 @@ var FALLBACK = [
 ].join("\n");
 function readRequestSkillBody(packageRoot2) {
   try {
-    const file2 = path31.join(packageRoot2, "assets", "skills", SKILL_DIR_NAME, "SKILL.md");
+    const file2 = path32.join(packageRoot2, "assets", "skills", SKILL_DIR_NAME, "SKILL.md");
     const text2 = readFileSync11(file2, "utf8").trim();
     return text2 === "" ? FALLBACK : text2;
   } catch {
@@ -47031,7 +47518,7 @@ function startRequest(ctx, input2) {
     }
   };
   const save = (filePath, content) => {
-    mkdirSync12(path32.dirname(filePath), { recursive: true });
+    mkdirSync12(path33.dirname(filePath), { recursive: true });
     writeFileSync8(filePath, content, "utf8");
   };
   const readRef = (filePath) => {
@@ -47286,8 +47773,8 @@ function startRequest(ctx, input2) {
 
 // src/wechatide-probe/guide.ts
 import { existsSync as existsSync7, readFileSync as readFileSync13 } from "node:fs";
-import path33 from "node:path";
-var WECHATIDE_PROBE_GUIDE_RELATIVE = path33.join("assets", "wechatide-probe", "\u7528\u6CD5.md");
+import path34 from "node:path";
+var WECHATIDE_PROBE_GUIDE_RELATIVE = path34.join("assets", "wechatide-probe", "\u7528\u6CD5.md");
 var WECHATIDE_PROBE_GUIDE_FALLBACK = [
   "# wechatide-probe\uFF08\u515C\u5E95\u8BF4\u660E\uFF09",
   "",
@@ -47301,7 +47788,7 @@ var WECHATIDE_PROBE_GUIDE_FALLBACK = [
 ].join("\n");
 function readWechatIdeGuideBody(assetsRoot) {
   try {
-    const file2 = path33.join(assetsRoot, WECHATIDE_PROBE_GUIDE_RELATIVE);
+    const file2 = path34.join(assetsRoot, WECHATIDE_PROBE_GUIDE_RELATIVE);
     if (existsSync7(file2)) {
       const text2 = readFileSync13(file2, "utf8");
       if (text2.trim() !== "") return text2;
@@ -47788,7 +48275,7 @@ function createWechatIdePort(options = {}) {
 // src/relayhost/start.ts
 import { mkdirSync as mkdirSync14, readFileSync as readFileSync15, writeFileSync as writeFileSync10 } from "node:fs";
 import os7 from "node:os";
-import path35 from "node:path";
+import path36 from "node:path";
 
 // src/relayhost/routes.ts
 var RELAYHOST_STATUS_ROUTE = "/api/dsh-remote-dafeiyu/relayhost/status";
@@ -47966,7 +48453,7 @@ import { spawn as spawn4 } from "node:child_process";
 import { existsSync as existsSync8, mkdirSync as mkdirSync13, readFileSync as readFileSync14, renameSync as renameSync2, rmSync, statSync as statSync3, writeFileSync as writeFileSync9 } from "node:fs";
 import { request as httpRequest } from "node:http";
 import os6 from "node:os";
-import path34 from "node:path";
+import path35 from "node:path";
 var RELAY_BUNDLE_VERSION = "0.5.4";
 var RELAY_BUNDLE_URL = "https://github.com/dsh-remote/relay/releases/download/v0.5.4/main.js";
 var RELAY_BUNDLE_SHA256 = "84111d39e7fdcc55dd77f3c4cc92c583897b2f1a260002cd91cd8e389a8addd1";
@@ -48141,7 +48628,7 @@ function createRelayHost(deps) {
   const version2 = (deps.bundle?.version ?? "").trim() || RELAY_BUNDLE_VERSION;
   const bundleUrl = (deps.bundle?.url ?? "").trim() || RELAY_BUNDLE_URL;
   const expectedSha = ((deps.bundle?.sha256 ?? "").trim() || RELAY_BUNDLE_SHA256).toLowerCase();
-  const bundleFile = path34.join(deps.dir, `relay-${version2}.mjs`);
+  const bundleFile = path35.join(deps.dir, `relay-${version2}.mjs`);
   const markerFile = bundleFile + RELAY_MARKER_SUFFIX;
   let child;
   let starting = false;
@@ -48421,8 +48908,8 @@ function pickLanAddress() {
 }
 function startRelayHost(ctx, input2) {
   const probe = {};
-  const dir = path35.join(input2.dshHome, "storages", "dsh-remote-dafeiyu", "relayhost");
-  const autostartFile = path35.join(dir, "autostart.json");
+  const dir = path36.join(input2.dshHome, "storages", "dsh-remote-dafeiyu", "relayhost");
+  const autostartFile = path36.join(dir, "autostart.json");
   const readAutostart = () => {
     try {
       const parsed = JSON.parse(readFileSync15(autostartFile, "utf8"));
@@ -48583,17 +49070,17 @@ function startRelayHost(ctx, input2) {
 
 // src/skills/install.ts
 import { cpSync, existsSync as existsSync9, mkdirSync as mkdirSync15, readFileSync as readFileSync16, readdirSync as readdirSync5, rmSync as rmSync2, statSync as statSync4, writeFileSync as writeFileSync11 } from "node:fs";
-import path36 from "node:path";
+import path37 from "node:path";
 import { fileURLToPath } from "node:url";
 var SKILL_VERSION_FILE = ".dafeiyu-skill-version";
 function packageRoot() {
   try {
-    let candidate = path36.dirname(fileURLToPath(import.meta.url));
+    let candidate = path37.dirname(fileURLToPath(import.meta.url));
     for (let depth = 0; depth < 5; depth += 1) {
-      if (existsSync9(path36.join(candidate, "package.json")) && existsSync9(path36.join(candidate, "assets", "skills"))) {
+      if (existsSync9(path37.join(candidate, "package.json")) && existsSync9(path37.join(candidate, "assets", "skills"))) {
         return candidate;
       }
-      const parent = path36.dirname(candidate);
+      const parent = path37.dirname(candidate);
       if (parent === candidate) break;
       candidate = parent;
     }
@@ -48603,7 +49090,7 @@ function packageRoot() {
 }
 function packageVersion() {
   try {
-    const raw = readFileSync16(path36.join(packageRoot(), "package.json"), "utf8");
+    const raw = readFileSync16(path37.join(packageRoot(), "package.json"), "utf8");
     const parsed = JSON.parse(raw);
     return typeof parsed.version === "string" ? parsed.version : "unknown";
   } catch {
@@ -48614,7 +49101,7 @@ function fingerprint(dir) {
   const walk2 = (base, rel) => {
     let entries;
     try {
-      entries = readdirSync5(path36.join(base, rel), { withFileTypes: true });
+      entries = readdirSync5(path37.join(base, rel), { withFileTypes: true });
     } catch {
       return [];
     }
@@ -48624,7 +49111,7 @@ function fingerprint(dir) {
       if (entry.isDirectory()) out.push(...walk2(base, childRel));
       else {
         try {
-          out.push(`${childRel}:${statSync4(path36.join(base, childRel)).size}`);
+          out.push(`${childRel}:${statSync4(path37.join(base, childRel)).size}`);
         } catch {
           out.push(`${childRel}:?`);
         }
@@ -48637,18 +49124,18 @@ function fingerprint(dir) {
 function installBundledSkills(deps) {
   let entries;
   try {
-    entries = readdirSync5(deps.assetsRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => ({ name: entry.name, dir: path36.join(deps.assetsRoot, entry.name) })).filter((entry) => existsSync9(path36.join(entry.dir, "SKILL.md")));
+    entries = readdirSync5(deps.assetsRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => ({ name: entry.name, dir: path37.join(deps.assetsRoot, entry.name) })).filter((entry) => existsSync9(path37.join(entry.dir, "SKILL.md")));
   } catch (error62) {
     return { ok: false, installed: [], reason: `missing-asset: ${String(error62?.message ?? error62)}` };
   }
   if (entries.length === 0) return { ok: false, installed: [], reason: `no-skill-under: ${deps.assetsRoot}` };
   const installed = [];
   for (const entry of entries) {
-    const target = path36.join(deps.dshHome, "skills", entry.name);
-    const stamp = path36.join(target, SKILL_VERSION_FILE);
+    const target = path37.join(deps.dshHome, "skills", entry.name);
+    const stamp = path37.join(target, SKILL_VERSION_FILE);
     try {
       if (existsSync9(stamp) && fingerprint(entry.dir) === fingerprint(target)) continue;
-      mkdirSync15(path36.dirname(target), { recursive: true });
+      mkdirSync15(path37.dirname(target), { recursive: true });
       if (existsSync9(target)) rmSync2(target, { recursive: true, force: true });
       cpSync(entry.dir, target, { recursive: true });
       writeFileSync11(stamp, `${deps.version}
@@ -48669,7 +49156,7 @@ function installPackagedSkills(deps) {
   try {
     return installBundledSkills({
       dshHome: deps.dshHome,
-      assetsRoot: path36.join(packageRoot(), "assets", "skills"),
+      assetsRoot: path37.join(packageRoot(), "assets", "skills"),
       version: packageVersion(),
       log: deps.log
     });
@@ -48681,7 +49168,7 @@ function installPackagedSkills(deps) {
 // src/extensions/service.ts
 import { spawn as spawn5 } from "node:child_process";
 import { existsSync as existsSync10, readFileSync as readFileSync17, renameSync as renameSync3, unlinkSync as unlinkSync2, writeFileSync as writeFileSync12 } from "node:fs";
-import path37 from "node:path";
+import path38 from "node:path";
 
 // src/extensions/registry.ts
 var EXTENSIONS = [
@@ -48864,7 +49351,7 @@ var nodeFs = {
   unlinkSync: (file2) => unlinkSync2(file2)
 };
 function profilePackageFile(profileDir) {
-  return path37.join(profileDir, "package.json");
+  return path38.join(profileDir, "package.json");
 }
 function asRecord6(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
@@ -48897,7 +49384,7 @@ function dependenciesOf(doc) {
   return asRecord6(doc.dependencies);
 }
 function installedPackageFile(profileDir, packageName) {
-  return path37.join(profileDir, "node_modules", ...packageName.split("/"), "package.json");
+  return path38.join(profileDir, "node_modules", ...packageName.split("/"), "package.json");
 }
 function readInstalledVersion(profileDir, spec, fs9) {
   const file2 = installedPackageFile(profileDir, spec.packageName);
@@ -49069,7 +49556,7 @@ function pnpmInstallArgs(pnpmScript) {
 }
 function resolveRuntimeDir(env = process.env, options = {}) {
   const exists = options.exists ?? existsSync10;
-  const hasPnpm = (dir) => exists(path37.join(dir, "dependencies", "pnpm", "bin", "pnpm.mjs"));
+  const hasPnpm = (dir) => exists(path38.join(dir, "dependencies", "pnpm", "bin", "pnpm.mjs"));
   const candidates = [];
   const explicit = (env.DSH_RUNTIME_DIR ?? "").trim();
   if (explicit !== "") candidates.push(explicit);
@@ -49077,17 +49564,17 @@ function resolveRuntimeDir(env = process.env, options = {}) {
   if (installDir !== "") {
     let current = installDir;
     for (let depth = 0; depth < 8; depth += 1) {
-      const parent = path37.dirname(current);
+      const parent = path38.dirname(current);
       if (parent === current) break;
       current = parent;
-      if (path37.basename(current).toLowerCase() === "resources") {
-        candidates.push(path37.join(current, "runtime", "primary-runtime"), path37.join(current, "runtime"));
+      if (path38.basename(current).toLowerCase() === "resources") {
+        candidates.push(path38.join(current, "runtime", "primary-runtime"), path38.join(current, "runtime"));
         break;
       }
     }
   }
   const resources = (options.resourcesPath ?? process.resourcesPath ?? "").trim();
-  if (resources !== "") candidates.push(path37.join(resources, "runtime", "primary-runtime"), path37.join(resources, "runtime"));
+  if (resources !== "") candidates.push(path38.join(resources, "runtime", "primary-runtime"), path38.join(resources, "runtime"));
   for (const dir of candidates) if (hasPnpm(dir)) return dir;
   return void 0;
 }
@@ -49105,8 +49592,8 @@ function runPnpmInstall(input2) {
   if (runtimeDir === void 0) {
     return Promise.resolve({ ok: false, message: "\u627E\u4E0D\u5230\u5BBF\u4E3B\u81EA\u5E26\u7684 pnpm\uFF08\u8FD0\u884C\u65F6\u76EE\u5F55\u672A\u5B9A\u4F4D\uFF09\uFF0C\u6CA1\u6CD5\u5B89\u88C5\uFF1B\u8BF7\u7528\u684C\u9762\u7248\u5B89\u88C5\u5668\u91CD\u88C5\u540E\u518D\u8BD5" });
   }
-  const pnpmScript = path37.join(runtimeDir, "dependencies", "pnpm", "bin", "pnpm.mjs");
-  const nodeExe = path37.join(runtimeDir, "dependencies", "node", "bin", process.platform === "win32" ? "node.exe" : "node");
+  const pnpmScript = path38.join(runtimeDir, "dependencies", "pnpm", "bin", "pnpm.mjs");
+  const nodeExe = path38.join(runtimeDir, "dependencies", "node", "bin", process.platform === "win32" ? "node.exe" : "node");
   const useBundledNode = existsSync10(nodeExe);
   const command = useBundledNode ? nodeExe : process.execPath;
   const env = useBundledNode ? { ...process.env } : { ...process.env, ELECTRON_RUN_AS_NODE: "1" };
@@ -49246,7 +49733,7 @@ function resolveProfileDir2(env = process.env, dshHome) {
   const explicit = (env.DSH_PROFILE_DIR ?? "").trim();
   if (explicit !== "") return explicit;
   const profile = (env.DSH_PROFILE ?? "").trim() || "desktop";
-  return path37.join(dshHome, "profiles", profile);
+  return path38.join(dshHome, "profiles", profile);
 }
 
 // src/extensions/routes.ts
@@ -49908,11 +50395,11 @@ function startMemory(ctx, deps) {
 
 // src/backup/service.ts
 import { existsSync as existsSync13, mkdirSync as mkdirSync17, readdirSync as readdirSync7, readFileSync as readFileSync20, renameSync as renameSync4, rmSync as rmSync4, statSync as statSync6, writeFileSync as writeFileSync14 } from "node:fs";
-import path40 from "node:path";
+import path41 from "node:path";
 
 // src/backup/config.ts
 import { existsSync as existsSync11, readFileSync as readFileSync18 } from "node:fs";
-import path38 from "node:path";
+import path39 from "node:path";
 var DEFAULT_BACKUP_CONFIG = {
   enabled: false,
   repoUrl: "",
@@ -49924,19 +50411,19 @@ var DEFAULT_BACKUP_CONFIG = {
   restoreBackupSuffix: "before-restore"
 };
 function backupDir(dshHome) {
-  return path38.join(dshHome, "dsh-backup-git");
+  return path39.join(dshHome, "dsh-backup-git");
 }
 function configFile(dshHome) {
-  return path38.join(backupDir(dshHome), "config.json");
+  return path39.join(backupDir(dshHome), "config.json");
 }
 function credentialFile(dshHome) {
-  return path38.join(backupDir(dshHome), "credential.json");
+  return path39.join(backupDir(dshHome), "credential.json");
 }
 function statusFile(dshHome) {
-  return path38.join(backupDir(dshHome), "status.json");
+  return path39.join(backupDir(dshHome), "status.json");
 }
 function workDir(dshHome) {
-  return path38.join(backupDir(dshHome), "work");
+  return path39.join(backupDir(dshHome), "work");
 }
 function readBackupConfig(dshHome) {
   const file2 = configFile(dshHome);
@@ -50173,16 +50660,16 @@ import { createHash as createHash7 } from "node:crypto";
 import { existsSync as existsSync12, readdirSync as readdirSync6, readFileSync as readFileSync19, statSync as statSync5 } from "node:fs";
 import { chmod, copyFile, mkdir, readFile, readdir, rename, rm, stat as stat2, writeFile } from "node:fs/promises";
 import { hostname as hostname3 } from "node:os";
-import path39 from "node:path";
+import path40 from "node:path";
 function scanSessions(sessionsRoot) {
   const entries = [];
   for (const slug of safeDirs(sessionsRoot)) {
-    const slugDir = path39.join(sessionsRoot, slug);
+    const slugDir = path40.join(sessionsRoot, slug);
     for (const dirName of safeDirs(slugDir)) {
-      const sessionDir = path39.join(slugDir, dirName);
+      const sessionDir = path40.join(slugDir, dirName);
       for (const fileName of safeFiles(sessionDir)) {
         if (!isSessionFile(fileName)) continue;
-        const file2 = path39.join(sessionDir, fileName);
+        const file2 = path40.join(sessionDir, fileName);
         let stat3;
         try {
           stat3 = statSync5(file2);
@@ -50194,7 +50681,7 @@ function scanSessions(sessionsRoot) {
           dirName,
           fileName,
           file: file2,
-          relPath: path39.posix.join(slug, dirName, fileName),
+          relPath: path40.posix.join(slug, dirName, fileName),
           mtimeMs: stat3.mtimeMs,
           size: stat3.size
         });
@@ -50243,11 +50730,11 @@ function classify(input2) {
   return { hot: [...hot, ...revived], cooling, resting, revived };
 }
 async function buildHotTree(input2) {
-  const staging = path39.join(input2.stagingDir, "latest");
+  const staging = path40.join(input2.stagingDir, "latest");
   await resetDir(staging);
   const sessionList = [];
   for (const entry of input2.hot) {
-    const target = path39.join(staging, "sessions", entry.relPath);
+    const target = path40.join(staging, "sessions", entry.relPath);
     await copyFileFresh(entry.file, target);
     sessionList.push({
       key: sessionKey(entry),
@@ -50256,20 +50743,20 @@ async function buildHotTree(input2) {
       sha256: await sha256Of(entry.file)
     });
   }
-  const storages = await copyFlat(input2.storagesDir, path39.join(staging, "storages"));
+  const storages = await copyFlat(input2.storagesDir, path40.join(staging, "storages"));
   const profiles = [];
   if (input2.profileDir !== "") {
-    const target = path39.join(staging, "profiles", path39.basename(input2.profileDir));
+    const target = path40.join(staging, "profiles", path40.basename(input2.profileDir));
     for (const name2 of ["package.json", "cordis.patch.yml", "cordis.yml", "pnpm-workspace.yaml"]) {
-      const source = path39.join(input2.profileDir, name2);
+      const source = path40.join(input2.profileDir, name2);
       if (!existsSync12(source)) continue;
-      await copyFileFresh(source, path39.join(target, name2));
+      await copyFileFresh(source, path40.join(target, name2));
       profiles.push(name2);
     }
   }
   let attachments = null;
   if (input2.includeAttachments) {
-    const counted = await copyTree(input2.attachmentsDir, path39.join(staging, "attachments"));
+    const counted = await copyTree(input2.attachmentsDir, path40.join(staging, "attachments"));
     if (counted.count > 0) attachments = counted;
   }
   const newestMtime = input2.hot.reduce((max, entry) => Math.max(max, entry.mtimeMs), 0);
@@ -50285,17 +50772,17 @@ async function buildHotTree(input2) {
     profiles,
     attachments
   };
-  await writeFile(path39.join(staging, "MANIFEST.json"), `${JSON.stringify(manifest, null, 2)}
+  await writeFile(path40.join(staging, "MANIFEST.json"), `${JSON.stringify(manifest, null, 2)}
 `, "utf8");
   return manifest;
 }
 async function buildArchiveTree(stagingDir, cooling) {
-  const root = path39.join(stagingDir, "archive");
+  const root = path40.join(stagingDir, "archive");
   let written = 0;
   let bytes = 0;
   const keys = [];
   for (const entry of cooling) {
-    const target = path39.join(root, entry.relPath);
+    const target = path40.join(root, entry.relPath);
     if (existsSync12(target)) continue;
     await copyFileFresh(entry.file, target);
     written += 1;
@@ -50341,7 +50828,7 @@ async function stripReadOnly(dir) {
     return;
   }
   for (const entry of entries) {
-    const full = path39.join(dir, entry.name);
+    const full = path40.join(dir, entry.name);
     if (entry.isDirectory()) {
       await stripReadOnly(full);
       await chmod(full, 493).catch(() => void 0);
@@ -50352,7 +50839,7 @@ async function stripReadOnly(dir) {
   }
 }
 async function copyFileFresh(source, target) {
-  await mkdir(path39.dirname(target), { recursive: true });
+  await mkdir(path40.dirname(target), { recursive: true });
   if (existsSync12(target)) {
     await chmod(target, 420).catch(() => void 0);
     await rm(target, { force: true }).catch(() => void 0);
@@ -50365,7 +50852,7 @@ async function copyFlat(sourceDir, targetDir) {
   const names = [];
   for (const name2 of safeFiles(sourceDir)) {
     if (!/\.json$/.test(name2)) continue;
-    await copyFileFresh(path39.join(sourceDir, name2), path39.join(targetDir, name2));
+    await copyFileFresh(path40.join(sourceDir, name2), path40.join(targetDir, name2));
     names.push(name2);
   }
   return names;
@@ -50378,8 +50865,8 @@ async function copyTree(sourceDir, targetDir) {
 }
 async function walk(sourceDir, targetDir, total) {
   for (const entry of await readdir(sourceDir, { withFileTypes: true })) {
-    const source = path39.join(sourceDir, entry.name);
-    const target = path39.join(targetDir, entry.name);
+    const source = path40.join(sourceDir, entry.name);
+    const target = path40.join(targetDir, entry.name);
     if (entry.isDirectory()) {
       await walk(source, target, total);
       continue;
@@ -50414,8 +50901,8 @@ function findProfileDir(profilesRoot, packageNames) {
   if (!existsSync12(profilesRoot)) return "";
   let best = { dir: "", mtimeMs: 0 };
   for (const name2 of safeDirs(profilesRoot)) {
-    const dir = path39.join(profilesRoot, name2);
-    const manifest = path39.join(dir, "package.json");
+    const dir = path40.join(profilesRoot, name2);
+    const manifest = path40.join(dir, "package.json");
     if (!existsSync12(manifest)) continue;
     try {
       const parsed = JSON.parse(readFileSync19(manifest, "utf8"));
@@ -50667,13 +51154,13 @@ var BackupService = class {
     return {
       base,
       work: workDir(this.deps.dshHome),
-      staging: path40.join(base, "staging"),
-      hotRepo: path40.join(workDir(this.deps.dshHome), "hot"),
-      archiveRepo: path40.join(workDir(this.deps.dshHome), "archive"),
-      sessionsRoot: path40.join(this.deps.dshHome, "sessions"),
-      storagesDir: path40.join(this.deps.dshHome, "storages"),
-      profilesRoot: path40.join(this.deps.dshHome, "profiles"),
-      attachmentsDir: path40.join(this.deps.dshHome, "attachments")
+      staging: path41.join(base, "staging"),
+      hotRepo: path41.join(workDir(this.deps.dshHome), "hot"),
+      archiveRepo: path41.join(workDir(this.deps.dshHome), "archive"),
+      sessionsRoot: path41.join(this.deps.dshHome, "sessions"),
+      storagesDir: path41.join(this.deps.dshHome, "storages"),
+      profilesRoot: path41.join(this.deps.dshHome, "profiles"),
+      attachmentsDir: path41.join(this.deps.dshHome, "attachments")
     };
   }
   /**
@@ -50696,7 +51183,7 @@ var BackupService = class {
   }
   async prepareRepo(repo) {
     mkdirSync17(repo, { recursive: true });
-    if (!existsSync13(path40.join(repo, ".git"))) {
+    if (!existsSync13(path41.join(repo, ".git"))) {
       await runGitAsync(["init", "-q"], { cwd: repo, env: this.gitEnv() });
       await runGitAsync(["config", "user.name", "dsh-backup"], { cwd: repo, env: this.gitEnv() });
       await runGitAsync(["config", "user.email", "dsh-backup@localhost"], { cwd: repo, env: this.gitEnv() });
@@ -50716,7 +51203,7 @@ var BackupService = class {
     if (tracked.code !== 0) return { ok: false, reason: briefGitError(tracked), commit: "" };
     const keep = new Set(tracked.stdout.split("\n").map((line) => line.trim()).filter((line) => line !== ""));
     clearExceptGit(repo);
-    const source = path40.join(this.layout().staging, branch === this.config.latestBranch ? "latest" : "archive");
+    const source = path41.join(this.layout().staging, branch === this.config.latestBranch ? "latest" : "archive");
     if (!existsSync13(source)) return { ok: false, reason: "\u6682\u5B58\u76EE\u5F55\u662F\u7A7A\u7684\uFF08\u8FD9\u4E00\u6B65\u4E0D\u8BE5\u5931\u8D25\uFF09", commit: "" };
     await copyTree(source, repo);
     const added = await runGitAsync(["add", "-A"], { cwd: repo, env: this.gitEnv() });
@@ -50762,11 +51249,11 @@ var BackupService = class {
     const base = backupDir(this.deps.dshHome);
     mkdirSync17(base, { recursive: true });
     if (process.platform === "win32") {
-      const file3 = path40.join(base, "askpass.cmd");
+      const file3 = path41.join(base, "askpass.cmd");
       if (!existsSync13(file3)) writeFileSync14(file3, "@echo off\r\n<NUL set /p =%DSH_BACKUP_TOKEN%\r\n", "utf8");
       return file3;
     }
-    const file2 = path40.join(base, "askpass.sh");
+    const file2 = path41.join(base, "askpass.sh");
     if (!existsSync13(file2)) {
       writeFileSync14(file2, '#!/bin/sh\nprintf "%s" "$DSH_BACKUP_TOKEN"\n', { encoding: "utf8", mode: 448 });
     }
@@ -50790,31 +51277,31 @@ var BackupService = class {
       await resetDir(staging);
       const latest = await this.fetchBranch(dirs.hotRepo, this.config.latestBranch);
       if (latest.code !== 0) return this.restoreDone(false, `\u62C9\u53D6\u5931\u8D25\uFF1A${briefGitError(latest)}`);
-      await copyTree(dirs.hotRepo, path40.join(staging, "latest"));
+      await copyTree(dirs.hotRepo, path41.join(staging, "latest"));
       const archiveRepoDir = dirs.archiveRepo;
       const archive = await this.fetchBranch(archiveRepoDir, this.config.archiveBranch);
       let archivedSessions = 0;
       if (archive.code === 0 && archive.stdout.trim() !== "") {
-        await copyTree(archiveRepoDir, path40.join(staging, "archive"));
-        archivedSessions = countSessionFiles(path40.join(staging, "archive"));
+        await copyTree(archiveRepoDir, path41.join(staging, "archive"));
+        archivedSessions = countSessionFiles(path41.join(staging, "archive"));
       }
       const stamp = new Date(this.now()).toISOString().replace(/[:.]/g, "-");
       const sessionsRoot = dirs.sessionsRoot;
-      const restoreLatest = path40.join(staging, "latest");
-      const restoredHot = existsSync13(path40.join(restoreLatest, "sessions")) ? countSessionFiles(path40.join(restoreLatest, "sessions")) : 0;
+      const restoreLatest = path41.join(staging, "latest");
+      const restoredHot = existsSync13(path41.join(restoreLatest, "sessions")) ? countSessionFiles(path41.join(restoreLatest, "sessions")) : 0;
       for (const name2 of ["sessions", "storages", "attachments"]) {
-        const target = path40.join(this.deps.dshHome, name2);
+        const target = path41.join(this.deps.dshHome, name2);
         if (existsSync13(target)) {
           renameSync4(target, `${target}.${this.config.restoreBackupSuffix}-${stamp}`);
         }
       }
-      await mergeTree(path40.join(restoreLatest, "sessions"), sessionsRoot);
-      await mergeTree(path40.join(restoreLatest, "storages"), path40.join(this.deps.dshHome, "storages"));
-      if (existsSync13(path40.join(restoreLatest, "attachments"))) {
-        await mergeTree(path40.join(restoreLatest, "attachments"), path40.join(this.deps.dshHome, "attachments"));
+      await mergeTree(path41.join(restoreLatest, "sessions"), sessionsRoot);
+      await mergeTree(path41.join(restoreLatest, "storages"), path41.join(this.deps.dshHome, "storages"));
+      if (existsSync13(path41.join(restoreLatest, "attachments"))) {
+        await mergeTree(path41.join(restoreLatest, "attachments"), path41.join(this.deps.dshHome, "attachments"));
       }
-      await mergeTree(path40.join(staging, "archive"), sessionsRoot);
-      const profiles = path40.join(restoreLatest, "profiles");
+      await mergeTree(path41.join(staging, "archive"), sessionsRoot);
+      const profiles = path41.join(restoreLatest, "profiles");
       if (existsSync13(profiles)) await mergeProfiles(profiles, dirs.profilesRoot);
       return this.restoreDone(
         true,
@@ -50851,15 +51338,15 @@ ${result2.stdout}`.toLowerCase();
 function clearExceptGit(repo) {
   for (const entry of readdirSync7(repo, { withFileTypes: true })) {
     if (entry.name === ".git") continue;
-    const target = path40.join(repo, entry.name);
+    const target = path41.join(repo, entry.name);
     rmSync4(target, { recursive: true, force: true });
   }
 }
 async function mergeTree(source, target) {
   if (!existsSync13(source)) return;
   for (const entry of readdirSync7(source, { withFileTypes: true })) {
-    const from = path40.join(source, entry.name);
-    const to = path40.join(target, entry.name);
+    const from = path41.join(source, entry.name);
+    const to = path41.join(target, entry.name);
     if (entry.isDirectory()) {
       mkdirSync17(to, { recursive: true });
       await mergeTree(from, to);
@@ -50875,12 +51362,12 @@ async function mergeProfiles(source, profilesRoot) {
   if (!existsSync13(profilesRoot)) return;
   for (const entry of readdirSync7(source, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
-    const from = path40.join(source, entry.name);
-    const to = path40.join(profilesRoot, entry.name);
+    const from = path41.join(source, entry.name);
+    const to = path41.join(profilesRoot, entry.name);
     if (!existsSync13(to)) continue;
     for (const file2 of readdirSync7(from, { withFileTypes: true })) {
       if (!file2.isFile()) continue;
-      await copyFileFresh(path40.join(from, file2.name), path40.join(to, file2.name));
+      await copyFileFresh(path41.join(from, file2.name), path41.join(to, file2.name));
     }
   }
 }
@@ -50894,7 +51381,7 @@ function countSessionFiles(root) {
       return;
     }
     for (const entry of entries) {
-      const full = path40.join(dir, entry.name);
+      const full = path41.join(dir, entry.name);
       if (entry.isDirectory()) walk2(full);
       else if (/^session.*\.jsonl(\.zstd)?$/.test(entry.name)) count += 1;
     }
@@ -50910,7 +51397,7 @@ function formatBytes(bytes) {
 
 // src/shell/claim-token.ts
 import { readFileSync as readFileSync21 } from "node:fs";
-import path41 from "node:path";
+import path42 from "node:path";
 var CLAIM_PATH = "/api/claim-token";
 var CLAIMED_TOKEN_PATTERN = /^[0-9a-f]{48}$/;
 var CLAIM_TIMEOUT_MS = 8e3;
@@ -50940,8 +51427,8 @@ function claimUrlFor(serverUrl) {
   return url2.toString();
 }
 function resolveHostTokenFile(statusFile2) {
-  const base = statusFile2 ? path41.dirname(statusFile2) : dataDir();
-  return path41.join(base, HOST_TOKEN_FILE);
+  const base = statusFile2 ? path42.dirname(statusFile2) : dataDir();
+  return path42.join(base, HOST_TOKEN_FILE);
 }
 function readStoredHostToken(file2, serverUrl, hostId, log) {
   if (!file2) return void 0;
@@ -50955,12 +51442,12 @@ function readStoredHostToken(file2, serverUrl, hostId, log) {
   try {
     parsed = JSON.parse(raw);
   } catch {
-    log?.("host-token file is not JSON, ignoring it", { file: path41.basename(file2) });
+    log?.("host-token file is not JSON, ignoring it", { file: path42.basename(file2) });
     return void 0;
   }
   const shape = storedSchema.safeParse(parsed);
   if (!shape.success) {
-    log?.("host-token file has an unknown shape, ignoring it", { file: path41.basename(file2) });
+    log?.("host-token file has an unknown shape, ignoring it", { file: path42.basename(file2) });
     return void 0;
   }
   if (shape.data.serverUrl !== serverUrl) {
@@ -50999,7 +51486,7 @@ function writeStoredHostToken(file2, entry, log) {
     hostId: entry.hostId
   };
   try {
-    ensureSecureDir(path41.dirname(file2));
+    ensureSecureDir(path42.dirname(file2));
     writeSecure(file2, JSON.stringify(body, null, 2) + "\n");
     return true;
   } catch (error62) {
@@ -51192,7 +51679,7 @@ function applyInner(ctx, injected, clock) {
   const config2 = readConfig(injected, process.env, userOverrides);
   const oneShot = createOneShotTimers(clock);
   const status = new StatusFile(config2.statusFile, clock);
-  const hostId = resolveHostId(config2.statusFile ? path42.dirname(config2.statusFile) : "", config2.hostId);
+  const hostId = resolveHostId(config2.statusFile ? path43.dirname(config2.statusFile) : "", config2.hostId);
   const hostTokenFile = resolveHostTokenFile(config2.statusFile);
   const envToken = (config2.hostTokenEnv ? process.env[config2.hostTokenEnv] ?? "" : "").trim();
   const patchToken = typeof injected?.hostToken === "string" ? injected.hostToken.trim() : "";
@@ -51215,7 +51702,7 @@ function applyInner(ctx, injected, clock) {
     if (stored) {
       claimedToken = stored;
       claimedForUrl = config2.serverUrl;
-      log("host token restored from disk", { file: path42.basename(hostTokenFile), tokenLength: stored.length });
+      log("host token restored from disk", { file: path43.basename(hostTokenFile), tokenLength: stored.length });
     } else {
       claimState = "pending";
     }
@@ -51764,7 +52251,7 @@ function applyInner(ctx, injected, clock) {
           claim: claimState,
           claimReason: claimState === "failed" ? claimReason : "",
           claimStatus: claimState === "failed" ? claimStatus : 0,
-          file: hostTokenFile ? path42.basename(hostTokenFile) : "",
+          file: hostTokenFile ? path43.basename(hostTokenFile) : "",
           heals: healTotal,
           healFailedInRow: healAttempts,
           healReason
@@ -51967,7 +52454,7 @@ function applyInner(ctx, injected, clock) {
     config2.hostToken = fresh.hostToken;
     return { ok: true };
   };
-  const dshHome = config2.statusFile !== "" ? path42.dirname(path42.dirname(config2.statusFile)) : path42.join(process.env.USERPROFILE ?? process.env.HOME ?? "", ".dsh");
+  const dshHome = config2.statusFile !== "" ? path43.dirname(path43.dirname(config2.statusFile)) : path43.join(process.env.USERPROFILE ?? process.env.HOME ?? "", ".dsh");
   let backup;
   try {
     backup = new BackupService({ dshHome, log });
@@ -52304,6 +52791,18 @@ function applyInner(ctx, injected, clock) {
           const svc = codexHandle?.service;
           if (svc === void 0) return { ok: false, message: "Codex \u63A5\u5165\u57DF\u6CA1\u8D77\u6765\uFF0C\u6539\u4E0D\u4E86\u9632\u70E7\u95F8\u3002" };
           return svc.setGuard(input2);
+        },
+        // 策略（205）：model/effort/sandbox/approvalPolicy/writableRoots，下一 turn 生效 + 审计
+        setPolicy: async (input2) => {
+          const svc = codexHandle?.service;
+          if (svc === void 0) return { ok: false, message: "Codex \u63A5\u5165\u57DF\u6CA1\u8D77\u6765\uFF0C\u6539\u4E0D\u4E86\u7B56\u7565\u3002" };
+          return svc.setPolicy(input2);
+        },
+        // model/list（205）：面板邀请表单下拉 + 面板/工具校验
+        listModels: async () => {
+          const svc = codexHandle?.service;
+          if (svc === void 0) throw new Error("Codex \u63A5\u5165\u57DF\u6CA1\u8D77\u6765\u3002");
+          return svc.listModels();
         }
       },
       /*

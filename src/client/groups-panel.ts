@@ -24,7 +24,18 @@ interface MemberView {
   avatar?: string
   /** 外部 Codex 成员（2026-12-08，199）：kind='codex' 时画「外部」徽标 + 右键叫停；mode=queue 只递话（叫停置灰）。 */
   kind?: 'codex'
-  codex?: { threadId: string; cwd: string; transport: 'daemon'; mode?: 'live' | 'queue' }
+  codex?: {
+    threadId: string
+    cwd: string
+    transport: 'daemon'
+    mode?: 'live' | 'queue'
+    /** 策略（205）：model/effort/sandbox 由后端解析后落盘；老记录可能没有。 */
+    model?: string
+    effort?: string
+    sandbox?: 'read-only' | 'workspace-write' | 'danger-full-access'
+    approvalPolicy?: 'untrusted' | 'on-request' | 'never'
+    writableRoots?: string[]
+  }
   /** 投递健康度（204）：delivery-dead＝永久停用；blocked-desktop＝桌面占用已停重试。 */
   deliverState?: 'delivery-dead' | 'blocked-desktop'
   deliverReason?: string
@@ -89,6 +100,22 @@ const CODEX_ITEMS_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/items'
 const CODEX_RENAME_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/rename'
 /** 观测档位（2026-12-08，201 降噪）：turn（缺省，正常命令不进群）/ item（旧全量）。与 routes.ts 同值。 */
 const CODEX_OBSERVE_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/observe'
+/** 可用模型（2026-12-09，205）：邀请表单 model 下拉（model/list）。与 routes.ts 同值。 */
+const CODEX_MODELS_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/models'
+/** 改策略（205）：model/effort/sandbox/approvalPolicy/writableRoots，下一 turn 生效。与 routes.ts 同值。 */
+const CODEX_POLICY_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/policy'
+/** 沙箱中文标签（值仍是协议枚举；面板只做显示）。 */
+const SANDBOX_LABELS: Record<string, string> = {
+  'read-only': '只读',
+  'workspace-write': '限可写根',
+  'danger-full-access': '全开',
+}
+/** 模型短名（gpt-6.2-sol → sol），徽标里省地方。 */
+function shortModel(model: string | undefined): string {
+  const text = String(model ?? '').trim()
+  if (text === '') return 'sol'
+  return text.replace(/^gpt-\d+\.\d+-/i, '')
+}
 /**
  * 外部 Codex 成员名字的玫红（200 拍板④）：成员列表、消息发送者标签、@ 候选、@ 胶囊
  * 统一用这一个常量，**DSH 成员颜色不变**（保留各自的 #1d3f8f/#5b7bb5 那一套）。
@@ -506,6 +533,39 @@ const msgs = doc.createElement('div')
   codexCwd.setAttribute('data-role', 'group-codex-cwd')
   codexCwd.placeholder = '工作目录（绝对路径）= 审批边界'
   codexCwd.style.cssText = 'padding:7px 10px;border:1px solid #c7d9f7;border-radius:8px;font:inherit;color:#1d3f8f;'
+  /*
+   * 策略控件（2026-12-09，205）：模型（model/list 下拉）/ 推理档位 / 沙箱 / 额外可写根。
+   * 缺省值（gpt-6.2-sol · medium · danger-full-access）是**用户 2026-12-09 拍板**——面板不预选，
+   * 空值就走后端缺省（面板与后端只有一处真源）。
+   */
+  const selectCss = 'padding:6px 8px;border:1px solid #c7d9f7;border-radius:8px;font:inherit;color:#1d3f8f;'
+  const optionOf = (value: string, label: string): HTMLElement => {
+    const option = doc.createElement('option')
+    option.value = value
+    option.textContent = label
+    return option
+  }
+  const codexModel = doc.createElement('select')
+  codexModel.setAttribute('data-role', 'group-codex-model')
+  codexModel.style.cssText = selectCss
+  codexModel.appendChild(optionOf('', '模型：默认 gpt-6.2-sol（可换 astra）'))
+  const codexEffort = doc.createElement('select')
+  codexEffort.setAttribute('data-role', 'group-codex-effort')
+  codexEffort.style.cssText = selectCss
+  codexEffort.appendChild(optionOf('', '推理档位：默认 medium（中）'))
+  for (const effort of ['low', 'medium', 'high']) codexEffort.appendChild(optionOf(effort, effort))
+  const codexSandbox = doc.createElement('select')
+  codexSandbox.setAttribute('data-role', 'group-codex-sandbox')
+  codexSandbox.style.cssText = selectCss
+  codexSandbox.appendChild(optionOf('', '沙箱：默认全开（用户 2026-12-09 授权）'))
+  for (const sandbox of ['read-only', 'workspace-write', 'danger-full-access']) {
+    codexSandbox.appendChild(optionOf(sandbox, SANDBOX_LABELS[sandbox] + '（' + sandbox + '）'))
+  }
+  const codexRoots = doc.createElement('input')
+  codexRoots.type = 'text'
+  codexRoots.setAttribute('data-role', 'group-codex-roots')
+  codexRoots.placeholder = '额外可写根（绝对路径，逗号分隔；仅 workspace-write 需要）'
+  codexRoots.style.cssText = 'padding:7px 10px;border:1px solid #c7d9f7;border-radius:8px;font:inherit;color:#1d3f8f;'
   const codexLabel = doc.createElement('input')
   codexLabel.type = 'text'
   codexLabel.setAttribute('data-role', 'group-codex-name')
@@ -513,8 +573,8 @@ const msgs = doc.createElement('div')
   codexLabel.style.cssText = 'padding:7px 10px;border:1px solid #c7d9f7;border-radius:8px;font:inherit;color:#1d3f8f;'
   const codexTip = doc.createElement('div')
   codexTip.style.cssText = 'font-size:11px;color:#5b7bb5;line-height:1.6;'
-  codexTip.textContent = '推荐「＋ 新建线程」（工作流 C：可叫停/直播，审批桥按 cwd 边界自动答）。桌面正占用的旧线程勾 queue 只递话。A2 降级备案：桌面内嵌 app-server 是 stdio 子进程，外部接不进正在跑的线程（架构事实）——本接入自起 app-server 共享 ~/.codex，新线程全可控，桌面旧线程只能递话＋事后看账。出站只到群主。'
-  codexForm.append(codexModeBar, codexThread, codexQueueToggle, codexCwd, codexLabel, codexTip)
+  codexTip.textContent = '推荐「＋ 新建线程」（工作流 C：可叫停/直播，审批桥按 cwd 边界自动答）。桌面正占用的旧线程勾 queue 只递话。缺省策略：模型 gpt-6.2-sol、推理档位 medium、沙箱全开（用户 2026-12-09 授权）——要收紧就在下面显式选限制档。A2 降级备案：桌面内嵌 app-server 是 stdio 子进程，外部接不进正在跑的线程（架构事实）——本接入自起 app-server 共享 ~/.codex，新线程全可控，桌面旧线程只能递话＋事后看账。出站只到群主。'
+  codexForm.append(codexModeBar, codexThread, codexQueueToggle, codexCwd, codexModel, codexEffort, codexSandbox, codexRoots, codexLabel, codexTip)
   ovLeft.append(sectionBar, nameInput, ovTip, codexForm)
   const syncCodexQueueState = (): void => {
     const existing = codexMode === 'existing' && codexThread.value !== ''
@@ -614,6 +674,100 @@ const msgs = doc.createElement('div')
   roleBox.append(roleTitle, roleInput, roleRow)
 
   /*
+   * 策略小窗（2026-12-09，205）：模型 / 推理档位 / 沙箱 / 额外可写根。
+   * 保存走 /groups/codex/policy —— **下一 turn 生效**、正在跑的 turn 不受影响，后端写一条审计。
+   */
+  const policyBox = doc.createElement('div')
+  policyBox.setAttribute('data-role', 'group-codex-policy-box')
+  policyBox.style.cssText =
+    'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:330px;background:#fff;' +
+    'border:1px solid #c7d9f7;border-radius:12px;box-shadow:0 18px 50px rgba(20,50,120,.22);padding:14px;display:none;z-index:9;'
+  const policyTitle = doc.createElement('div')
+  policyTitle.style.cssText = 'font-weight:600;margin-bottom:8px;'
+  const policyStack = doc.createElement('div')
+  policyStack.style.cssText = 'display:flex;flex-direction:column;gap:6px;'
+  const policyModel = doc.createElement('select')
+  policyModel.setAttribute('data-role', 'group-codex-policy-model')
+  policyModel.style.cssText = selectCss
+  const policyEffort = doc.createElement('select')
+  policyEffort.setAttribute('data-role', 'group-codex-policy-effort')
+  policyEffort.style.cssText = selectCss
+  for (const effort of ['low', 'medium', 'high']) policyEffort.appendChild(optionOf(effort, '推理档位：' + effort))
+  const policySandbox = doc.createElement('select')
+  policySandbox.setAttribute('data-role', 'group-codex-policy-sandbox')
+  policySandbox.style.cssText = selectCss
+  for (const sandbox of ['read-only', 'workspace-write', 'danger-full-access']) {
+    policySandbox.appendChild(optionOf(sandbox, '沙箱：' + SANDBOX_LABELS[sandbox] + '（' + sandbox + '）'))
+  }
+  const policyRoots = doc.createElement('input')
+  policyRoots.type = 'text'
+  policyRoots.setAttribute('data-role', 'group-codex-policy-roots')
+  policyRoots.placeholder = '额外可写根（绝对路径，逗号分隔；仅 workspace-write 需要）'
+  policyRoots.style.cssText = 'padding:7px 9px;border:1px solid #c7d9f7;border-radius:8px;font:inherit;color:#1d3f8f;box-sizing:border-box;width:100%;'
+  const policyHint = doc.createElement('div')
+  policyHint.style.cssText = 'font-size:11px;color:#5b7bb5;line-height:1.5;margin-top:8px;'
+  policyStack.append(policyModel, policyEffort, policySandbox, policyRoots)
+  const policyRow = doc.createElement('div')
+  policyRow.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;margin-top:10px;'
+  const policyCancel = doc.createElement('button')
+  policyCancel.textContent = '取消'
+  policyCancel.style.cssText = 'border:1px solid #dbe6fb;background:#fff;color:#1d3f8f;border-radius:8px;padding:5px 12px;cursor:pointer;'
+  const policySave = doc.createElement('button')
+  policySave.textContent = '保存'
+  policySave.style.cssText = 'border:0;background:#1d4ed8;color:#fff;border-radius:8px;padding:5px 12px;cursor:pointer;'
+  policyRow.append(policyCancel, policySave)
+  policyBox.append(policyTitle, policyStack, policyHint, policyRow)
+  /** 下拉里确保有这一项（model/list 拉不到时也能把当前值显示出来）。 */
+  const ensureOption = (select: HTMLElement, value: string): void => {
+    if (value === '') return
+    const node = select as unknown as { options?: ArrayLike<{ value?: string }> }
+    const exists = node.options !== undefined && Array.from(node.options).some((row) => String(row.value ?? '') === value)
+    if (!exists) select.appendChild(optionOf(value, value))
+  }
+  let policyTarget = ''
+  const openCodexPolicy = (member: MemberView): void => {
+    policyTarget = member.sessionId
+    const cfg = member.codex
+    policyTitle.textContent = '改策略 · ' + (member.name ?? shortId(member.sessionId))
+    void loadCodexModels()
+    const model = cfg?.model ?? 'gpt-6.2-sol'
+    const effort = cfg?.effort ?? 'medium'
+    const sandbox = cfg?.sandbox ?? 'danger-full-access'
+    ensureOption(policyModel, model)
+    ensureOption(policyEffort, effort)
+    policyModel.value = model
+    policyEffort.value = effort
+    policySandbox.value = sandbox
+    policyRoots.value = (cfg?.writableRoots ?? []).join(', ')
+    policyHint.textContent = '下一 turn 生效（正在跑的 turn 不受影响）；每次变更写一条审计。全开是用户 2026-12-09 standing 授权，要收紧就显式选限制档。'
+    policyBox.style.display = 'block'
+  }
+  policyCancel.addEventListener('click', () => { policyBox.style.display = 'none' })
+  policySave.addEventListener('click', () => {
+    void (async () => {
+      const group = current()
+      if (group === undefined || policyTarget === '') return
+      const roots = policyRoots.value.split(/[,;，；]/).map((one) => one.trim()).filter((one) => one !== '')
+      policyHint.textContent = '保存中…'
+      const answer = await call(CODEX_POLICY_ROUTE, {
+        groupId: group.id,
+        memberId: policyTarget,
+        model: policyModel.value,
+        effort: policyEffort.value,
+        sandbox: policySandbox.value,
+        writableRoots: roots,
+      })
+      if (answer.ok !== true) {
+        policyHint.textContent = '改策略失败：' + String(answer.message ?? '未知原因')
+        return
+      }
+      policyBox.style.display = 'none'
+      hint.textContent = String(answer.message ?? '策略已更新（下一 turn 生效）')
+      await refresh()
+    })()
+  })
+
+  /*
    * 改名复用这张小窗（2026-12-08，200 拍板①/③）：roleMode='rename' 时它收的是成员名，
    * 保存走 /groups/codex/rename（thread/name/set + member.label 两边同步）；失败留在窗里不静默。
    */
@@ -660,7 +814,7 @@ const msgs = doc.createElement('div')
     'position:fixed;background:#fff;border:1px solid #c7d9f7;border-radius:9px;box-shadow:0 10px 24px rgba(20,50,120,.2);' +
     'padding:4px;display:none;z-index:2147483005;min-width:150px;'
 
-  panel.append(bar, body, overlay, roleBox)
+  panel.append(bar, body, overlay, roleBox, policyBox)
   doc.body.appendChild(panel)
   doc.body.appendChild(ctxMenu)
 
@@ -902,6 +1056,9 @@ const msgs = doc.createElement('div')
       // 204：外部成员徽标追加投递健康度（⛔投递停用 / ⏳桌面占用 / ⏸防烧暂停）
       const codexBadge = member.kind === 'codex'
         ? (member.codex?.mode === 'queue' ? ' ⚡外部·递话' : ' ⚡外部') +
+          // 205：徽标显示当前 model / sandbox（老记录没有就按缺省 sol · 全开）
+          ' · ' + shortModel(member.codex?.model) + ' · ' + (SANDBOX_LABELS[member.codex?.sandbox ?? 'danger-full-access'] ?? '全开') +
+          (member.codex?.effort !== undefined && member.codex.effort !== 'medium' ? ' · ' + member.codex.effort : '') +
           (member.deliverState === 'delivery-dead' ? ' ⛔投递停用' : member.deliverState === 'blocked-desktop' ? ' ⏳桌面占用' : '') +
           (member.paused === true ? ' ⏸防烧暂停' : '')
         : ''
@@ -1055,6 +1212,7 @@ const msgs = doc.createElement('div')
        * ＋199 已有的叫停与看账。**头像入口对外部成员隐藏**（设置/清除头像、任命群主都是 DSH 专属）。
        */
       mk('改名（同步 Codex 线程名）…', () => { openCodexRename(codexMemberView) })
+      mk('改策略（模型/沙箱/可写根）…', () => { openCodexPolicy(codexMemberView) })
       mk('改身份备注…', () => { openRole('改身份备注') })
     } else {
       mk('任命为群主', () => {
@@ -1341,6 +1499,10 @@ const msgs = doc.createElement('div')
     codexMode = 'new'
     codexLabel.value = ''
     codexCwd.value = ''
+    codexModel.value = ''
+    codexEffort.value = ''
+    codexSandbox.value = ''
+    codexRoots.value = ''
     codexQueueCheck.checked = false
     codexForm.style.display = 'none'
     pickBox.style.display = 'block'
@@ -1392,6 +1554,28 @@ const msgs = doc.createElement('div')
     }
     syncCodexQueueState()
   }
+  /**
+   * 模型下拉（205）：model/list 只拉一次（成功才标记，失败下次切分区再试）。
+   * 拉不到就只留「默认」项——邀请仍然能走（后端缺省 gpt-6.2-sol），不拿网络抖动挡人。
+   */
+  let codexModelsLoaded = false
+  const loadCodexModels = async (): Promise<void> => {
+    if (codexModelsLoaded) return
+    const answer = await call(CODEX_MODELS_ROUTE)
+    const rows = Array.isArray(answer.models) ? (answer.models as Array<{ id?: string; model?: string; displayName?: string }>) : []
+    if (answer.ok !== true) return
+    codexModelsLoaded = true
+    for (const row of rows) {
+      const id = String(row.id ?? row.model ?? '')
+      if (id === '') continue
+      const label = typeof row.displayName === 'string' && row.displayName.trim() !== '' && row.displayName !== id
+        ? row.displayName + '（' + id + '）'
+        : id
+      codexModel.appendChild(optionOf(id, label))
+      policyModel.appendChild(optionOf(id, label))
+    }
+  }
+
   /** 分区切换（200 拍板②）：只换显示——cwd / 显示名 / 已勾选会话一律保留。 */
   const showSection = (section: 'dsh' | 'codex'): void => {
     ovSection = section
@@ -1400,7 +1584,10 @@ const msgs = doc.createElement('div')
     codexForm.style.display = codexOn ? 'flex' : 'none'
     pickBox.style.display = codexOn ? 'none' : 'block'
     ovCount.textContent = codexOn ? '外部 Codex 成员' : '已选 ' + pickOrder.length + ' 个'
-    if (codexOn) void loadCodexThreads()
+    if (codexOn) {
+      void loadCodexThreads()
+      void loadCodexModels()
+    }
   }
   dshSectionBtn.addEventListener('click', () => showSection('dsh'))
   codexSectionBtn.addEventListener('click', () => showSection('codex'))
@@ -1442,12 +1629,18 @@ const msgs = doc.createElement('div')
         // 新建线程（工作流 C）不选线程；接已有线程必须选一个（queue 只对已有线程开放）
         const threadId = codexMode === 'existing' ? codexThread.value : ''
         if (codexMode === 'existing' && threadId === '') { ovCount.textContent = '接已有线程要先选一个线程'; return }
+        const roots = codexRoots.value.split(/[,;，；]/).map((one) => one.trim()).filter((one) => one !== '')
         const answer = await call(CODEX_INVITE_ROUTE, {
           groupId: group.id,
           cwd,
           ...(threadId === '' ? {} : { threadId }),
           ...(codexMode === 'existing' && codexQueueCheck.checked ? { mode: 'queue' } : {}),
           ...(codexLabel.value.trim() === '' ? {} : { name: codexLabel.value.trim() }),
+          // 205：只传非空项（空＝后端缺省：gpt-6.2-sol / medium / danger-full-access）
+          ...(codexModel.value === '' ? {} : { model: codexModel.value }),
+          ...(codexEffort.value === '' ? {} : { effort: codexEffort.value }),
+          ...(codexSandbox.value === '' ? {} : { sandbox: codexSandbox.value }),
+          ...(roots.length === 0 ? {} : { writableRoots: roots }),
         })
         if (answer.ok !== true) {
           ovCount.textContent = '拉外部成员失败：' + String(answer.message ?? '未知原因')

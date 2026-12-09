@@ -19,6 +19,13 @@ function asString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
 }
 
+/**
+ * 外部成员策略枚举（205）：与 src/codex/types.ts 的 CODEX_SANDBOX_MODES / CODEX_APPROVAL_POLICIES
+ * **一字不差**——groups 不 import codex 域（依赖方向 codex → groups），判据钉 parity。
+ */
+export const GROUP_CODEX_SANDBOX_MODES = ['read-only', 'workspace-write', 'danger-full-access'] as const
+export const GROUP_CODEX_APPROVAL_POLICIES = ['untrusted', 'on-request', 'never'] as const
+
 function asStringList(value: unknown): string[] {
   return Array.isArray(value) ? value.map((item) => asString(item)).filter((item) => item !== '') : []
 }
@@ -52,7 +59,43 @@ function summarize(value: unknown): unknown {
  * 结构化形状（不 import codex 域，依赖方向 codex → groups）。
  */
 export interface CodexBridge {
-  inviteExternal(input: { groupId: string; threadId?: string; cwd: string; name?: string; label?: string; role?: string; mode?: 'live' | 'queue' }): Promise<{ ok: boolean; sessionId?: string; threadId?: string; mode?: 'live' | 'queue'; message?: string }>
+  inviteExternal(input: {
+    groupId: string
+    threadId?: string
+    cwd: string
+    name?: string
+    label?: string
+    role?: string
+    mode?: 'live' | 'queue'
+    /** 205：策略（model 收别名 sol/astra；sandbox/approval 枚举；writableRoots 绝对路径）。 */
+    model?: string
+    effort?: string
+    sandbox?: 'read-only' | 'workspace-write' | 'danger-full-access'
+    approvalPolicy?: 'untrusted' | 'on-request' | 'never'
+    writableRoots?: string[]
+  }): Promise<{
+    ok: boolean
+    sessionId?: string
+    threadId?: string
+    mode?: 'live' | 'queue'
+    policy?: { model: string; effort: string; sandbox: string; approvalPolicy: string; writableRoots: string[] }
+    message?: string
+  }>
+  /**
+   * 改策略（2026-12-09，205）：下一 turn 生效；model 经 model/list 校验；所有变更写审计。
+   * 可选：老桥没有时 group_codex_policy 报中文错，不静默。
+   */
+  setPolicy?(input: {
+    groupId: string
+    memberId: string
+    model?: string
+    effort?: string
+    sandbox?: 'read-only' | 'workspace-write' | 'danger-full-access'
+    approvalPolicy?: 'untrusted' | 'on-request' | 'never'
+    writableRoots?: string[]
+  }): Promise<{ ok: boolean; threadId?: string; policy?: { model: string; effort: string; sandbox: string; approvalPolicy: string; writableRoots: string[] }; message?: string }>
+  /** model/list（面板下拉/校验用；可选）。 */
+  listModels?(): Promise<Array<{ id: string; model: string; displayName?: string; isDefault?: boolean }>>
   /** 改名两边同步（200 拍板①）：thread/name/set + member.label。 */
   renameMember?(input: { groupId: string; memberId: string; name: string }): Promise<{ ok: boolean; threadId?: string; name?: string; message?: string }>
   interrupt(groupId: string, memberId: string): Promise<{ ok: boolean; interrupted?: boolean; terminated?: string[]; message?: string }>
@@ -438,16 +481,43 @@ function buildCodexGroupTools(codex: CodexBridge, log: (message: string, fields?
           label: { type: 'string', description: '显示名（默认「Codex 外援」；name 优先，两处只传一个）。' },
           role: { type: 'string', description: '身份备注（≤20 字）。' },
           mode: { type: 'string', enum: ['live', 'queue'], description: '控制模式，缺省 live（工作流 C，推荐直接新建线程）。queue＝桌面持锁旧线程只递话（必须给 threadId；叫停/直播/审批桥不可用）。' },
+          model: { type: 'string', description: '模型（缺省 gpt-6.2-sol；也收别名 sol / astra → gpt-6.2-sol / gpt-6.2-astra）。经 model/list 校验，不在列表＝中文错并列出可用模型。' },
+          effort: { type: 'string', description: '推理档位（缺省 medium＝中档；start 与每 turn 都带）。' },
+          sandbox: { type: 'string', enum: ['read-only', 'workspace-write', 'danger-full-access'], description: '沙箱（缺省 danger-full-access＝全开，用户 2026-12-09 standing 授权；限制档只在显式指定时生效）。' },
+          approvalPolicy: { type: 'string', enum: ['untrusted', 'on-request', 'never'], description: '审批策略（缺省 never，保持 199 口径）。' },
+          writableRoots: { type: 'array', items: { type: 'string' }, description: '额外可写根（绝对路径；仅 workspace-write 有意义，与 cwd 一起进 writable_roots）。' },
         },
         required: ['groupId', 'cwd'],
       },
       output: OUT,
       timeoutMs: 120_000,
       async execute(args: unknown): Promise<string> {
-        const input = (args ?? {}) as { groupId?: unknown; cwd?: unknown; threadId?: unknown; name?: unknown; label?: unknown; role?: unknown; mode?: unknown }
+        const input = (args ?? {}) as {
+          groupId?: unknown
+          cwd?: unknown
+          threadId?: unknown
+          name?: unknown
+          label?: unknown
+          role?: unknown
+          mode?: unknown
+          model?: unknown
+          effort?: unknown
+          sandbox?: unknown
+          approvalPolicy?: unknown
+          writableRoots?: unknown
+        }
         if (codex === undefined) return JSON.stringify({ ok: false, message: 'Codex 接入域没起来（看状态快照 codex 段），拉不了外部成员。' })
         const modeRaw = asString(input.mode)
         if (modeRaw !== '' && modeRaw !== 'live' && modeRaw !== 'queue') return JSON.stringify({ ok: false, message: 'mode 只认 live/queue（缺省 live＝工作流 C 新建线程）。' })
+        const sandboxRaw = asString(input.sandbox)
+        if (sandboxRaw !== '' && !GROUP_CODEX_SANDBOX_MODES.includes(sandboxRaw as (typeof GROUP_CODEX_SANDBOX_MODES)[number])) {
+          return JSON.stringify({ ok: false, message: 'sandbox 只认 read-only / workspace-write / danger-full-access（缺省 danger-full-access＝全开，用户 2026-12-09 授权）。' })
+        }
+        const approvalRaw = asString(input.approvalPolicy)
+        if (approvalRaw !== '' && !GROUP_CODEX_APPROVAL_POLICIES.includes(approvalRaw as (typeof GROUP_CODEX_APPROVAL_POLICIES)[number])) {
+          return JSON.stringify({ ok: false, message: 'approvalPolicy 只认 untrusted / on-request / never（缺省 never）。' })
+        }
+        const roots = asStringList(input.writableRoots)
         const result = await codex.inviteExternal({
           groupId: asString(input.groupId),
           cwd: asString(input.cwd),
@@ -456,6 +526,11 @@ function buildCodexGroupTools(codex: CodexBridge, log: (message: string, fields?
           ...(asString(input.label) === '' ? {} : { label: asString(input.label) }),
           ...(asString(input.role) === '' ? {} : { role: asString(input.role) }),
           ...(modeRaw === '' ? {} : { mode: modeRaw as 'live' | 'queue' }),
+          ...(asString(input.model) === '' ? {} : { model: asString(input.model) }),
+          ...(asString(input.effort) === '' ? {} : { effort: asString(input.effort) }),
+          ...(sandboxRaw === '' ? {} : { sandbox: sandboxRaw as (typeof GROUP_CODEX_SANDBOX_MODES)[number] }),
+          ...(approvalRaw === '' ? {} : { approvalPolicy: approvalRaw as (typeof GROUP_CODEX_APPROVAL_POLICIES)[number] }),
+          ...(roots.length === 0 ? {} : { writableRoots: roots }),
         })
         log('拉外部 Codex 成员', { ok: String(result.ok) })
         return JSON.stringify(result)
@@ -660,6 +735,68 @@ function buildCodexGroupTools(codex: CodexBridge, log: (message: string, fields?
           pauseTtlMs: String(result.pauseTtlMs ?? ''),
           retryMax: String(result.retryMax ?? ''),
         })
+        return JSON.stringify(result)
+      },
+    },
+    {
+      name: 'group_codex_policy',
+      description: '改外部 Codex 成员的策略（模型/推理档位/沙箱/审批/可写根）：**下一 turn 生效**，正在跑的 turn 不受影响；每次实际变更写一条 system 审计（old→new＋来源）。缺省 model=gpt-6.2-sol（可传别名 sol/astra，经 model/list 校验）、effort=medium、sandbox=danger-full-access（用户 2026-12-09 standing 授权：默认全开，只有显式指定 read-only/workspace-write 才收紧）、approvalPolicy=never。只传部分字段：其余保持当前值。可写根必须是绝对路径，仅 workspace-write 有意义。',
+      parameters: {
+        type: 'object',
+        properties: {
+          groupId: { type: 'string', description: '群 id。' },
+          memberId: { type: 'string', description: '外部成员会话 id / 短号 / 显示名。' },
+          model: { type: 'string', description: '模型：别名 sol/astra 或全名（gpt-6.2-sol / gpt-6.2-astra）；经 model/list 校验，不在列表＝中文错列可用模型。' },
+          effort: { type: 'string', description: '推理档位（缺省 medium；start 与每 turn 都带）。' },
+          sandbox: { type: 'string', enum: ['read-only', 'workspace-write', 'danger-full-access'], description: '沙箱：缺省 danger-full-access（全开，standing 授权）；workspace-write/read-only 是显式收紧。' },
+          approvalPolicy: { type: 'string', enum: ['untrusted', 'on-request', 'never'], description: '审批策略（缺省 never）。' },
+          writableRoots: { type: 'array', items: { type: 'string' }, description: '额外可写根（绝对路径；仅 workspace-write 有意义；传 [] 清空）。' },
+        },
+        required: ['groupId', 'memberId'],
+      },
+      output: OUT,
+      timeoutMs: 45_000,
+      async execute(args: unknown): Promise<string> {
+        const input = (args ?? {}) as {
+          groupId?: unknown
+          memberId?: unknown
+          model?: unknown
+          effort?: unknown
+          sandbox?: unknown
+          approvalPolicy?: unknown
+          writableRoots?: unknown
+        }
+        if (codex === undefined) return JSON.stringify({ ok: false, message: 'Codex 接入域没起来，改不了策略。' })
+        if (codex.setPolicy === undefined) return JSON.stringify({ ok: false, message: '这个 Codex 桥没有策略口（旧版本），先升级插件。' })
+        const groupId = asString(input.groupId)
+        const memberId = asString(input.memberId)
+        if (groupId === '' || memberId === '') return JSON.stringify({ ok: false, message: '要给 groupId 和 memberId（外部成员 id/短号/显示名）。' })
+        const sandboxRaw = asString(input.sandbox)
+        if (sandboxRaw !== '' && !GROUP_CODEX_SANDBOX_MODES.includes(sandboxRaw as (typeof GROUP_CODEX_SANDBOX_MODES)[number])) {
+          return JSON.stringify({ ok: false, message: 'sandbox 只认 read-only / workspace-write / danger-full-access（缺省 danger-full-access＝全开）。' })
+        }
+        const approvalRaw = asString(input.approvalPolicy)
+        if (approvalRaw !== '' && !GROUP_CODEX_APPROVAL_POLICIES.includes(approvalRaw as (typeof GROUP_CODEX_APPROVAL_POLICIES)[number])) {
+          return JSON.stringify({ ok: false, message: 'approvalPolicy 只认 untrusted / on-request / never（缺省 never）。' })
+        }
+        // writableRoots：给了数组就整单替换（[] = 清空）；没给沿用当前
+        const hasRoots = Array.isArray(input.writableRoots)
+        const roots = hasRoots ? asStringList(input.writableRoots) : undefined
+        const model = asString(input.model)
+        const effort = asString(input.effort)
+        if (model === '' && effort === '' && sandboxRaw === '' && approvalRaw === '' && roots === undefined) {
+          return JSON.stringify({ ok: false, message: '至少给一个：model / effort / sandbox / approvalPolicy / writableRoots。' })
+        }
+        const result = await codex.setPolicy({
+          groupId,
+          memberId,
+          ...(model === '' ? {} : { model }),
+          ...(effort === '' ? {} : { effort }),
+          ...(sandboxRaw === '' ? {} : { sandbox: sandboxRaw as (typeof GROUP_CODEX_SANDBOX_MODES)[number] }),
+          ...(approvalRaw === '' ? {} : { approvalPolicy: approvalRaw as (typeof GROUP_CODEX_APPROVAL_POLICIES)[number] }),
+          ...(roots === undefined ? {} : { writableRoots: roots }),
+        })
+        log('改外部成员策略', { ok: String(result.ok), sandbox: String(result.policy?.sandbox ?? '') })
         return JSON.stringify(result)
       },
     },

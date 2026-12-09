@@ -13,15 +13,17 @@
  *
  * 连接用 CodexConnectionLike（测试注入假连接）；计时器可注入，判据不真等 30s。
  */
-import type { CodexConnectionLike, CodexMemberConfig, CodexThreadItem, CodexTurnSummary } from './types.js'
+import type { CodexConnectionLike, CodexMemberConfig, CodexPolicy, CodexThreadItem, CodexTurnSummary } from './types.js'
 import {
   CODEX_IDLE_BATCH_MS,
   CODEX_MAX_WAIT_MS,
   CODEX_QUEUE_LOCKED_TEXT,
   CODEX_RETRY_BACKOFF_DEFAULT,
   CODEX_RETRY_MAX_DEFAULT,
+  DEFAULT_CODEX_EFFORT,
   DEFAULT_CODEX_POLICY,
 } from './types.js'
+import { sandboxPolicyPayload, workspaceWriteConfig } from './config.js'
 import type { QueueResult } from './queue.js'
 
 export type TimerHandle = ReturnType<typeof setTimeout>
@@ -64,6 +66,11 @@ interface ThreadState {
   cwd: string
   /** 控制模式：live 全可控；queue 桌面持锁只递话（叫停/直播/审批桥不适用）。 */
   mode: 'live' | 'queue'
+  /**
+   * 成员策略（205）：每 turn 的 model / sandboxPolicy / approvalPolicy 都从这里取；
+   * group_codex_policy 改策略后调 setThreadPolicy —— **下一 turn 生效**，活跃 turn 不受影响。
+   */
+  policy: Partial<CodexPolicy>
   runningTurnId?: string
   /** 跑飞命令追踪：processId → 命令（interrupt 时 terminate 用）。 */
   runningCommands: Map<string, string>
@@ -185,24 +192,75 @@ export class CodexTransport {
   }
 
   /** 登记线程（resume/start/queue 接入成功后调；幂等）。缺省 mode=live（老记录兼容）。 */
-  registerThread(threadId: string, cwd: string, mode: 'live' | 'queue' = 'live'): void {
-    if (!this.threads.has(threadId)) this.threads.set(threadId, { cwd, mode, runningCommands: new Map() })
+  registerThread(threadId: string, cwd: string, mode: 'live' | 'queue' = 'live', policy?: Partial<CodexPolicy>): void {
+    const existing = this.threads.get(threadId)
+    if (existing === undefined) {
+      this.threads.set(threadId, { cwd, mode, policy: policy ?? {}, runningCommands: new Map() })
+      return
+    }
+    // 已登记：只补/更新策略（重连、重启后按成员模型恢复每 turn 口径）
+    if (policy !== undefined) existing.policy = policy
+    if (policy !== undefined) existing.cwd = cwd
+  }
+
+  /** 改线程策略（205，group_codex_policy 落地后调）：下一 turn 生效，活跃 turn 不动。 */
+  setThreadPolicy(threadId: string, policy: Partial<CodexPolicy>): void {
+    const state = this.threads.get(threadId)
+    if (state === undefined) return
+    state.policy = policy
+  }
+
+  /** 线程当前策略（调试/回执用）。 */
+  threadPolicy(threadId: string): Partial<CodexPolicy> | undefined {
+    return this.threads.get(threadId)?.policy
   }
 
   /**
-   * 预声明策略接入线程（修正③）：resume 时带 approvalPolicy=never + sandbox=workspace-write + cwd。
-   * 桌面占用（active writer）时报中文错，不静默。
+   * model/list（205）：邀请/改策略时的模型校验口径。只回 id/model/displayName/isDefault，
+   * 隐藏模型（hidden）不进下拉、也不算合法值。失败抛中文错由 service 转述。
+   */
+  async listModels(): Promise<Array<{ id: string; model: string; displayName?: string; isDefault?: boolean }>> {
+    const result = (await this.conn.request('model/list', {}, 30_000)) as {
+      data?: Array<{ id?: string; model?: string; displayName?: string; isDefault?: boolean; hidden?: boolean }>
+    }
+    return (result?.data ?? [])
+      .filter((row) => row.hidden !== true)
+      .map((row) => ({
+        id: String(row.id ?? row.model ?? ''),
+        model: String(row.model ?? row.id ?? ''),
+        ...(row.displayName === undefined ? {} : { displayName: String(row.displayName) }),
+        ...(row.isDefault === undefined ? {} : { isDefault: row.isDefault === true }),
+      }))
+      .filter((row) => row.id !== '' || row.model !== '')
+  }
+
+  /**
+   * 预声明策略接入线程（修正③；205 起策略可配）：resume 时带成员策略（sandbox / approvalPolicy /
+   * model，workspace-write 时 config 覆盖可写根）＋ cwd。桌面占用（active writer）时报中文错，不静默。
    */
   async resumeThread(config: CodexMemberConfig): Promise<{ ok: boolean; message?: string }> {
+    const policy: Partial<CodexPolicy> = {
+      ...(config.model === undefined ? {} : { model: config.model }),
+      ...(config.effort === undefined ? {} : { effort: config.effort }),
+      ...(config.sandbox === undefined ? {} : { sandbox: config.sandbox }),
+      ...(config.approvalPolicy === undefined ? {} : { approvalPolicy: config.approvalPolicy }),
+      ...(config.writableRoots === undefined ? {} : { writableRoots: config.writableRoots }),
+    }
+    const params: Record<string, unknown> = {
+      threadId: config.threadId,
+      excludeTurns: true,
+      cwd: config.cwd,
+      approvalPolicy: policy.approvalPolicy ?? DEFAULT_CODEX_POLICY.approvalPolicy,
+      sandbox: policy.sandbox ?? DEFAULT_CODEX_POLICY.sandbox,
+      effort: String(policy.effort ?? '').trim() || DEFAULT_CODEX_EFFORT,
+    }
+    const model = String(policy.model ?? '').trim()
+    if (model !== '') params.model = model
+    const configOverride = workspaceWriteConfig(config.cwd, policy)
+    if (configOverride !== undefined) params.config = configOverride
     try {
-      await this.conn.request('thread/resume', {
-        threadId: config.threadId,
-        excludeTurns: true,
-        cwd: config.cwd,
-        approvalPolicy: DEFAULT_CODEX_POLICY.approvalPolicy,
-        sandbox: DEFAULT_CODEX_POLICY.sandbox,
-      }, 60_000)
-      this.registerThread(config.threadId, config.cwd)
+      await this.conn.request('thread/resume', params, 60_000)
+      this.registerThread(config.threadId, config.cwd, 'live', policy)
       return { ok: true }
     } catch (error) {
       const message = String((error as Error)?.message ?? error)
@@ -213,17 +271,27 @@ export class CodexTransport {
     }
   }
 
-  /** 新建线程（预声明策略同上）。返回 threadId。 */
-  async startThread(cwd: string): Promise<{ ok: boolean; threadId?: string; message?: string }> {
+  /**
+   * 新建线程（205：策略可配）。返回 threadId。
+   * config 覆写走 sandbox_workspace_write.writable_roots = [cwd, ...额外可写根]（默认只有 cwd）。
+   */
+  async startThread(cwd: string, policy?: Partial<CodexPolicy>): Promise<{ ok: boolean; threadId?: string; message?: string }> {
+    const effective: Partial<CodexPolicy> = policy ?? {}
+    const params: Record<string, unknown> = {
+      cwd,
+      approvalPolicy: effective.approvalPolicy ?? DEFAULT_CODEX_POLICY.approvalPolicy,
+      sandbox: effective.sandbox ?? DEFAULT_CODEX_POLICY.sandbox,
+      effort: String(effective.effort ?? '').trim() || DEFAULT_CODEX_EFFORT,
+    }
+    const model = String(effective.model ?? '').trim()
+    if (model !== '') params.model = model
+    const configOverride = workspaceWriteConfig(cwd, effective)
+    if (configOverride !== undefined) params.config = configOverride
     try {
-      const result = (await this.conn.request('thread/start', {
-        cwd,
-        approvalPolicy: DEFAULT_CODEX_POLICY.approvalPolicy,
-        sandbox: DEFAULT_CODEX_POLICY.sandbox,
-      }, 60_000)) as { thread?: { id?: string } }
+      const result = (await this.conn.request('thread/start', params, 60_000)) as { thread?: { id?: string } }
       const threadId = String(result?.thread?.id ?? '')
       if (threadId === '') return { ok: false, message: 'Codex 没回 threadId（thread/start 返回异常）。' }
-      this.registerThread(threadId, cwd)
+      this.registerThread(threadId, cwd, 'live', effective)
       return { ok: true, threadId }
     } catch (error) {
       return { ok: false, message: '新建 Codex 线程失败：' + String((error as Error)?.message ?? error).slice(0, 160) }
@@ -323,6 +391,25 @@ export class CodexTransport {
   }
 
   /**
+   * turn/start 的每 turn 策略载荷（205）：model + sandboxPolicy + approvalPolicy 全带上。
+   * 取自 ThreadState.policy —— 改策略后**下一 turn 生效**；正在跑的 turn 不会被改写。
+   */
+  private turnStartParams(state: ThreadState | undefined, threadId: string, text: string): Record<string, unknown> {
+    const policy = state?.policy ?? {}
+    const cwd = state?.cwd ?? ''
+    const params: Record<string, unknown> = {
+      threadId,
+      input: [{ type: 'text', text }],
+      sandboxPolicy: sandboxPolicyPayload(policy, cwd),
+      approvalPolicy: policy.approvalPolicy ?? DEFAULT_CODEX_POLICY.approvalPolicy,
+      effort: String(policy.effort ?? '').trim() || DEFAULT_CODEX_EFFORT,
+    }
+    const model = String(policy.model ?? '').trim()
+    if (model !== '') params.model = model
+    return params
+  }
+
+  /**
    * 合并 flush：运行中 → 一条 turn/steer；空闲 → turn/start。失败按 204 分类处置：
    * 永久 → 停用清桶；桌面占用 → 停自动重试（消息保留）；暂时 → 有界退避重试，超限转永久。
    */
@@ -350,11 +437,11 @@ export class CodexTransport {
           // steer 失败（turn 恰好结束/不匹配）→ 降级 turn/start，消息不丢
           const message = String((error as Error)?.message ?? error)
           if (/turn|expected|not.*running|no.*active/i.test(message)) {
-            await this.conn.request('turn/start', { threadId: bucket.threadId, input: [{ type: 'text', text }] }, 60_000)
+            await this.conn.request('turn/start', this.turnStartParams(state, bucket.threadId, text), 60_000)
           } else throw error
         }
       } else {
-        await this.conn.request('turn/start', { threadId: bucket.threadId, input: [{ type: 'text', text }] }, 60_000)
+        await this.conn.request('turn/start', this.turnStartParams(state, bucket.threadId, text), 60_000)
       }
       const recovered = bucket.blocked === true
       bucket.blocked = false

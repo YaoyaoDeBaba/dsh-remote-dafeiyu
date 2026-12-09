@@ -143,7 +143,7 @@ test('修正③：连接断开/恢复写 system 记录（消息保留不丢的�
 
 /* ── 工作流 C + queue 只递话（2026-12-08 用户拍板 4/5）────────────────── */
 
-test('工作流 C：不给 threadId 默认群派新线程——thread/start 带 cwd＋预声明策略，成员缺省 live', async () => {
+test('工作流 C：不给 threadId 默认群派新线程——thread/start 带 cwd＋策略（205：缺省全开/medium/sol），成员缺省 live', async () => {
   const s = setup({ startThreadId: 'th-new' })
   try {
     const r = await s.service.inviteExternal({ groupId: s.id, cwd: 'D:/proj' })
@@ -154,10 +154,21 @@ test('工作流 C：不给 threadId 默认群派新线程——thread/start 带 
     assert.equal(starts.length, 1)
     assert.equal(starts[0]!.params.cwd, 'D:/proj')
     assert.equal(starts[0]!.params.approvalPolicy, 'never', '预声明 approvalPolicy=never')
-    assert.equal(starts[0]!.params.sandbox, 'workspace-write', '预声明 sandbox=workspace-write')
+    // 205（用户 2026-12-09 拍板）：默认全开，不再写死 workspace-write
+    assert.equal(starts[0]!.params.sandbox, 'danger-full-access', '缺省 sandbox=danger-full-access（standing 授权）')
+    assert.equal(starts[0]!.params.model, 'gpt-6.2-sol', '缺省 model=gpt-6.2-sol')
+    assert.equal(starts[0]!.params.effort, 'medium', '缺省 effort=medium')
     assert.equal(s.fc.requests.filter((x) => x.method === 'thread/resume').length, 0, '新建线程不走 resume')
     const m = s.groups.get(s.id)!.members.find((x) => x.sessionId === 'codex-th-new')!
-    assert.deepEqual(m.codex, { threadId: 'th-new', cwd: 'D:/proj', transport: 'daemon' }, 'live 缺省不落 mode（老记录形状）')
+    assert.deepEqual(m.codex, {
+      threadId: 'th-new',
+      cwd: 'D:/proj',
+      transport: 'daemon',
+      model: 'gpt-6.2-sol',
+      effort: 'medium',
+      sandbox: 'danger-full-access',
+      approvalPolicy: 'never',
+    }, 'live 缺省不落 mode；策略按缺省解析后落盘（205）')
   } finally { rmSync(s.dir, { recursive: true, force: true }) }
 })
 

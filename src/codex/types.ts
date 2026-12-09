@@ -20,21 +20,74 @@ export interface CodexMemberConfig {
    *   叫停/直播不可用（桌面持有线程，外部不可控），审批由桌面自己管（桥不适用）。
    */
   mode: 'live' | 'queue'
+  /** 成员策略（205）：邀请时定下（缺省值见 CodexPolicy），group_codex_policy 可整单替换。 */
+  model?: string
+  effort?: string
+  sandbox?: CodexSandboxMode
+  approvalPolicy?: CodexApprovalPolicy
+  writableRoots?: string[]
 }
 
 /** queue 模式叫停/直播被拒的口径（界面置灰标原因）。 */
 export const CODEX_QUEUE_LOCKED_TEXT = '桌面持有线程，外部不可控（queue 只递话模式）'
 
 /**
- * 预声明策略（2026-12-08 用户修正③）：加入外部成员时就定死，
- * 运行中**不交互式问用户**（用户在手机远程指挥，够不到确认面）。
+ * 预声明策略（2026-12-08 用户修正③；2026-12-09 205 起可配）：
+ * 加入外部成员时定下默认，运行中可经 group_codex_policy **整单替换**（下一 turn 生效）；
+ * 运行中**不交互式问用户**（用户在手机远程指挥，够不到确认面）——审批仍按边界自动答。
+ *
+ * 默认值（205，**用户 2026-12-09 11:2x 拍板覆盖旧口径**）：
+ * - model = gpt-6.2-sol（别名 sol/astra → gpt-6.2-sol / gpt-6.2-astra）；
+ * - effort = medium（中档；start 与每 turn 都带，允许显式覆盖）；
+ * - sandbox = danger-full-access（standing 授权：用户拍板「默认全开，除非要求限制」；
+ *   限制档 read-only / workspace-write 只在用户显式指定时生效）；
+ * - approvalPolicy = never（保持 199/修正③ 口径）。
+ * 为什么改：原实现把 sandbox 写死 workspace-write、不传 model，群线程比桌面更紧 ⇒ 经常被沙箱挡住。
  */
 export interface CodexPolicy {
-  sandbox: 'workspace-write'
-  approvalPolicy: 'never'
+  /** 线程模型（thread/start 的 model；每 turn 也带）。 */
+  model?: string
+  /** 推理档位（TurnStartParams.effort；schema 是"模型自报的非空字符串"，本插件不硬编码枚举）。 */
+  effort?: string
+  sandbox: CodexSandboxMode
+  approvalPolicy: CodexApprovalPolicy
+  /**
+   * 额外可写根（绝对路径）：**仅限制档 workspace-write 有意义** —— 与 member.cwd 一起写进
+   * config.sandbox_workspace_write.writable_roots 与每 turn 的 sandboxPolicy.writableRoots。
+   * 解决跨盘 / 写 ~/.dsh 被挡，不必为此全开。
+   */
+  writableRoots?: string[]
 }
 
-export const DEFAULT_CODEX_POLICY: CodexPolicy = { sandbox: 'workspace-write', approvalPolicy: 'never' }
+/** 默认模型（用户 2026-12-09 拍板：默认 6.2sol，指定时选 6.2astra）。 */
+export const DEFAULT_CODEX_MODEL = 'gpt-6.2-sol'
+export const DEFAULT_CODEX_EFFORT = 'medium'
+/** 用户手填短名 → 全名（invite/policy 都收；model/list 校验按全名）。 */
+export const CODEX_MODEL_ALIASES: Record<string, string> = {
+  sol: 'gpt-6.2-sol',
+  astra: 'gpt-6.2-astra',
+}
+/** 全开的授权来源（审计/回执/注释同源，别处不许另写一套）。 */
+export const CODEX_FULL_ACCESS_AUTHORIZATION = '用户 2026-12-09 拍板：群外部成员默认全开（danger-full-access），除非显式指定限制档'
+
+export const DEFAULT_CODEX_POLICY: CodexPolicy = { sandbox: 'danger-full-access', approvalPolicy: 'never' }
+
+/** 沙箱模式（schema v2 ThreadStartParams.SandboxMode，三态一字不差）。 */
+export type CodexSandboxMode = 'read-only' | 'workspace-write' | 'danger-full-access'
+export const CODEX_SANDBOX_MODES: CodexSandboxMode[] = ['read-only', 'workspace-write', 'danger-full-access']
+
+/** 审批策略（schema v2 AskForApproval 的字符串枚举；granular 对象形态不支持，不暴露给用户）。 */
+export type CodexApprovalPolicy = 'untrusted' | 'on-request' | 'never'
+export const CODEX_APPROVAL_POLICIES: CodexApprovalPolicy[] = ['untrusted', 'on-request', 'never']
+
+/** 成员生效策略（tool/service 回执用）。 */
+export interface CodexEffectivePolicy {
+  model: string
+  effort: string
+  sandbox: CodexSandboxMode
+  approvalPolicy: CodexApprovalPolicy
+  writableRoots: string[]
+}
 
 /** 观测聚合（规则 5）：commandExecution 输出进群的上限，溢出落盘（只在 item 档生效）。 */
 export const CODEX_OUTPUT_LIMIT = 2000

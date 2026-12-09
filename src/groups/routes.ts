@@ -48,6 +48,10 @@ export const GROUPS_CODEX_ITEMS_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/it
 export const GROUPS_CODEX_RENAME_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/rename'
 /** Codex 观测档位切换（2026-12-08，201 降噪）：群 meta codexObserve = turn | item。 */
 export const GROUPS_CODEX_OBSERVE_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/observe'
+/** 可用模型（2026-12-09，205）：面板邀请表单的 model 下拉（model/list）。 */
+export const GROUPS_CODEX_MODELS_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/models'
+/** 改外部成员策略（205）：model/effort/sandbox/approvalPolicy/writableRoots，下一 turn 生效。 */
+export const GROUPS_CODEX_POLICY_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/policy'
 
 /**
  * 会话列表过滤（200 拍板⑤：加人选择器不许出现已归档会话）。
@@ -434,6 +438,12 @@ export function groupsHandlers(deps: GroupsRouteDeps): Array<{ path: string; han
           ...(typeof body.label === 'string' && body.label.trim() !== '' ? { label: body.label.trim() } : {}),
           ...(typeof body.role === 'string' && body.role.trim() !== '' ? { role: body.role.trim() } : {}),
           ...(body.mode === 'queue' || body.mode === 'live' ? { mode: body.mode } : {}),
+          // 205：策略（model 收别名；sandbox/approval 枚举；可写根数组）——校验在 service 里做
+          ...(typeof body.model === 'string' && body.model.trim() !== '' ? { model: body.model.trim() } : {}),
+          ...(typeof body.effort === 'string' && body.effort.trim() !== '' ? { effort: body.effort.trim() } : {}),
+          ...(body.sandbox === 'read-only' || body.sandbox === 'workspace-write' || body.sandbox === 'danger-full-access' ? { sandbox: body.sandbox } : {}),
+          ...(body.approvalPolicy === 'untrusted' || body.approvalPolicy === 'on-request' || body.approvalPolicy === 'never' ? { approvalPolicy: body.approvalPolicy } : {}),
+          ...(Array.isArray(body.writableRoots) ? { writableRoots: body.writableRoots.map((one) => String(one)) } : {}),
         })
       }),
     },
@@ -472,6 +482,38 @@ export function groupsHandlers(deps: GroupsRouteDeps): Array<{ path: string; han
         const level = String(body.level ?? '').trim().toLowerCase()
         if (level !== 'turn' && level !== 'item') return { ok: false, message: 'level 只认 turn（默认降噪档）/ item（199 旧全量档）。' }
         return deps.codex.setCodexObserve({ groupId: String(body.groupId ?? ''), level })
+      }),
+    },
+    {
+      path: GROUPS_CODEX_MODELS_ROUTE,
+      handler: async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
+        applyCors(request, response)
+        if (preflight(request, response)) return
+        const denied = rejected(request)
+        if (denied !== undefined) { json(response, 403, { ok: false, error: denied }); return }
+        if (request.method !== 'GET' && request.method !== 'HEAD') { json(response, 405, { ok: false, message: '这边只支持 GET' }); return }
+        if (deps.codex?.listModels === undefined) { json(response, 200, { ok: false, message: 'Codex 接入域没起来（或旧版本没有 model/list 口）。', models: [] }); return }
+        try {
+          json(response, 200, { ok: true, models: await deps.codex.listModels() })
+        } catch (error) {
+          json(response, 200, { ok: false, message: String((error as Error)?.message ?? error).slice(0, 160), models: [] })
+        }
+      },
+    },
+    {
+      path: GROUPS_CODEX_POLICY_ROUTE,
+      handler: writeRoute(async (body) => {
+        if (deps.codex === undefined) return { ok: false, message: 'Codex 接入域没起来。' }
+        if (deps.codex.setPolicy === undefined) return { ok: false, message: '这个 Codex 桥没有策略口（旧版本）。' }
+        return deps.codex.setPolicy({
+          groupId: String(body.groupId ?? ''),
+          memberId: String(body.memberId ?? body.sessionId ?? ''),
+          ...(typeof body.model === 'string' && body.model.trim() !== '' ? { model: body.model.trim() } : {}),
+          ...(typeof body.effort === 'string' && body.effort.trim() !== '' ? { effort: body.effort.trim() } : {}),
+          ...(body.sandbox === 'read-only' || body.sandbox === 'workspace-write' || body.sandbox === 'danger-full-access' ? { sandbox: body.sandbox } : {}),
+          ...(body.approvalPolicy === 'untrusted' || body.approvalPolicy === 'on-request' || body.approvalPolicy === 'never' ? { approvalPolicy: body.approvalPolicy } : {}),
+          ...(Array.isArray(body.writableRoots) ? { writableRoots: body.writableRoots.map((one) => String(one)) } : {}),
+        })
       }),
     },
     {

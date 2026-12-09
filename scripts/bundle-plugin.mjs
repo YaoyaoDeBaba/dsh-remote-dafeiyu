@@ -263,8 +263,10 @@ if (factoryBodyAt >= 0) {
 // 2026-12-01（190）：加「肥鱼写需求」两条入口（设置栏 + 对话框按键）后 ~333KB，上限提到 348KB。
 // 2026-12-08（199）：群面板加「外部 Codex 成员」入口（邀请表单 + 线程下拉 + ⚡徽标 + 右键叫停）后 ~348KB，
 // 上限提到 360KB。仍是线性生长几 KB；内联 react 会到 400KB+，这条线照样拦得住——探针作用没丢。
+// 2026-12-09（205）：邀请表单加模型/档位/沙箱/可写根 + 成员「改策略」小窗后 ~367KB，
+// 上限提到 372KB。仍是线性生长几 KB（这次 +7KB）；内联 react 会到 400KB+，闸照样拦得住。
 // 这条闸的真实用途是抓「把 react 打进浏览器面」——那一次会多 100KB 以上；线性长几十 KB 属正常生长。
-const CLIENT_BUDGET = 360 * 1024
+const CLIENT_BUDGET = 372 * 1024
 if (clientBytes > CLIENT_BUDGET) {
   console.error(
     `[bundle-plugin] client.cjs ${(clientBytes / 1024).toFixed(0)} KB，超过 ${CLIENT_BUDGET / 1024} KB 上限：` +

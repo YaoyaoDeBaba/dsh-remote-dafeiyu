@@ -19,7 +19,21 @@ import { shortId } from '../groups/service.js'
 import { commandFailureSummary, commandSummary, fileChangeSummary, isWorthyItem, turnSummary } from './aggregate.js'
 import { autoApproval } from './policy.js'
 import type { CodexItemEntry, CodexTransport, DeliveryStateEvent } from './transport.js'
-import { CODEX_QUEUE_LOCKED_TEXT, type CodexConnectionLike, type CodexObserveLevel, type CodexThreadItem, type CodexTurnSummary } from './types.js'
+import {
+  CODEX_QUEUE_LOCKED_TEXT,
+  CODEX_FULL_ACCESS_AUTHORIZATION,
+  CODEX_APPROVAL_POLICIES,
+  CODEX_SANDBOX_MODES,
+  DEFAULT_CODEX_EFFORT,
+  type CodexApprovalPolicy,
+  type CodexConnectionLike,
+  type CodexObserveLevel,
+  type CodexPolicy,
+  type CodexSandboxMode,
+  type CodexThreadItem,
+  type CodexTurnSummary,
+} from './types.js'
+import { effectivePolicy, resolveCodexPolicy, validateWritableRoots } from './config.js'
 
 export interface CodexConnectionFull extends CodexConnectionLike {
   setConnectionHandler?: (handler: (state: 'connected' | 'disconnected' | 'reconnecting', detail?: string) => void) => void
@@ -51,6 +65,12 @@ export interface CodexInviteInput {
    * 不 resume——会撞 active writer），叫停/直播/审批桥置灰标原因。
    */
   mode?: 'live' | 'queue'
+  /** 策略（205）：不给就走缺省（gpt-6.2-sol / medium / danger-full-access / never）。 */
+  model?: string
+  effort?: string
+  sandbox?: CodexSandboxMode
+  approvalPolicy?: CodexApprovalPolicy
+  writableRoots?: string[]
 }
 
 export class CodexService {
@@ -89,7 +109,7 @@ export class CodexService {
   ): Promise<{ ok: boolean; queued?: boolean; message?: string }> {
     if (member.kind !== 'codex' || member.codex === undefined) return { ok: false, message: '这个成员不是外部 Codex 成员。' }
     // 幂等登记（重启后桶/线程状态丢了也能按成员模型恢复 mode 分流）
-    this.opts.transport.registerThread(member.codex.threadId, member.codex.cwd, member.codex.mode ?? 'live')
+    this.opts.transport.registerThread(member.codex.threadId, member.codex.cwd, member.codex.mode ?? 'live', this.memberPolicy(member))
     const transportOptions: { maxWaitMs?: number; retryMax?: number; retryBackoffMs?: number } = {}
     if (options?.mergeWaitMs !== undefined) transportOptions.maxWaitMs = options.mergeWaitMs
     if (options?.retryMax !== undefined) transportOptions.retryMax = options.retryMax
@@ -116,24 +136,35 @@ export class CodexService {
    * （预声明 sandbox=workspace-write + approvalPolicy=never + cwd）；给了就 resume。
    * mode=queue：桌面持锁旧线程，**不 resume**（会撞 active writer），只登记＋只递话。
    */
-  async inviteExternal(input: CodexInviteInput): Promise<{ ok: boolean; sessionId?: string; threadId?: string; mode?: 'live' | 'queue'; message?: string }> {
+  async inviteExternal(input: CodexInviteInput): Promise<{
+    ok: boolean
+    sessionId?: string
+    threadId?: string
+    mode?: 'live' | 'queue'
+    policy?: ReturnType<typeof effectivePolicy>
+    message?: string
+  }> {
     const groups = this.opts.getGroups()
     if (groups === undefined) return { ok: false, message: '群服务没起来，拉不了外部成员。' }
     const cwd = String(input.cwd ?? '').trim()
-    if (cwd === '' || !path.isAbsolute(cwd)) return { ok: false, message: 'cwd 必须是绝对路径（外部成员的工作目录 = 审批边界）。' }
+    if (cwd === '' || !path.isAbsolute(cwd)) return { ok: false, message: 'cwd 必须是绝对路径（外部成员的工作目录 = 审批基准）。' }
     const mode: 'live' | 'queue' = input.mode === 'queue' ? 'queue' : 'live'
+    // 205：策略先归一（别名/缺省）再硬校验，别把脏值带到 thread/start 或落盘
+    const checked = await this.preparePolicy(input)
+    if (checked.ok !== true || checked.policy === undefined) return { ok: false, message: checked.message ?? '策略校验失败。' }
+    const policy = checked.policy
     // 200 拍板①：显示名两边同步——name 优先，兼容老参数 label；空串=不改线程名
     const displayName = String(input.name ?? input.label ?? '').replace(/\s+/g, ' ').trim().slice(0, 40)
     let threadId = String(input.threadId ?? '').trim()
     if (mode === 'queue') {
       if (threadId === '') return { ok: false, message: 'queue 只递话模式要选已有线程（桌面持锁）；新建线程请用默认 live（工作流 C）。' }
-      this.opts.transport.registerThread(threadId, cwd, 'queue')
+      this.opts.transport.registerThread(threadId, cwd, 'queue', policy)
     } else if (threadId === '') {
-      const started = await this.opts.transport.startThread(cwd)
+      const started = await this.opts.transport.startThread(cwd, policy)
       if (!started.ok || started.threadId === undefined) return { ok: false, message: started.message ?? '新建 Codex 线程失败。' }
       threadId = started.threadId
     } else {
-      const resumed = await this.opts.transport.resumeThread({ threadId, cwd, transport: 'daemon', mode: 'live' })
+      const resumed = await this.opts.transport.resumeThread({ threadId, cwd, transport: 'daemon', mode: 'live', ...policy })
       if (!resumed.ok) return { ok: false, message: resumed.message ?? '接入 Codex 线程失败。' }
     }
     /*
@@ -152,9 +183,152 @@ export class CodexService {
       mode,
       ...(displayName === '' ? {} : { label: displayName }),
       ...(input.role === undefined ? {} : { role: input.role }),
+      ...policy,
     })
     if (!invited.ok) return { ok: false, message: invited.message }
-    return { ok: true, sessionId: 'codex-' + threadId, threadId, mode }
+    return { ok: true, sessionId: 'codex-' + threadId, threadId, mode, policy: effectivePolicy(policy) }
+  }
+
+  /**
+   * 成员当前策略（205）：缺省补齐（gpt-6.2-sol / medium / danger-full-access / never）。
+   * 老成员记录没有策略字段也能用——这就是"重启后按成员模型恢复每 turn 口径"的那一半。
+   */
+  private memberPolicy(member: GroupMember): CodexPolicy {
+    const cfg: Partial<NonNullable<GroupMember['codex']>> = member.codex ?? {}
+    return resolveCodexPolicy({
+      ...(cfg.model === undefined ? {} : { model: cfg.model }),
+      ...(cfg.effort === undefined ? {} : { effort: cfg.effort }),
+      ...(cfg.sandbox === undefined ? {} : { sandbox: cfg.sandbox }),
+      ...(cfg.approvalPolicy === undefined ? {} : { approvalPolicy: cfg.approvalPolicy }),
+      ...(cfg.writableRoots === undefined ? {} : { writableRoots: cfg.writableRoots }),
+    })
+  }
+
+  /**
+   * 策略校验 + 归一（205）：枚举、可写根绝对路径、model 经 model/list。
+   * model 缺省 gpt-6.2-sol（别名 sol/astra → 全名）；列表拉不到就硬错——别把脏值带到 thread/start。
+   */
+  private async preparePolicy(input: {
+    model?: string
+    effort?: string
+    sandbox?: string
+    approvalPolicy?: string
+    writableRoots?: string[]
+  }): Promise<{ ok: boolean; policy?: CodexPolicy; message?: string }> {
+    if (input.sandbox !== undefined && !(CODEX_SANDBOX_MODES as string[]).includes(input.sandbox)) {
+      return { ok: false, message: 'sandbox 只认 read-only / workspace-write / danger-full-access（缺省 danger-full-access＝全开，用户 2026-12-09 授权）。' }
+    }
+    if (input.approvalPolicy !== undefined && !(CODEX_APPROVAL_POLICIES as string[]).includes(input.approvalPolicy)) {
+      return { ok: false, message: 'approvalPolicy 只认 untrusted / on-request / never（缺省 never）。' }
+    }
+    const roots = validateWritableRoots(input.writableRoots)
+    if (!roots.ok) return { ok: false, message: roots.message }
+    const policy = resolveCodexPolicy({
+      ...(input.model === undefined ? {} : { model: input.model }),
+      ...(input.effort === undefined ? {} : { effort: input.effort }),
+      ...(input.sandbox === undefined ? {} : { sandbox: input.sandbox as CodexSandboxMode }),
+      ...(input.approvalPolicy === undefined ? {} : { approvalPolicy: input.approvalPolicy as CodexApprovalPolicy }),
+      ...(roots.roots.length === 0 ? {} : { writableRoots: roots.roots }),
+    })
+    const checked = await this.checkModel(policy)
+    return checked
+  }
+
+  /** model/list 校验（列不出来不算非法；列了但不在里面＝中文硬错并给出可用列表）。 */
+  private async checkModel(policy: CodexPolicy): Promise<{ ok: boolean; policy?: CodexPolicy; message?: string }> {
+    let models: Array<{ id: string; model: string; displayName?: string }>
+    try {
+      models = await this.opts.transport.listModels()
+    } catch (error) {
+      return { ok: false, message: '校验模型失败（model/list 拉不到，Codex 接入可能没连上）：' + String((error as Error)?.message ?? error).slice(0, 120) }
+    }
+    if (models.length === 0) return { ok: true, policy }
+    const hit = models.find((row) => row.id === policy.model || row.model === policy.model)
+    if (hit === undefined) {
+      const names = models.map((row) => row.id || row.model).filter((row) => row !== '')
+      return { ok: false, message: '模型「' + String(policy.model ?? '') + '」不在 Codex 可用列表里。可用：' + names.join(' / ') + '（也收别名 sol / astra）' }
+    }
+    return { ok: true, policy }
+  }
+
+  /** 可用模型列表（面板下拉/工具回执用）。连不上就抛中文错（路由/工具转述）。 */
+  async listModels(): Promise<Array<{ id: string; model: string; displayName?: string; isDefault?: boolean }>> {
+    return this.opts.transport.listModels()
+  }
+
+  /**
+   * 改策略（205，group_codex_policy 的落地体）：**下一 turn 生效**，正在跑的 turn 不受影响。
+   *
+   * - 只传部分字段：其余沿用当前值（整单归一后再写回，回执给全量）；
+   * - model 收别名并经 model/list 校验；sandbox/approval 枚举校验；可写根必须绝对路径；
+   * - 所有实际变更都在群记录里留一条审计（old→new + 授权来源：默认全开＝用户 standing 授权；
+   *   限制档＝用户显式指定）；值没变不刷记录。
+   */
+  async setPolicy(input: {
+    groupId: string
+    memberId: string
+    model?: string
+    effort?: string
+    sandbox?: CodexSandboxMode
+    approvalPolicy?: CodexApprovalPolicy
+    writableRoots?: string[]
+  }): Promise<{
+    ok: boolean
+    threadId?: string
+    policy?: ReturnType<typeof effectivePolicy>
+    message?: string
+  }> {
+    const found = this.findMember(input.groupId, input.memberId)
+    if (found.group === undefined || found.member === undefined) return { ok: false, message: found.message }
+    const member = found.member
+    if (member.kind !== 'codex' || member.codex === undefined) {
+      return { ok: false, message: '只有外部 Codex 成员有策略（DSH 会话走宿主自己的模型/权限设置）。' }
+    }
+    const hasAny = input.model !== undefined || input.effort !== undefined || input.sandbox !== undefined ||
+      input.approvalPolicy !== undefined || input.writableRoots !== undefined
+    if (!hasAny) return { ok: false, message: '至少给一个：model（sol/astra 或全名）/ effort / sandbox / approvalPolicy / writableRoots。' }
+    if (input.sandbox !== undefined && !(CODEX_SANDBOX_MODES as string[]).includes(input.sandbox)) {
+      return { ok: false, message: 'sandbox 只认 read-only / workspace-write / danger-full-access（缺省 danger-full-access＝全开，用户 2026-12-09 授权）。' }
+    }
+    if (input.approvalPolicy !== undefined && !(CODEX_APPROVAL_POLICIES as string[]).includes(input.approvalPolicy)) {
+      return { ok: false, message: 'approvalPolicy 只认 untrusted / on-request / never（缺省 never）。' }
+    }
+    const current = this.memberPolicy(member)
+    const merged = resolveCodexPolicy({
+      model: input.model ?? current.model,
+      effort: input.effort ?? current.effort,
+      sandbox: input.sandbox ?? current.sandbox,
+      approvalPolicy: input.approvalPolicy ?? current.approvalPolicy,
+      writableRoots: input.writableRoots ?? current.writableRoots,
+    })
+    const roots = validateWritableRoots(merged.writableRoots)
+    if (!roots.ok) return { ok: false, message: roots.message }
+    const checked = await this.checkModel(merged)
+    if (checked.ok !== true) return { ok: false, message: checked.message }
+    const authorization = merged.sandbox === 'danger-full-access'
+      ? CODEX_FULL_ACCESS_AUTHORIZATION
+      : '用户经 group_codex_policy 显式指定限制档（' + merged.sandbox + '）'
+    const groups = this.opts.getGroups()
+    if (groups === undefined) return { ok: false, message: '群服务没起来，改不了策略。' }
+    const updated = groups.setCodexPolicy({
+      id: found.group.id,
+      sessionId: member.sessionId,
+      ...(input.model === undefined ? {} : { model: merged.model ?? '' }),
+      ...(input.effort === undefined ? {} : { effort: merged.effort ?? DEFAULT_CODEX_EFFORT }),
+      ...(input.sandbox === undefined ? {} : { sandbox: merged.sandbox }),
+      ...(input.approvalPolicy === undefined ? {} : { approvalPolicy: merged.approvalPolicy }),
+      ...(input.writableRoots === undefined ? {} : { writableRoots: roots.roots }),
+      authorization,
+    })
+    if (!updated.ok) return { ok: false, message: updated.message }
+    // 线程侧：下一 turn 生效（活跃 turn 不受影响）
+    this.opts.transport.setThreadPolicy(member.codex.threadId, merged)
+    const fresh = this.opts.getGroups()?.get(found.group.id)?.members.find((row) => row.sessionId === member.sessionId)
+    const effective = effectivePolicy(fresh?.codex ?? merged)
+    const queueNote = member.codex.mode === 'queue'
+      ? '（queue 只递话：桌面线程的实际策略由桌面自管，这里改的是本插件记录与后续回执）'
+      : '（下一 turn 生效；正在跑的 turn 不受影响）'
+    return { ok: true, threadId: member.codex.threadId, policy: effective, message: '策略已更新：model=' + effective.model + ' · effort=' + effective.effort + ' · sandbox=' + effective.sandbox + ' · approvalPolicy=' + effective.approvalPolicy + (effective.writableRoots.length === 0 ? '' : ' · 可写根 ' + effective.writableRoots.join(', ')) + queueNote }
   }
 
   /** 成员定位（全 id / 短号 / 显示名）：改名、叫停共用一套口径。 */
@@ -441,7 +615,13 @@ export class CodexService {
     // 多线程挂多群时按最严边界：每个成员的 cwd 都要过；queue 成员审批桥不适用（桌面自管）→ 拒
     const decisions = locations.map(({ member }) => member.codex?.mode === 'queue'
       ? { allow: false, response: { decision: 'decline' }, audit: '外部成员审批请求已拒：' + CODEX_QUEUE_LOCKED_TEXT }
-      : autoApproval(method, params, member.codex?.cwd ?? ''))
+      : autoApproval(
+        method,
+        params,
+        member.codex?.cwd ?? '',
+        // 205：限制档 workspace-write 时，可写根与 cwd 同为边界；全开/只读档不额外放行
+        member.codex?.sandbox === 'workspace-write' ? member.codex?.writableRoots : undefined,
+      ))
     const allow = decisions.every((decision) => decision.allow)
     const response = allow ? decisions[0]!.response : { ...decisions[0]!.response, ...(typeof decisions[0]!.response.decision === 'string' ? { decision: decisions[0]!.response.decision === 'approved' ? 'denied' : 'decline' } : {}) }
     for (const [index, { group, member }] of locations.entries()) {

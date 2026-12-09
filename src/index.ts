@@ -1918,6 +1918,18 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
           if (svc === undefined) return { ok: false, message: 'Codex 接入域没起来，改不了防烧闸。' }
           return svc.setGuard(input)
         },
+        // 策略（205）：model/effort/sandbox/approvalPolicy/writableRoots，下一 turn 生效 + 审计
+        setPolicy: async (input) => {
+          const svc = codexHandle?.service
+          if (svc === undefined) return { ok: false, message: 'Codex 接入域没起来，改不了策略。' }
+          return svc.setPolicy(input)
+        },
+        // model/list（205）：面板邀请表单下拉 + 面板/工具校验
+        listModels: async () => {
+          const svc = codexHandle?.service
+          if (svc === undefined) throw new Error('Codex 接入域没起来。')
+          return svc.listModels()
+        },
       },
       /*
        * 投递要能**唤醒**空闲会话（2026-11-19 真机）：只 sendPrompt 时，空闲的 agent 不会开新一轮，

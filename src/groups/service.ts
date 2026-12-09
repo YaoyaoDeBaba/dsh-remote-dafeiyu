@@ -51,8 +51,26 @@ export interface GroupMember {
    * 外部成员严格 hub-and-spoke：出站一律只投群主（服务端强制改写），入站只在被群主/用户点名时投递。
    */
   kind?: 'codex'
-  /** kind='codex' 时的接入配置（线程/工作目录/接入方式/控制模式）。mode 缺省=live（老记录兼容）。 */
-  codex?: { threadId: string; cwd: string; transport: 'daemon'; mode?: 'live' | 'queue' }
+  /**
+   * kind='codex' 时的接入配置（线程/工作目录/接入方式/控制模式/策略）。
+   * mode 缺省=live（老记录兼容）；策略字段（205）邀请时按缺省解析后落盘，group_codex_policy 可整单改。
+   */
+  codex?: {
+    threadId: string
+    cwd: string
+    transport: 'daemon'
+    mode?: 'live' | 'queue'
+    /** 线程模型（缺省 gpt-6.2-sol；别名 sol/astra 已在 service 归一）。 */
+    model?: string
+    /** 推理档位（缺省 medium）。 */
+    effort?: string
+    /** 沙箱模式（schema SandboxMode 三态；缺省 danger-full-access，用户 2026-12-09 拍板）。 */
+    sandbox?: 'read-only' | 'workspace-write' | 'danger-full-access'
+    /** 审批策略（schema AskForApproval 字符串枚举）。 */
+    approvalPolicy?: 'untrusted' | 'on-request' | 'never'
+    /** 额外可写根（绝对路径；workspace-write 时与 cwd 一起进 writable_roots）。 */
+    writableRoots?: string[]
+  }
   /**
    * 投递健康度（2026-12-09，204）：外部 Codex 成员的投递状态，随群记录落盘。
    *
@@ -1418,7 +1436,20 @@ export function createGroups(deps: GroupsDeps) {
      * 线程接入（resume/start + 预声明策略）由 codex service 先做好再调这里；
      * 这里只管成员模型 + 通知：本人收 codex 版入群须知（纯文本回复口径），其余人收只读通知。
      */
-    async inviteCodex(input: { id: string; threadId: string; cwd: string; label?: string; role?: string; mode?: 'live' | 'queue' }): Promise<{
+    async inviteCodex(input: {
+      id: string
+      threadId: string
+      cwd: string
+      label?: string
+      role?: string
+      mode?: 'live' | 'queue'
+      /** 205：策略（service 已按缺省归一；这里只落盘，不做校验）。 */
+      model?: string
+      effort?: string
+      sandbox?: 'read-only' | 'workspace-write' | 'danger-full-access'
+      approvalPolicy?: 'untrusted' | 'on-request' | 'never'
+      writableRoots?: string[]
+    }): Promise<{
       ok: boolean
       group?: GroupRecord
       added?: string[]
@@ -1438,11 +1469,25 @@ export function createGroups(deps: GroupsDeps) {
       if (group.members.length >= MAX_MEMBERS) return { ok: false, message: '一个群最多 ' + MAX_MEMBERS + ' 个成员。' }
       const label = String(input.label ?? '').trim().slice(0, 40) || 'Codex 外援'
       const role = String(input.role ?? '').trim().slice(0, 20)
+      const roots = (input.writableRoots ?? []).map((one) => String(one ?? '').trim()).filter((one) => one !== '')
+      const model = String(input.model ?? '').trim()
+      const effort = String(input.effort ?? '').trim()
       const member: GroupMember = {
         sessionId,
         kind: 'codex',
         // mode 缺省=live 不落盘（老记录/既有判据形状不变）；queue 显式落盘
-        codex: { threadId, cwd, transport: 'daemon', ...(input.mode === 'queue' ? { mode: 'queue' as const } : {}) },
+        codex: {
+          threadId,
+          cwd,
+          transport: 'daemon',
+          ...(input.mode === 'queue' ? { mode: 'queue' as const } : {}),
+          // 205：策略字段只在有值时落盘（缺 model 时由 codex 用自己的默认）
+          ...(model === '' ? {} : { model }),
+          ...(effort === '' ? {} : { effort }),
+          ...(input.sandbox === undefined ? {} : { sandbox: input.sandbox }),
+          ...(input.approvalPolicy === undefined ? {} : { approvalPolicy: input.approvalPolicy }),
+          ...(roots.length === 0 ? {} : { writableRoots: roots }),
+        },
         label,
         joinedAt: now(),
         ...(role === '' ? {} : { role }),
@@ -1644,6 +1689,106 @@ export function createGroups(deps: GroupsDeps) {
         text: shortId(member.sessionId) + (role === '' ? ' 的身份已清空' : ' 的身份设为「' + role + '」'),
       })
       return { ok: true, group }
+    },
+
+    /**
+     * 改外部成员策略（2026-12-09，205）：group_codex_policy 的"群这一半"（线程侧由 codex service 同步）。
+     *
+     * 只动成员 codex 上的策略字段（model/effort/sandbox/approvalPolicy/writableRoots）；
+     * 落盘 + 一条 system 审计——**old→new + 授权来源**都写进去（全开是 standing 授权，也要留痕）。
+     * 值没变就既不写盘也不刷审计（重复调同一个数不该把群记录刷满）。
+     */
+    setCodexPolicy(input: {
+      id: string
+      sessionId: string
+      model?: string
+      effort?: string
+      sandbox?: 'read-only' | 'workspace-write' | 'danger-full-access'
+      approvalPolicy?: 'untrusted' | 'on-request' | 'never'
+      writableRoots?: string[]
+      /** 授权来源/留痕（service 传：默认全开的 standing 授权，或"用户显式指定限制档"）。 */
+      authorization?: string
+    }): {
+      ok: boolean
+      group?: GroupRecord
+      policy?: { model?: string; effort?: string; sandbox?: string; approvalPolicy?: string; writableRoots?: string[] }
+      message?: string
+    } {
+      const alive = live(input.id)
+      if (alive.group === undefined) return { ok: false, message: alive.message }
+      const group = alive.group
+      const want = String(input.sessionId ?? '').trim()
+      const member = group.members.find((row) => row.sessionId === want) ??
+        group.members.find((row) => shortId(row.sessionId) === want) ??
+        group.members.find((row) => row.label === want)
+      if (member === undefined) return { ok: false, message: '这个成员不在群里。' }
+      if (member.kind !== 'codex' || member.codex === undefined) {
+        return { ok: false, message: '只有外部 Codex 成员有策略（DSH 会话走宿主自己的模型/权限设置）。' }
+      }
+      const cfg = member.codex
+      const before = {
+        model: cfg.model,
+        effort: cfg.effort,
+        sandbox: cfg.sandbox,
+        approvalPolicy: cfg.approvalPolicy,
+        writableRoots: (cfg.writableRoots ?? []).join(', '),
+      }
+      const nextRoots = input.writableRoots === undefined
+        ? cfg.writableRoots
+        : (input.writableRoots.map((one) => String(one ?? '').trim()).filter((one) => one !== ''))
+      const parts: string[] = []
+      const apply = <K extends 'model' | 'effort' | 'sandbox' | 'approvalPolicy'>(key: K, shown: string): void => {
+        const value = input[key]
+        if (value === undefined) return
+        const oldValue = cfg[key]
+        if (oldValue === value) return
+        if (value === '') delete cfg[key]
+        else cfg[key] = value as never
+        parts.push(shown + ' ' + (oldValue === undefined || oldValue === '' ? '（未设）' : oldValue) + '→' + (value === '' ? '（清空）' : value))
+      }
+      apply('model', 'model')
+      apply('effort', 'effort')
+      apply('sandbox', 'sandbox')
+      apply('approvalPolicy', 'approvalPolicy')
+      if (nextRoots !== undefined && nextRoots.join(', ') !== before.writableRoots) {
+        const roots = nextRoots
+        if (roots.length === 0) delete cfg.writableRoots
+        else cfg.writableRoots = roots
+        parts.push('可写根 [' + (before.writableRoots === '' ? '无' : before.writableRoots) + ']→[' + (roots.length === 0 ? '无' : roots.join(', ')) + ']')
+      }
+      if (parts.length === 0) {
+        return {
+          ok: true,
+          group,
+          policy: {
+            ...(cfg.model === undefined ? {} : { model: cfg.model }),
+            ...(cfg.effort === undefined ? {} : { effort: cfg.effort }),
+            ...(cfg.sandbox === undefined ? {} : { sandbox: cfg.sandbox }),
+            ...(cfg.approvalPolicy === undefined ? {} : { approvalPolicy: cfg.approvalPolicy }),
+            ...(cfg.writableRoots === undefined ? {} : { writableRoots: cfg.writableRoots }),
+          },
+        }
+      }
+      group.updatedAt = now()
+      if (!save(group)) return { ok: false, message: '策略没写进去（目录不可写）。' }
+      append(group.id, {
+        at: now(),
+        kind: 'system',
+        from: 'system',
+        text: '外部成员「' + (member.label?.trim() || shortId(member.sessionId)) + '」策略变更：' + parts.join('；') +
+          '（来源：' + (input.authorization ?? '群主经 group_codex_policy 显式指定') + '）',
+      })
+      return {
+        ok: true,
+        group,
+        policy: {
+          ...(cfg.model === undefined ? {} : { model: cfg.model }),
+          ...(cfg.effort === undefined ? {} : { effort: cfg.effort }),
+          ...(cfg.sandbox === undefined ? {} : { sandbox: cfg.sandbox }),
+          ...(cfg.approvalPolicy === undefined ? {} : { approvalPolicy: cfg.approvalPolicy }),
+          ...(cfg.writableRoots === undefined ? {} : { writableRoots: cfg.writableRoots }),
+        },
+      }
     },
 
     /**
