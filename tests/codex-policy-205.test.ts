@@ -440,6 +440,8 @@ test('group_invite_codex：策略参数原样转桥；非法 sandbox 中文错',
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const read = (rel: string): string => readFileSync(path.join(repoRoot, rel), 'utf8')
 const panel = read('src/client/groups-panel.ts')
+/** 徽标的 model/sandbox 短名逻辑 206 起在 ext-agents.badgeOf（面板只调它）。 */
+const extAgents = read('src/client/ext-agents.ts')
 const routes = read('src/groups/routes.ts')
 
 test('面板策略控件：模型/档位/沙箱/可写根四件套 + 改策略小窗 + 徽标显示 model·sandbox', () => {
@@ -448,8 +450,9 @@ test('面板策略控件：模型/档位/沙箱/可写根四件套 + 改策略�
   }
   assert.ok(panel.includes('改策略（模型/沙箱/可写根）…'), '右键要有改策略入口')
   assert.ok(panel.includes('group-codex-policy-box'), '改策略小窗')
-  assert.ok(panel.includes('shortModel(member.codex?.model)'), '徽标要显示当前 model')
-  assert.ok(panel.includes('SANDBOX_LABELS[member.codex?.sandbox'), '徽标要显示当前 sandbox')
+  assert.ok(extAgents.includes('shortModel(member?.codex?.model'), '徽标要显示当前 model（ext-agents.badgeOf）')
+  assert.ok(extAgents.includes('sandboxShort(member?.codex?.sandbox'), '徽标要显示当前 sandbox（ext-agents.badgeOf）')
+  assert.ok(panel.includes('badgeOf(member)'), '面板徽标从 badgeOf 出（205 的显示口径不变）')
   assert.ok(panel.includes('默认 gpt-6.2-sol'), '面板空值即后端缺省 6.2sol')
   assert.ok(panel.includes('默认全开'), '面板空值即后端缺省全开')
 })

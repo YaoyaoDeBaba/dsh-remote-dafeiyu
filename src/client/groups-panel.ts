@@ -10,6 +10,26 @@
  */
 import { makeDraggable } from './draggable.js'
 import { resolveHostUrl } from './host-url.js'
+import {
+  AGENT_INTERRUPT_ROUTE,
+  AGENT_INVITE_ROUTE,
+  AGENT_POLICY_ROUTE,
+  AGENTS_ROUTE,
+  EXT_OBSERVE_HEAD,
+  SANDBOX_LABELS,
+  agentLabelOf,
+  agentOfMember,
+  badgeOf,
+  interruptBodyOf,
+  inviteBodyOf,
+  inviteIssueOf,
+  isQueueMember,
+  policyBodyOf,
+  readAgentsAnswer,
+  tabsOf,
+  type AgentTab,
+  type ExtAgent,
+} from './ext-agents.js'
 
 export interface GroupsPanelDeps {
   /** 当前选中的会话 id（发消息时作为 me）。 */
@@ -22,9 +42,14 @@ interface MemberView {
   role?: string
   /** 头像 data URL（2026-11-25 需求④）；没有就退回首字母。 */
   avatar?: string
-  /** 外部 Codex 成员（2026-12-08，199）：kind='codex' 时画「外部」徽标 + 右键叫停；mode=queue 只递话（叫停置灰）。 */
+  /**
+   * 外部成员（2026-12-08，199）：kind='codex'（沿用「外部成员」语义）时画「外部」徽标 + 右键叫停；
+   * mode=queue 只递话（叫停置灰，**只对 codex**）。
+   */
   kind?: 'codex'
   codex?: {
+    /** 是哪个外部 agent（2026-12-10，206 契约 1：kind 不变，agent 缺省 codex）。 */
+    agent?: 'codex' | 'minimax' | 'qoder'
     threadId: string
     cwd: string
     transport: 'daemon'
@@ -104,18 +129,7 @@ const CODEX_OBSERVE_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/observe'
 const CODEX_MODELS_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/models'
 /** 改策略（205）：model/effort/sandbox/approvalPolicy/writableRoots，下一 turn 生效。与 routes.ts 同值。 */
 const CODEX_POLICY_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/policy'
-/** 沙箱中文标签（值仍是协议枚举；面板只做显示）。 */
-const SANDBOX_LABELS: Record<string, string> = {
-  'read-only': '只读',
-  'workspace-write': '限可写根',
-  'danger-full-access': '全开',
-}
-/** 模型短名（gpt-6.2-sol → sol），徽标里省地方。 */
-function shortModel(model: string | undefined): string {
-  const text = String(model ?? '').trim()
-  if (text === '') return 'sol'
-  return text.replace(/^gpt-\d+\.\d+-/i, '')
-}
+/* 沙箱中文标签 / 模型短名 / 徽标 / 跳过态都在 client/ext-agents.ts（判据能直接测那份纯逻辑）。 */
 /**
  * 外部 Codex 成员名字的玫红（200 拍板④）：成员列表、消息发送者标签、@ 候选、@ 胶囊
  * 统一用这一个常量，**DSH 成员颜色不变**（保留各自的 #1d3f8f/#5b7bb5 那一套）。
@@ -129,7 +143,8 @@ function shortId(id: string): string {
   return String(id).replace(/^session-/, '').slice(0, 8)
 }
 
-async function call(route: string, body?: unknown): Promise<Record<string, unknown>> {
+/** 带 HTTP 状态码的请求（206 回落判据要认 404 与「连不上」；其他调用方照旧用 call）。 */
+async function callRaw(route: string, body?: unknown): Promise<{ answer: Record<string, unknown>; status: number }> {
   try {
     const response = await fetch(
       resolveHostUrl(route),
@@ -137,10 +152,16 @@ async function call(route: string, body?: unknown): Promise<Record<string, unkno
         ? { method: 'GET', headers: { 'x-drc-pair': '1' } }
         : { method: 'POST', headers: { 'content-type': 'application/json', 'x-drc-pair': '1' }, body: JSON.stringify(body) },
     )
-    return (await response.json()) as Record<string, unknown>
+    const status = typeof response.status === 'number' ? response.status : 200
+    const answer = (await response.json()) as Record<string, unknown>
+    return { answer, status }
   } catch {
-    return { ok: false }
+    return { answer: { ok: false }, status: 0 }
   }
+}
+
+async function call(route: string, body?: unknown): Promise<Record<string, unknown>> {
+  return (await callRaw(route, body)).answer
 }
 
 export function mountGroupsPanel(deps: GroupsPanelDeps): { open: () => void; close: () => void; destroy: () => void } {
@@ -476,24 +497,63 @@ const msgs = doc.createElement('div')
    * 预声明策略（sandbox/approvalPolicy）后端定死，这里没有审批选项（修正③：不交互式问）。
    */
   const sectionBar = doc.createElement('div')
-  sectionBar.style.cssText = 'display:none;gap:6px;'
+  sectionBar.setAttribute('data-role', 'group-add-sections')
+  sectionBar.style.cssText = 'display:none;gap:6px;flex-wrap:wrap;'
   const dshSectionBtn = doc.createElement('button')
   dshSectionBtn.type = 'button'
   dshSectionBtn.setAttribute('data-role', 'group-add-section-dsh')
   dshSectionBtn.textContent = 'DSH 会话'
-  const codexSectionBtn = doc.createElement('button')
-  codexSectionBtn.type = 'button'
-  codexSectionBtn.setAttribute('data-role', 'group-add-section-codex')
-  codexSectionBtn.textContent = '外部 Codex'
-  sectionBar.append(dshSectionBtn, codexSectionBtn)
+  /*
+   * 回落用的旧单页分区（/groups/agents 不存在时）：codex-panel-200 的判据钉的就是它。
+   * 新后端在时这一颗被三个 agent tab 取代（见 renderSectionBar）。
+   */
+  const legacySectionBtn = doc.createElement('button')
+  legacySectionBtn.type = 'button'
+  legacySectionBtn.setAttribute('data-role', 'group-add-section-codex')
+  legacySectionBtn.textContent = '外部 Codex'
   /** 分区/接法二选一按钮的按下态（只改样式，不动已填内容）。 */
   const paintChoice = (btn: HTMLElement, on: boolean, accent: string, bg: string): void => {
     btn.style.cssText = 'border:1px solid ' + (on ? accent : '#dbe6fb') + ';background:' + (on ? bg : '#fff') + ';color:' + (on ? accent : '#5b7bb5') + ';border-radius:8px;padding:4px 9px;font-size:12px;cursor:pointer;'
   }
-  const paintSections = (): void => {
-    paintChoice(dshSectionBtn, ovSection === 'dsh', '#1d4ed8', '#e8f0ff')
-    paintChoice(codexSectionBtn, ovSection === 'codex', CODEX_NAME_COLOR, '#fff0ff')
+  /** 分区按钮的按下/置灰态（206：没检测到的 agent tab 置灰且不可选）。 */
+  const paintSection = (btn: HTMLElement, on: boolean, disabled: boolean, accent: string): void => {
+    const bg = accent === '#1d4ed8' ? '#e8f0ff' : '#fff0ff'
+    btn.style.cssText = 'border:1px solid ' + (disabled ? '#e3ecfa' : on ? accent : '#dbe6fb') + ';background:' + (disabled ? '#f7f9fd' : on ? bg : '#fff') + ';color:' + (disabled ? '#9aa7bd' : on ? accent : '#5b7bb5') + ';border-radius:8px;padding:4px 9px;font-size:12px;cursor:' + (disabled ? 'not-allowed' : 'pointer') + ';'
   }
+  const paintSections = (): void => {
+    // tsconfig.client 没有 DOM.Iterable：NodeList 不能直接 for..of，先搬成数组
+    for (const node of Array.from(sectionBar.childNodes) as HTMLElement[]) {
+      const role = String(node.getAttribute('data-role') ?? '')
+      if (!role.startsWith('group-add-section')) continue
+      const on = role === 'group-add-section-dsh'
+        ? ovSection === 'dsh'
+        : ovSection !== 'dsh' && role === (agentsMode === 'agents' ? 'group-add-section-agent-' + ovSection : 'group-add-section-codex')
+      const disabled = (node as { disabled?: boolean }).disabled === true
+      paintSection(node, on && !disabled, disabled, role === 'group-add-section-dsh' ? '#1d4ed8' : CODEX_NAME_COLOR)
+    }
+  }
+  /** 分区条（206）：DSH 会话 + Codex / MiniMax / Qoder 三个 tab；数据源缺位时退回旧单页 Codex。 */
+  const renderSectionBar = (): void => {
+    sectionBar.replaceChildren()
+    sectionBar.appendChild(dshSectionBtn)
+    if (agentsMode === 'agents') {
+      for (const tab of agentTabs) {
+        const btn = doc.createElement('button')
+        btn.type = 'button'
+        btn.setAttribute('data-role', 'group-add-section-agent-' + tab.agent)
+        btn.textContent = tab.label + (tab.selectable ? '' : '（跳过）')
+        btn.title = tab.skipText === '' ? tab.label : tab.skipText
+        if (tab.selectable !== true) (btn as { disabled?: boolean }).disabled = true
+        btn.addEventListener('click', () => showSection(tab.agent))
+        sectionBar.appendChild(btn)
+      }
+    } else {
+      sectionBar.appendChild(legacySectionBtn)
+    }
+    paintSections()
+  }
+  dshSectionBtn.addEventListener('click', () => showSection('dsh'))
+  legacySectionBtn.addEventListener('click', () => showSection('codex'))
   /*
    * 外部 Codex 区：两种接法二选一——
    * 「＋ 新建线程」= 工作流 C（cwd + 显示名，后端 thread/start 预声明策略，可叫停/直播）；
@@ -575,7 +635,66 @@ const msgs = doc.createElement('div')
   codexTip.style.cssText = 'font-size:11px;color:#5b7bb5;line-height:1.6;'
   codexTip.textContent = '推荐「＋ 新建线程」（工作流 C：可叫停/直播，审批桥按 cwd 边界自动答）。桌面正占用的旧线程勾 queue 只递话。缺省策略：模型 gpt-6.2-sol、推理档位 medium、沙箱全开（用户 2026-12-09 授权）——要收紧就在下面显式选限制档。A2 降级备案：桌面内嵌 app-server 是 stdio 子进程，外部接不进正在跑的线程（架构事实）——本接入自起 app-server 共享 ~/.codex，新线程全可控，桌面旧线程只能递话＋事后看账。出站只到群主。'
   codexForm.append(codexModeBar, codexThread, codexQueueToggle, codexCwd, codexModel, codexEffort, codexSandbox, codexRoots, codexLabel, codexTip)
-  ovLeft.append(sectionBar, nameInput, ovTip, codexForm)
+  /*
+   * 外部成员分页（2026-12-10，206）：Codex / MiniMax / Qoder 三个 tab，数据源 GET /groups/agents。
+   * 三个 tab **共用这一套表单**：切 tab 只换 状态行 / 模型清单 / 推理档位，cwd 与显示名原样保留；
+   * codex 额外多一块「接已有线程 + queue 只递话」（契约里 queue 只对 codex 成立）。
+   * 没检测到的 agent：tab 置灰不可选，这里写「跳过 + 原因 + 安装地址」（用户要求：没检测到就跳过该选项）。
+   */
+  const agentForm = doc.createElement('div')
+  agentForm.setAttribute('data-role', 'group-agent-form')
+  agentForm.style.cssText = 'display:none;flex-direction:column;gap:6px;'
+  agentForm.style.display = 'none'
+  const agentStatus = doc.createElement('div')
+  agentStatus.setAttribute('data-role', 'group-agent-status')
+  agentStatus.style.cssText = 'font-size:11.5px;color:#5b7bb5;line-height:1.6;'
+  const agentSkip = doc.createElement('div')
+  agentSkip.setAttribute('data-role', 'group-agent-skip')
+  agentSkip.style.cssText = 'display:none;font-size:11.5px;color:#8a5a00;background:#fff8e6;border-radius:8px;padding:6px 9px;line-height:1.6;'
+  const agentThread = doc.createElement('select')
+  agentThread.setAttribute('data-role', 'group-agent-thread')
+  agentThread.style.cssText = selectCss
+  const agentQueueToggle = doc.createElement('label')
+  agentQueueToggle.setAttribute('data-role', 'group-agent-queue-toggle')
+  agentQueueToggle.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:12px;color:#1d3f8f;cursor:pointer;opacity:0.55;'
+  const agentQueueCheck = doc.createElement('input')
+  agentQueueCheck.type = 'checkbox'
+  agentQueueCheck.setAttribute('data-role', 'group-agent-queue')
+  agentQueueCheck.disabled = true
+  agentQueueToggle.append(agentQueueCheck, doc.createTextNode('queue 只递话（Codex·桌面持锁旧线程；叫停/直播不可用）'))
+  const agentCwd = doc.createElement('input')
+  agentCwd.type = 'text'
+  agentCwd.setAttribute('data-role', 'group-agent-cwd')
+  agentCwd.placeholder = '工作目录（绝对路径）= 审批边界'
+  agentCwd.style.cssText = 'padding:7px 10px;border:1px solid #c7d9f7;border-radius:8px;font:inherit;color:#1d3f8f;'
+  const agentModel = doc.createElement('select')
+  agentModel.setAttribute('data-role', 'group-agent-model')
+  agentModel.style.cssText = selectCss
+  const agentEffort = doc.createElement('select')
+  agentEffort.setAttribute('data-role', 'group-agent-effort')
+  agentEffort.style.cssText = selectCss
+  const agentSandbox = doc.createElement('select')
+  agentSandbox.setAttribute('data-role', 'group-agent-sandbox')
+  agentSandbox.style.cssText = selectCss
+  agentSandbox.appendChild(optionOf('', '沙箱：后端缺省（全开）'))
+  for (const sandbox of ['read-only', 'workspace-write', 'danger-full-access']) {
+    agentSandbox.appendChild(optionOf(sandbox, SANDBOX_LABELS[sandbox] + '（' + sandbox + '）'))
+  }
+  const agentRoots = doc.createElement('input')
+  agentRoots.type = 'text'
+  agentRoots.setAttribute('data-role', 'group-agent-roots')
+  agentRoots.placeholder = '额外可写根（绝对路径，逗号分隔；仅 workspace-write 需要）'
+  agentRoots.style.cssText = 'padding:7px 10px;border:1px solid #c7d9f7;border-radius:8px;font:inherit;color:#1d3f8f;'
+  const agentName = doc.createElement('input')
+  agentName.type = 'text'
+  agentName.setAttribute('data-role', 'group-agent-name')
+  agentName.placeholder = '显示名（可选）'
+  agentName.style.cssText = 'padding:7px 10px;border:1px solid #c7d9f7;border-radius:8px;font:inherit;color:#1d3f8f;'
+  const agentTip = doc.createElement('div')
+  agentTip.setAttribute('data-role', 'group-agent-tip')
+  agentTip.style.cssText = 'font-size:11px;color:#5b7bb5;line-height:1.6;'
+  agentForm.append(agentStatus, agentSkip, agentThread, agentQueueToggle, agentCwd, agentModel, agentEffort, agentSandbox, agentRoots, agentName, agentTip)
+  ovLeft.append(sectionBar, nameInput, ovTip, codexForm, agentForm)
   const syncCodexQueueState = (): void => {
     const existing = codexMode === 'existing' && codexThread.value !== ''
     codexQueueCheck.disabled = !existing
@@ -725,13 +844,27 @@ const msgs = doc.createElement('div')
     if (!exists) select.appendChild(optionOf(value, value))
   }
   let policyTarget = ''
+  /** 这个成员是哪个外部 agent（206）：决定「改策略」走哪条路由、模型/档位清单从哪来。 */
+  let policyAgent: ExtAgent = 'codex'
   const openCodexPolicy = (member: MemberView): void => {
     policyTarget = member.sessionId
+    policyAgent = agentOfMember(member)
     const cfg = member.codex
     policyTitle.textContent = '改策略 · ' + (member.name ?? shortId(member.sessionId))
-    void loadCodexModels()
-    const model = cfg?.model ?? 'gpt-6.2-sol'
-    const effort = cfg?.effort ?? 'medium'
+    const tab = agentTabs.find((row) => row.agent === policyAgent)
+    // 模型/档位清单：新后端给了就用它（三 agent 通用），否则退回 codex/models（老路）
+    if (tab !== undefined && tab.models.length > 0) {
+      policyModel.replaceChildren()
+      policyModel.appendChild(optionOf('', '模型：后端缺省' + (tab.defaultModel === '' ? '' : ' ' + tab.defaultModel)))
+      for (const row of tab.models) policyModel.appendChild(optionOf(row.id, row.label))
+    }
+    if (tab !== undefined && tab.efforts.length > 0) {
+      policyEffort.replaceChildren()
+      for (const one of tab.efforts) policyEffort.appendChild(optionOf(one, '推理档位：' + one))
+    }
+    if (tab === undefined || tab.models.length === 0) void loadCodexModels()
+    const model = cfg?.model ?? (policyAgent === 'codex' ? 'gpt-6.2-sol' : tab?.defaultModel ?? '')
+    const effort = cfg?.effort ?? (policyAgent === 'codex' ? 'medium' : tab?.defaultEffort ?? '')
     const sandbox = cfg?.sandbox ?? 'danger-full-access'
     ensureOption(policyModel, model)
     ensureOption(policyEffort, effort)
@@ -749,14 +882,24 @@ const msgs = doc.createElement('div')
       if (group === undefined || policyTarget === '') return
       const roots = policyRoots.value.split(/[,;，；]/).map((one) => one.trim()).filter((one) => one !== '')
       policyHint.textContent = '保存中…'
-      const answer = await call(CODEX_POLICY_ROUTE, {
-        groupId: group.id,
-        memberId: policyTarget,
-        model: policyModel.value,
-        effort: policyEffort.value,
-        sandbox: policySandbox.value,
-        writableRoots: roots,
-      })
+      // 206：codex 走旧 codex/policy（back-compat），minimax/qoder 走新 agent/policy；两处 body 字段同形
+      const answer = policyAgent === 'codex'
+        ? await call(CODEX_POLICY_ROUTE, {
+            groupId: group.id,
+            memberId: policyTarget,
+            model: policyModel.value,
+            effort: policyEffort.value,
+            sandbox: policySandbox.value,
+            writableRoots: roots,
+          })
+        : await call(AGENT_POLICY_ROUTE, policyBodyOf({
+            groupId: group.id,
+            memberId: policyTarget,
+            model: policyModel.value,
+            effort: policyEffort.value,
+            sandbox: policySandbox.value,
+            writableRoots: roots,
+          }))
       if (answer.ok !== true) {
         policyHint.textContent = '改策略失败：' + String(answer.message ?? '未知原因')
         return
@@ -881,10 +1024,16 @@ const msgs = doc.createElement('div')
   let overlayMode: 'create' | 'invite' = 'create'
   let pickOrder: string[] = []
   let roleTarget = ''
-  /** 加人弹层的分区（200 拍板②）：默认 DSH 会话；切到 codex 只换显示，不清已填内容。 */
-  let ovSection: 'dsh' | 'codex' = 'dsh'
+  /** 加人弹层的分区（200 拍板② / 206）：默认 DSH 会话；切到外部 agent 只换显示，不清已填内容。 */
+  let ovSection: 'dsh' | ExtAgent = 'dsh'
   /** 外部 Codex 区的接法（200 拍板②）：new=工作流 C 新建线程；existing=接已有线程（queue 勾选只在这档可用）。 */
   let codexMode: 'new' | 'existing' = 'new'
+  /**
+   * 外部成员清单（206）：pending=还没问过后端；agents=新路由可用（三个 tab）；legacy=路由不在，回落旧单页。
+   * 回落判据只看「答复里有没有 agents 数组」——旧后端回 ok:true 但不带清单，也算没有。
+   */
+  let agentsMode: 'pending' | 'agents' | 'legacy' = 'pending'
+  let agentTabs: AgentTab[] = []
 
   const current = (): GroupView | undefined => groups.find((group) => group.id === currentId)
   const memberName = (group: GroupView | undefined, id: string): string => {
@@ -1000,7 +1149,7 @@ const msgs = doc.createElement('div')
        * 201 降噪（面板半）：群记录里**历史**的 Codex 命令/文件大字报默认折叠成首行。
        * 只折叠显示、不改记录：审计全文点「展开」原样看得到；新条目本来就只有一行。
        */
-      const observed = isSystem && /^【Codex 观测·(命令|文件)/.test(row.text ?? '')
+      const observed = isSystem && EXT_OBSERVE_HEAD.test(row.text ?? '')
       if (observed && (row.text ?? '').includes('\n')) {
         const firstLine = (row.text.split('\n', 1)[0] ?? '').trim()
         bubble.textContent = firstLine + ' …（已折叠）'
@@ -1054,10 +1203,9 @@ const msgs = doc.createElement('div')
       const info = el('div', 'min-width:0;flex:1;')
       // 200 拍板④：外部成员名字玫红（DSH 成员颜色不变）；头像入口对外部成员隐藏（右键菜单里不给）
       // 204：外部成员徽标追加投递健康度（⛔投递停用 / ⏳桌面占用 / ⏸防烧暂停）
+      // 205/206：徽标统一 ⚡外部 · <模型短名> · <sandbox 短名>（三 agent 同格式，逻辑在 ext-agents.badgeOf）
       const codexBadge = member.kind === 'codex'
-        ? (member.codex?.mode === 'queue' ? ' ⚡外部·递话' : ' ⚡外部') +
-          // 205：徽标显示当前 model / sandbox（老记录没有就按缺省 sol · 全开）
-          ' · ' + shortModel(member.codex?.model) + ' · ' + (SANDBOX_LABELS[member.codex?.sandbox ?? 'danger-full-access'] ?? '全开') +
+        ? badgeOf(member) +
           (member.codex?.effort !== undefined && member.codex.effort !== 'medium' ? ' · ' + member.codex.effort : '') +
           (member.deliverState === 'delivery-dead' ? ' ⛔投递停用' : member.deliverState === 'blocked-desktop' ? ' ⏳桌面占用' : '') +
           (member.paused === true ? ' ⏸防烧暂停' : '')
@@ -1206,14 +1354,16 @@ const msgs = doc.createElement('div')
       roleInput.focus()
     }
     const codexMemberView = memberView?.kind === 'codex' ? memberView : undefined
-    if (codexMemberView !== undefined) {
+    const extAgent = codexMemberView === undefined ? undefined : agentOfMember(codexMemberView)
+    if (codexMemberView !== undefined && extAgent !== undefined) {
       /*
-       * 外部 Codex 成员右键（2026-12-08，200 拍板③）：改名（两边同步）／改身份备注／移出群
-       * ＋199 已有的叫停与看账。**头像入口对外部成员隐藏**（设置/清除头像、任命群主都是 DSH 专属）。
+       * 外部成员右键（2026-12-08，200 拍板③ / 2026-12-10 206）：三 agent 都有「改策略 + 叫停」；
+       * 改名 / 看账 / 观测档位是 **Codex 专属**（那些走 thread/* 接口）。
+       * **头像入口对外部成员隐藏**（设置/清除头像、任命群主都是 DSH 专属）。
        */
-      mk('改名（同步 Codex 线程名）…', () => { openCodexRename(codexMemberView) })
+      if (extAgent === 'codex') mk('改名（同步 Codex 线程名）…', () => { openCodexRename(codexMemberView) })
       mk('改策略（模型/沙箱/可写根）…', () => { openCodexPolicy(codexMemberView) })
-      mk('改身份备注…', () => { openRole('改身份备注') })
+      mk('改身份备注…', () => openRole('改身份备注'))
     } else {
       mk('任命为群主', () => {
         void (async () => {
@@ -1233,9 +1383,9 @@ const msgs = doc.createElement('div')
         })()
       })
     }
-    // 外部 Codex 成员：叫停当前回合（修正③：无二次确认，手机远程够得到）
-    if (codexMemberView !== undefined) {
-      if (codexMemberView.codex?.mode === 'queue') {
+    // 外部成员：叫停当前回合（修正③：无二次确认，手机远程够得到）；queue 置灰只对 codex
+    if (codexMemberView !== undefined && extAgent !== undefined) {
+      if (extAgent === 'codex' && codexMemberView.codex?.mode === 'queue') {
         // queue 只递话（拍板 4）：叫停/直播置灰＋标原因——桌面持有线程，外部不可控
         const disabled = el('button', 'display:block;width:100%;text-align:left;border:0;background:#f3f6fc;padding:6px 10px;font-size:12.5px;border-radius:6px;color:#9aa7bd;cursor:not-allowed;', '叫停当前回合（Codex·不可用）')
         disabled.title = CODEX_QUEUE_LOCKED_TEXT
@@ -1243,32 +1393,39 @@ const msgs = doc.createElement('div')
         ctxMenu.appendChild(disabled)
         ctxMenu.appendChild(el('div', 'padding:2px 10px 6px;font-size:11px;color:#9aa7bd;line-height:1.5;', CODEX_QUEUE_LOCKED_TEXT + '——直播/审批桥同样不可用'))
       } else {
-        mk('叫停当前回合（Codex）', () => {
+        const extLabel = agentLabelOf(extAgent)
+        mk(extAgent === 'codex' ? '叫停当前回合（Codex）' : '叫停当前回合（' + extLabel + '）', () => {
           void (async () => {
-            const answer = await call(CODEX_INTERRUPT_ROUTE, { groupId: group.id, memberId: sessionId })
-            hint.textContent = answer.ok === true ? '已叫停外部 Codex 成员' : '叫停失败：' + String(answer.message ?? '未知原因')
+            const body = interruptBodyOf(group.id, sessionId)
+            const answer = extAgent === 'codex'
+              ? await call(CODEX_INTERRUPT_ROUTE, body)
+              : await call(AGENT_INTERRUPT_ROUTE, body)
+            hint.textContent = answer.ok === true ? '已叫停外部 ' + extLabel + ' 成员' : '叫停失败：' + String(answer.message ?? '未知原因')
             await refresh()
           })()
         }, true)
       }
-      mk('看账（最近 items）', () => {
-        void openCodexItems(codexMemberView.codex?.threadId ?? '', codexMemberView.name ?? shortId(sessionId))
-      })
-      /*
-       * 观测档位（201 降噪）：面板也要能切回去——用户在手机上翻群记录，够不到 agent 工具。
-       * 显示的是**当前**档位（缺省 turn）；点一下切到另一档，切完刷新。
-       */
-      const currentLevel = group.codexObserve === 'item' ? 'item' : 'turn'
-      mk('命令进群：' + (currentLevel === 'turn' ? '关（turn·降噪）…' : '开（item·旧全量）…'), () => {
-        void (async () => {
-          const next = currentLevel === 'turn' ? 'item' : 'turn'
-          const answer = await call(CODEX_OBSERVE_ROUTE, { groupId: group.id, level: next })
-          hint.textContent = answer.ok === true
-            ? '观测档位已切到 ' + next + (next === 'item' ? '（命令会逐条进群）' : '（正常命令不再进群）')
-            : '切观测档位失败：' + String(answer.message ?? '未知原因')
-          await refresh()
-        })()
-      })
+      // 看账 / 观测档位走 thread/* 接口：只有 Codex 有（minimax/qoder 无 queue、无 items）
+      if (extAgent === 'codex') {
+        mk('看账（最近 items）', () => {
+          void openCodexItems(codexMemberView.codex?.threadId ?? '', codexMemberView.name ?? shortId(sessionId))
+        })
+        /*
+         * 观测档位（201 降噪）：面板也要能切回去——用户在手机上翻群记录，够不到 agent 工具。
+         * 显示的是**当前**档位（缺省 turn）；点一下切到另一档，切完刷新。
+         */
+        const currentLevel = group.codexObserve === 'item' ? 'item' : 'turn'
+        mk('命令进群：' + (currentLevel === 'turn' ? '关（turn·降噪）…' : '开（item·旧全量）…'), () => {
+          void (async () => {
+            const next = currentLevel === 'turn' ? 'item' : 'turn'
+            const answer = await call(CODEX_OBSERVE_ROUTE, { groupId: group.id, level: next })
+            hint.textContent = answer.ok === true
+              ? '观测档位已切到 ' + next + (next === 'item' ? '（命令会逐条进群）' : '（正常命令不再进群）')
+              : '切观测档位失败：' + String(answer.message ?? '未知原因')
+            await refresh()
+          })()
+        })
+      }
     }
     mk('移出本群', () => {
       void (async () => {
@@ -1277,7 +1434,11 @@ const msgs = doc.createElement('div')
          * 后端 remove 对 kind=codex 成员跳过「本群不再可用」投递、写清「线程保留」的 system 记录。
          */
         await call(REMOVE_ROUTE, { groupId: group.id, sessionId })
-        hint.textContent = codexMemberView === undefined ? '已移出本群' : '已移出本群（Codex 线程保留，未归档未删除）'
+        hint.textContent = codexMemberView === undefined
+          ? '已移出本群'
+          : extAgent === 'codex'
+            ? '已移出本群（Codex 线程保留，未归档未删除）'
+            : '已移出本群（' + agentLabelOf(extAgent ?? 'codex') + ' 会话保留，未归档未删除）'
         await refresh()
       })()
     }, true)
@@ -1505,15 +1666,28 @@ const msgs = doc.createElement('div')
     codexRoots.value = ''
     codexQueueCheck.checked = false
     codexForm.style.display = 'none'
+    agentForm.style.display = 'none'
+    agentCwd.value = ''
+    agentName.value = ''
+    agentRoots.value = ''
+    agentSandbox.value = ''
+    agentQueueCheck.checked = false
+    agentThread.replaceChildren()
+    // 清单还没回来之前按回落态画（旧单页 Codex）；答案到了 renderSectionBar 换三个 tab
+    agentsMode = 'pending'
     pickBox.style.display = 'block'
-    paintSections()
+    renderSectionBar()
     syncCodexForm()
     ovTitle.textContent = mode === 'create' ? '创建群' : '把会话拉进群'
     ovOk.textContent = mode === 'create' ? '创建群' : '加入本群'
     ovTip.textContent = mode === 'create'
       ? '默认把你算进群；第一个勾选的会话当群主（负责分工）。'
-      : '左栏两个分区：DSH 会话（普通群成员）/ 外部 Codex（真 Codex 线程当成员）。切换分区不清已填内容。'
+      : '左栏分页：DSH 会话（普通群成员）/ 外部成员三 tab（Codex · MiniMax · Qoder，没检测到的 tab 跳过）。切换分页不丢已填内容；旧后端没有成员清单时自动回落单页 Codex。'
     overlay.style.display = 'flex'
+    void (async () => {
+      await loadAgents()
+      renderSectionBar()
+    })()
     void (async () => {
       await loadSessions()
       const group = current()
@@ -1535,22 +1709,9 @@ const msgs = doc.createElement('div')
    * 因为面板可能是旧 client + 新后端的混搭。
    */
   const loadCodexThreads = async (): Promise<void> => {
-    codexThread.replaceChildren()
-    const fresh = doc.createElement('option')
-    fresh.value = ''
-    fresh.textContent = '选一个已有线程'
-    codexThread.appendChild(fresh)
-    const answer = await call(CODEX_THREADS_ROUTE)
-    const rows = Array.isArray(answer.threads) ? (answer.threads as Array<{ id: string; title?: string; cwd?: string; archived?: boolean }>) : []
-    const threads = rows.filter((thread) => thread.archived !== true)
-    for (const thread of threads) {
-      const option = doc.createElement('option')
-      option.value = thread.id
-      option.textContent = (thread.title?.trim() || thread.id.slice(0, 8)) + (thread.cwd ? ' · ' + thread.cwd : '')
-      codexThread.appendChild(option)
-    }
-    if (answer.ok !== true && threads.length === 0) {
-      codexTip.textContent = 'Codex 线程列表拉不到：' + String(answer.message ?? '接入域可能没起来') + '（仍可新建线程）'
+    const result = await fillThreadSelect(codexThread, '选一个已有线程')
+    if (result.ok !== true && result.count === 0) {
+      codexTip.textContent = 'Codex 线程列表拉不到：' + result.message + '（仍可新建线程）'
     }
     syncCodexQueueState()
   }
@@ -1576,21 +1737,131 @@ const msgs = doc.createElement('div')
     }
   }
 
-  /** 分区切换（200 拍板②）：只换显示——cwd / 显示名 / 已勾选会话一律保留。 */
-  const showSection = (section: 'dsh' | 'codex'): void => {
+  /* ── 外部成员清单（206） ─────────────────────────────── */
+  /** 拉一次 GET /groups/agents；missing（404/连不上/旧宿主）⇒ agentsMode='legacy'，面板回落旧单页。 */
+  const loadAgents = async (): Promise<void> => {
+    const { answer, status } = await callRaw(AGENTS_ROUTE)
+    const read = readAgentsAnswer(answer, status)
+    agentTabs = tabsOf(read.agents)
+    agentsMode = read.missing ? 'legacy' : 'agents'
+  }
+  /** 线程下拉（归档滤掉）；旧单页与 206 的新表单共用这一份填法。 */
+  const fillThreadSelect = async (
+    select: HTMLElement,
+    freshLabel: string,
+  ): Promise<{ ok: boolean; count: number; message: string }> => {
+    select.replaceChildren()
+    select.appendChild(optionOf('', freshLabel))
+    const answer = await call(CODEX_THREADS_ROUTE)
+    const rows = Array.isArray(answer.threads) ? (answer.threads as Array<{ id: string; title?: string; cwd?: string; archived?: boolean }>) : []
+    const threads = rows.filter((thread) => thread.archived !== true)
+    for (const thread of threads) {
+      select.appendChild(optionOf(thread.id, (thread.title?.trim() || thread.id.slice(0, 8)) + (thread.cwd ? ' · ' + thread.cwd : '')))
+    }
+    return { ok: answer.ok === true, count: threads.length, message: String(answer.message ?? '接入域可能没起来') }
+  }
+  const loadAgentThreads = async (): Promise<void> => {
+    await fillThreadSelect(agentThread, '新建线程（不接已有）')
+    syncAgentQueue()
+  }
+  /** queue 勾选只有「codex + 选了已有线程」才可点（minimax/qoder 根本没有 queue）。 */
+  const syncAgentQueue = (): void => {
+    const codexOn = ovSection === 'codex' && agentsMode === 'agents'
+    const resumable = codexOn && agentThread.value !== ''
+    agentQueueCheck.disabled = !resumable
+    if (!resumable) agentQueueCheck.checked = false
+    agentThread.style.display = codexOn ? 'block' : 'none'
+    agentQueueToggle.style.display = codexOn ? 'flex' : 'none'
+    agentQueueToggle.style.opacity = resumable ? '1' : '0.55'
+  }
+  agentThread.addEventListener('change', syncAgentQueue)
+  /** 把当前 tab 的数据铺到共用表单上（不可用就整块置灰 + 跳过说明）。 */
+  const fillAgentForm = (tab: AgentTab): void => {
+    agentStatus.textContent = tab.available
+      ? tab.label + ' · ' + (tab.version === '' ? '已检测到' : 'v' + tab.version) + (tab.transport === '' ? '' : ' · ' + tab.transport)
+      : tab.skipText
+    agentSkip.textContent = tab.skipText
+    agentSkip.style.display = tab.available ? 'none' : 'block'
+    agentModel.replaceChildren()
+    agentModel.appendChild(optionOf('', tab.defaultModel === '' ? '模型：后端缺省' : '模型：默认 ' + tab.defaultModel))
+    for (const row of tab.models) agentModel.appendChild(optionOf(row.id, row.label))
+    agentEffort.replaceChildren()
+    agentEffort.appendChild(optionOf('', tab.defaultEffort === '' ? '推理档位：后端缺省' : '推理档位：默认 ' + tab.defaultEffort))
+    for (const effort of tab.efforts) agentEffort.appendChild(optionOf(effort, effort))
+    for (const node of [agentThread, agentQueueCheck, agentCwd, agentModel, agentEffort, agentSandbox, agentRoots, agentName]) {
+      (node as { disabled?: boolean }).disabled = tab.available !== true
+    }
+    agentTip.textContent = tab.available
+      ? '「加入本群」走 POST /groups/agent/invite（agent=' + tab.agent + '）；空值一律走后端缺省。' +
+        (tab.agent === 'codex' ? 'Codex 接已有线程可勾 queue 只递话（走旧 codex/invite——新契约里没有 mode）。' : '这个 agent 没有 queue 语义，一律 live。')
+      : '没检测到就跳过它：' + (tab.installHint === '' ? '装好再回来（重开弹层会重新检测）' : '先装：' + tab.installHint)
+    syncAgentQueue()
+  }
+  /**
+   * 提交（206）：三 agent 共用 POST /groups/agent/invite；
+   * codex 勾了 queue 时改走旧 codex/invite（新契约没有 mode 字段，queue 只递话语义只对 codex 成立）。
+   * 失败把后端原话 + 安装地址一起显示（别让人对着「失败」两个字猜）。
+   */
+  const submitAgentInvite = async (agent: ExtAgent): Promise<boolean> => {
+    const group = current()
+    if (group === undefined) { ovCount.textContent = '先选一个群'; return false }
+    const tab = agentTabs.find((row) => row.agent === agent)
+    if (tab === undefined) { ovCount.textContent = '外部成员清单没拉到，先返回重开弹层'; return false }
+    const roots = agentRoots.value.split(/[,;，；]/).map((one) => one.trim()).filter((one) => one !== '')
+    const draft = {
+      groupId: group.id,
+      agent,
+      cwd: agentCwd.value,
+      name: agentName.value,
+      model: agentModel.value,
+      effort: agentEffort.value,
+      sandbox: agentSandbox.value,
+      writableRoots: roots,
+      resumeKey: agent === 'codex' ? agentThread.value : '',
+    }
+    const issue = inviteIssueOf(draft, tab)
+    if (issue !== undefined) { ovCount.textContent = issue; return false }
+    const queue = agent === 'codex' && agentQueueCheck.checked && agentThread.value !== ''
+    const body = inviteBodyOf({ ...draft, resumeKey: '' })
+    const answer = queue
+      ? await call(CODEX_INVITE_ROUTE, { ...body, threadId: agentThread.value, mode: 'queue' })
+      : await call(AGENT_INVITE_ROUTE, contractInviteBody(body, draft.resumeKey))
+    if (answer.ok !== true) {
+      const suffix = tab.installHint === '' ? '' : '（安装：' + tab.installHint + '）'
+      ovCount.textContent = '拉外部成员失败：' + String(answer.message ?? '未知原因') + suffix
+      return false
+    }
+    return true
+  }
+  /** resumeKey 只在非空时带上（inviteBodyOf 的入参形状里它就是可选键）。 */
+  const contractInviteBody = (body: Record<string, unknown>, resumeKey: string): Record<string, unknown> =>
+    resumeKey === '' ? body : { ...body, resumeKey }
+  /** 分区切换（200 拍板② / 206）：只换显示——cwd / 显示名 / 已勾选会话一律保留。 */
+  const showSection = (section: 'dsh' | ExtAgent): void => {
+    if (section !== 'dsh' && agentsMode === 'agents') {
+      const tab = agentTabs.find((row) => row.agent === section)
+      if (tab !== undefined && tab.selectable !== true) { ovCount.textContent = tab.skipText; return }
+    }
     ovSection = section
-    paintSections()
-    const codexOn = section === 'codex'
-    codexForm.style.display = codexOn ? 'flex' : 'none'
-    pickBox.style.display = codexOn ? 'none' : 'block'
-    ovCount.textContent = codexOn ? '外部 Codex 成员' : '已选 ' + pickOrder.length + ' 个'
-    if (codexOn) {
+    const agentOn = section !== 'dsh' && agentsMode === 'agents'
+    const legacyOn = section === 'codex' && agentsMode !== 'agents'
+    codexForm.style.display = legacyOn ? 'flex' : 'none'
+    agentForm.style.display = agentOn ? 'flex' : 'none'
+    pickBox.style.display = section === 'dsh' ? 'block' : 'none'
+    ovCount.textContent = section === 'dsh'
+      ? '已选 ' + pickOrder.length + ' 个'
+      : agentOn ? '外部成员 · ' + agentLabelOf(section) : '外部 Codex 成员'
+    if (agentOn) {
+      const tab = agentTabs.find((row) => row.agent === section)
+      if (tab !== undefined) fillAgentForm(tab)
+      if (section === 'codex') void loadAgentThreads()
+    }
+    if (legacyOn) {
       void loadCodexThreads()
       void loadCodexModels()
     }
+    renderSectionBar()
   }
-  dshSectionBtn.addEventListener('click', () => showSection('dsh'))
-  codexSectionBtn.addEventListener('click', () => showSection('codex'))
   codexNewBtn.addEventListener('click', () => { codexMode = 'new'; syncCodexForm() })
   codexExistingBtn.addEventListener('click', () => {
     codexMode = 'existing'
@@ -1621,6 +1892,9 @@ const msgs = doc.createElement('div')
         }
         const id = (created.group as { id?: string } | undefined)?.id
         if (typeof id === 'string') currentId = id
+      } else if (agentsMode === 'agents' && ovSection !== 'dsh') {
+        // 206：三 agent 分页走新路由；失败原因（含安装地址）由 submitAgentInvite 写进 ovCount
+        if (!(await submitAgentInvite(ovSection))) return
       } else if (ovSection === 'codex') {
         const group = current()
         if (group === undefined) { ovCount.textContent = '先选一个群'; return }

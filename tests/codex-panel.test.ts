@@ -14,6 +14,8 @@ import { fileURLToPath } from 'node:url'
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const read = (rel: string): string => readFileSync(path.join(repoRoot, rel), 'utf8')
 const panel = read('src/client/groups-panel.ts')
+/** 徽标与跳过态的纯逻辑在 206 抽到了 ext-agents（面板只摆 DOM）；徽标文案判据跟着搬过去。 */
+const ext = read('src/client/ext-agents.ts')
 const types = read('src/codex/types.ts')
 const gsvc = read('src/groups/service.ts')
 const routes = read('src/groups/routes.ts')
@@ -35,11 +37,12 @@ test('面板 queue 置灰：叫停菜单不可点＋标原因；live 分支叫�
   assert.ok(panel.includes('cursor:not-allowed'), '置灰样式')
   assert.ok(panel.includes("codexMemberView.codex?.mode === 'queue'"), '按 mode 分流')
   assert.ok(panel.includes('disabled.title = CODEX_QUEUE_LOCKED_TEXT'), '置灰标原因')
-  assert.ok(panel.includes("mk('叫停当前回合（Codex）'"), 'live 分支叫停照旧（不许一刀切删掉）')
+  assert.ok(panel.includes("'叫停当前回合（Codex）'"), 'live 分支叫停照旧（不许一刀切删掉）')
 })
 
 test('面板徽标与邀请引导：⚡外部·递话、工作流 C 默认新建、queue 只对已有线程开放', () => {
-  assert.ok(panel.includes('⚡外部·递话'), 'queue 成员徽标')
+  assert.ok(ext.includes("isQueueMember(member) ? '·递话' : ''"), 'queue 成员徽标后缀（206 起在 ext-agents.badgeOf）')
+  assert.ok(panel.includes('badgeOf(member)'), '面板徽标只从 badgeOf 出（防两份文案漂）')
   assert.ok(panel.includes('工作流 C'), '邀请文案引导工作流 C')
   assert.ok(panel.includes('＋ 新建线程'), '默认新建线程选项')
   assert.ok(panel.includes('codexQueueCheck.disabled = !existing'), 'queue 勾选只对已有线程开放')
