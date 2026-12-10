@@ -265,8 +265,11 @@ if (factoryBodyAt >= 0) {
 // 上限提到 360KB。仍是线性生长几 KB；内联 react 会到 400KB+，这条线照样拦得住——探针作用没丢。
 // 2026-12-09（205）：邀请表单加模型/档位/沙箱/可写根 + 成员「改策略」小窗后 ~367KB，
 // 上限提到 372KB。仍是线性生长几 KB（这次 +7KB）；内联 react 会到 400KB+，闸照样拦得住。
+// 2026-12-10（206）：拉人弹层拆三 tab（Codex / MiniMax / Qoder）+ 未安装跳过态 + 旧单页回落 + 纯逻辑抽到
+// src/client/ext-agents.ts 后 ~383KB，上限提到 400KB。这次 +16KB 是三份表单与回落分支的结构性开销，
+// 不是内联依赖；react 内联仍会到 400KB+ 从而被这条线拦住（若真到 400KB 附近须人工确认不是 react）。
 // 这条闸的真实用途是抓「把 react 打进浏览器面」——那一次会多 100KB 以上；线性长几十 KB 属正常生长。
-const CLIENT_BUDGET = 372 * 1024
+const CLIENT_BUDGET = 400 * 1024
 if (clientBytes > CLIENT_BUDGET) {
   console.error(
     `[bundle-plugin] client.cjs ${(clientBytes / 1024).toFixed(0)} KB，超过 ${CLIENT_BUDGET / 1024} KB 上限：` +
