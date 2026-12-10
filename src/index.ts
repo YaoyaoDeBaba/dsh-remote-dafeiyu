@@ -1885,7 +1885,7 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
        */
       /*
        * 外部成员投递（206）：统一桥按 externalAgentOf 分流——codex 走 app-server 合并桶，
-       * minimax/qoder 走 CLI 桶。203 的 mergeWaitMs 与 204 的 retryMax/backoff 原样透传。
+       * minimax/qoder/codebuddy 走 CLI 桶。203 的 mergeWaitMs 与 204 的 retryMax/backoff 原样透传。
        */
       deliverCodex: async (groupId, member, text, options) => externalAgents.deliver(groupId, member, text, options),
       // 204/206：外部成员退群/被移出 → 先清它的待投队列与进程（双保险之二在 deliverEach）
@@ -1904,7 +1904,7 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
         // 改名（200 拍板① / 206）：codex 两边同步；CLI 成员只改群里的 label（没有外部线程名）
         renameMember: async (input) => {
           const agent = cliAgentsHandle?.service?.agentOfMember(input.groupId, input.memberId)
-          if (agent === 'minimax' || agent === 'qoder') {
+          if (agent !== undefined && agent !== 'codex') {
             const cli = cliAgentsHandle?.service
             if (cli === undefined) return { ok: false, message: 'CLI 外部成员接入域没起来，改不了外部成员名。' }
             return cli.renameMember(input)
@@ -2046,10 +2046,10 @@ if (!hasImages && agent && typeof agent.inject === 'function' && agent.status ==
   softProbe.codex = codexHandle?.probe
 
   /**
-   * CLI 外部成员域（2026-12-10，206）：minimax（mcode）/ qoder（qoder|qoderclicn）。
+   * CLI 外部成员域（2026-12-10，206；207 加 codebuddy）：minimax（mcode）/ qoder（qoder|qoderclicn）/ codebuddy（codebuddy|cbc）。
    *
    * 每回合一个 CLI 进程（stdin 写任务、stdout 末行 JSON 取结果），没有 app-server 互斥概念。
-   * 起不来只影响 group_invite_agent 的后两个分支与 group_agents，codex/群聊/远控一行不受影响。
+   * 起不来只影响 group_invite_agent 的 CLI 分支与 group_agents，codex/群聊/远控一行不受影响。
    */
   try {
     cliAgentsHandle = startCliAgents({

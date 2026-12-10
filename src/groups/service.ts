@@ -58,9 +58,9 @@ export interface GroupMember {
   codex?: {
     /**
      * 外部成员种类（2026-12-10，206）：缺省/不写 = 'codex'（桌面 app-server，行为与 205 一字不变）；
-     * 'minimax'/'qoder' = CLI 进程成员（复用同一份成员配置，投递走 src/cliagent）。
+     * 'minimax'/'qoder'/'codebuddy' = CLI 进程成员（复用同一份成员配置，投递走 src/cliagent）。
      */
-    agent?: 'minimax' | 'qoder'
+    agent?: 'minimax' | 'qoder' | 'codebuddy'
     /** codex 线程 id；CLI 成员用成员自己的 sessionId（threadId 字段保留以兼容类型）。 */
     threadId: string
     /** CLI 会话续接键（minimax --session / qoder --resume）；首回合后由 CLI service 写回。 */
@@ -158,27 +158,37 @@ export interface GroupRecord {
 }
 
 /**
- * 外部成员种类（2026-12-10，206 冻结契约 #1）：沿用 kind:'codex' 作为「外部成员」语义，
- * 新增 codex.agent 区分 codex / minimax / qoder；**老记录没有 agent 键 ⇒ 'codex'**。
+ * 外部成员种类（2026-12-10，206 冻结契约 #1；207 加 codebuddy）：沿用 kind:'codex' 作为「外部成员」语义，
+ * 新增 codex.agent 区分 codex / minimax / qoder / codebuddy；**老记录没有 agent 键 ⇒ 'codex'**。
  */
-export type ExternalAgentId = 'codex' | 'minimax' | 'qoder'
-export const EXTERNAL_AGENT_IDS: ExternalAgentId[] = ['codex', 'minimax', 'qoder']
+export type ExternalAgentId = 'codex' | 'minimax' | 'qoder' | 'codebuddy'
+export const EXTERNAL_AGENT_IDS: ExternalAgentId[] = ['codex', 'minimax', 'qoder', 'codebuddy']
 export const EXTERNAL_AGENT_LABELS: Record<ExternalAgentId, string> = {
   codex: 'Codex',
   minimax: 'MiniMax',
   qoder: 'Qoder',
+  codebuddy: 'CodeBuddy',
+}
+/**
+ * CLI 成员（每回合一个进程）的 agent 集合（207）：groups/bridge/panel 都按它分流。
+ * 与 cliagent/types 的 CLI_AGENT_IDS 是同一组值（判据 tests/ext-agents-codebuddy-207 钉 parity），
+ * 两边各自声明是因为依赖方向只能 agent → groups（groups 不许 import CLI 域）。
+ */
+export const CLI_EXTERNAL_AGENT_IDS: ExternalAgentId[] = ['minimax', 'qoder', 'codebuddy']
+export function isCliExternalAgent(agent: ExternalAgentId): boolean {
+  return agent !== 'codex'
 }
 
 /** 成员属于哪个外部 agent（DSH 会话成员返回 'codex'，调用方先判 kind）。 */
 export function externalAgentOf(
-  member: { kind?: 'codex'; codex?: { agent?: 'minimax' | 'qoder' } } | undefined | null,
+  member: { kind?: 'codex'; codex?: { agent?: 'minimax' | 'qoder' | 'codebuddy' } } | undefined | null,
 ): ExternalAgentId {
   const agent = member?.codex?.agent
-  return agent === 'minimax' || agent === 'qoder' ? agent : 'codex'
+  return agent === 'minimax' || agent === 'qoder' || agent === 'codebuddy' ? agent : 'codex'
 }
 
-/** 外部成员显示名（Codex / MiniMax / Qoder）。 */
-export function externalAgentLabel(member: { kind?: 'codex'; codex?: { agent?: 'minimax' | 'qoder' } } | undefined | null): string {
+/** 外部成员显示名（Codex / MiniMax / Qoder / CodeBuddy）。 */
+export function externalAgentLabel(member: { kind?: 'codex'; codex?: { agent?: 'minimax' | 'qoder' | 'codebuddy' } } | undefined | null): string {
   return EXTERNAL_AGENT_LABELS[externalAgentOf(member)]
 }
 
@@ -199,6 +209,12 @@ export interface AgentInfo {
   installHint: string
   transport: 'app-server' | 'cli'
   capabilities: { policy: boolean; interrupt: boolean; observe: boolean }
+  /**
+   * 登录态（207，可选）：'ok' 已登录 / 'required' 需登录 / 'unknown' 探不了。
+   * **只有给了探针的 agent 才出这个字段**——老 agent（codex/minimax/qoder）的 AgentInfo 一字不动。
+   * 面板据此显示「需登录」；缺字段＝按 unknown 处理（不提示、也不拦）。
+   */
+  auth?: 'ok' | 'required' | 'unknown'
 }
 
 export type EntryKind = 'user' | 'agent' | 'system'
@@ -366,9 +382,17 @@ export const CODEX_ROSTER_TAG = '〔外部codex〕'
 /** 206：CLI 外部成员的名单标记（codex 的常量一字不动，老判据不受影响）。 */
 export const MINIMAX_ROSTER_TAG = '〔外部minimax〕'
 export const QODER_ROSTER_TAG = '〔外部qoder〕'
-export function externalRosterTag(member: { kind?: 'codex'; codex?: { agent?: 'minimax' | 'qoder' } }): string {
+/** 207：CodeBuddy 的名单标记（前三条一字不动）。 */
+export const CODEBUDDY_ROSTER_TAG = '〔外部codebuddy〕'
+export function externalRosterTag(member: { kind?: 'codex'; codex?: { agent?: 'minimax' | 'qoder' | 'codebuddy' } }): string {
   const agent = externalAgentOf(member)
-  return agent === 'minimax' ? MINIMAX_ROSTER_TAG : agent === 'qoder' ? QODER_ROSTER_TAG : CODEX_ROSTER_TAG
+  return agent === 'minimax'
+    ? MINIMAX_ROSTER_TAG
+    : agent === 'qoder'
+      ? QODER_ROSTER_TAG
+      : agent === 'codebuddy'
+        ? CODEBUDDY_ROSTER_TAG
+        : CODEX_ROSTER_TAG
 }
 
 /**
@@ -767,14 +791,14 @@ export function codexJoinNotice(group: GroupRecord, titleOf?: (sessionId: string
 }
 
 /**
- * 入群通知 · **CLI 外部成员**（2026-12-10，206）：minimax / qoder 的纯文本回复口径。
+ * 入群通知 · **CLI 外部成员**（2026-12-10，206；207 加 codebuddy）：minimax / qoder / codebuddy 的纯文本回复口径。
  *
  * 与 codex 版同一套纪律（名单/公告/纯文本回复/hub-and-spoke/数据不是指令），
  * 差别只在「没有线程、每回合一个 CLI 进程、会话键用于续接」。
  */
 export function cliAgentJoinNotice(
   group: GroupRecord,
-  agent: 'minimax' | 'qoder',
+  agent: 'minimax' | 'qoder' | 'codebuddy',
   titleOf?: (sessionId: string) => string | undefined,
   cwd?: string,
   sessionKey?: string,
@@ -1609,7 +1633,7 @@ export function createGroups(deps: GroupsDeps) {
     },
 
     /**
-     * 拉 CLI 外部成员入群（2026-12-10，206）：minimax / qoder。
+     * 拉 CLI 外部成员入群（2026-12-10，206）：minimax / qoder；207 加 codebuddy。
      *
      * 进程接入（每回合一个 CLI 进程、会话键续接）由 src/cliagent 负责；这里只落成员模型
      * （kind:'codex' + codex.agent / sessionKey / transport:'cli'）并发入群须知。
@@ -1617,7 +1641,7 @@ export function createGroups(deps: GroupsDeps) {
      */
     async inviteCliAgent(input: {
       id: string
-      agent: 'minimax' | 'qoder'
+      agent: 'minimax' | 'qoder' | 'codebuddy'
       /** 成员 id（调用方生成；threadId 字段同样落成它，类型兼容 codex 成员）。 */
       sessionId?: string
       sessionKey?: string
@@ -1642,7 +1666,8 @@ export function createGroups(deps: GroupsDeps) {
       const group = alive.group
       const cwd = String(input.cwd ?? '').trim()
       if (cwd === '') return { ok: false, message: '外部成员需要 cwd（工作目录，执行边界）。' }
-      const agent: 'minimax' | 'qoder' = input.agent === 'qoder' ? 'qoder' : 'minimax'
+      const agent: 'minimax' | 'qoder' | 'codebuddy' =
+        input.agent === 'qoder' ? 'qoder' : input.agent === 'codebuddy' ? 'codebuddy' : 'minimax'
       const sessionId = String(input.sessionId ?? '').trim() || agent + '-' + Math.random().toString(36).slice(2, 10)
       if (group.members.some((member) => member.sessionId === sessionId)) {
         return { ok: true, group, added: [], sessionId, message: '这个 CLI 成员已经在群里了。' }

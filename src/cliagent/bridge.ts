@@ -93,7 +93,7 @@ export function createExternalAgentBridge(input: ExternalAgentBridgeInput): Exte
   const cli = (): CliAgentsService | undefined => input.getCli()
   const codex = (): CodexAgentSource | undefined => input.getCodex()
 
-  const agentOf = (groupId: string, memberId: string): 'codex' | 'minimax' | 'qoder' | undefined => {
+  const agentOf = (groupId: string, memberId: string): 'codex' | 'minimax' | 'qoder' | 'codebuddy' | undefined => {
     const found = locate(input.getGroups(), groupId, memberId)
     return found === undefined ? undefined : externalAgentOf(found.member)
   }
@@ -143,7 +143,7 @@ export function createExternalAgentBridge(input: ExternalAgentBridgeInput): Exte
 
     async interrupt(groupId: string, memberId: string) {
       const agent = agentOf(groupId, memberId)
-      if (agent === 'minimax' || agent === 'qoder') {
+      if (agent !== undefined && agent !== 'codex') {
         const service = cli()
         if (service === undefined) return { ok: false, message: 'CLI 外部成员接入域没起来，叫停不了。' }
         return await service.interrupt(groupId, memberId)
@@ -155,7 +155,7 @@ export function createExternalAgentBridge(input: ExternalAgentBridgeInput): Exte
 
     async setPolicy(policyInput) {
       const agent = agentOf(policyInput.groupId, policyInput.memberId)
-      if (agent === 'minimax' || agent === 'qoder') {
+      if (agent !== undefined && agent !== 'codex') {
         const service = cli()
         if (service === undefined) return { ok: false, message: 'CLI 外部成员接入域没起来，改不了策略。' }
         return await service.setPolicy(policyInput)

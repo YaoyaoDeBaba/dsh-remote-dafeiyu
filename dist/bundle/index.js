@@ -38326,11 +38326,12 @@ import path18 from "node:path";
 var EXTERNAL_AGENT_LABELS = {
   codex: "Codex",
   minimax: "MiniMax",
-  qoder: "Qoder"
+  qoder: "Qoder",
+  codebuddy: "CodeBuddy"
 };
 function externalAgentOf(member) {
   const agent = member?.codex?.agent;
-  return agent === "minimax" || agent === "qoder" ? agent : "codex";
+  return agent === "minimax" || agent === "qoder" || agent === "codebuddy" ? agent : "codex";
 }
 function externalAgentLabel(member) {
   return EXTERNAL_AGENT_LABELS[externalAgentOf(member)];
@@ -38368,9 +38369,10 @@ var CODEX_HUB_REWRITE_TEXT = "\u5916\u90E8\u6210\u5458\u51FA\u7AD9\u5DF2\u6309 h
 var CODEX_ROSTER_TAG = "\u3014\u5916\u90E8codex\u3015";
 var MINIMAX_ROSTER_TAG = "\u3014\u5916\u90E8minimax\u3015";
 var QODER_ROSTER_TAG = "\u3014\u5916\u90E8qoder\u3015";
+var CODEBUDDY_ROSTER_TAG = "\u3014\u5916\u90E8codebuddy\u3015";
 function externalRosterTag(member) {
   const agent = externalAgentOf(member);
-  return agent === "minimax" ? MINIMAX_ROSTER_TAG : agent === "qoder" ? QODER_ROSTER_TAG : CODEX_ROSTER_TAG;
+  return agent === "minimax" ? MINIMAX_ROSTER_TAG : agent === "qoder" ? QODER_ROSTER_TAG : agent === "codebuddy" ? CODEBUDDY_ROSTER_TAG : CODEX_ROSTER_TAG;
 }
 var CODEX_QUEUE_LOCKED_TEXT = "\u684C\u9762\u6301\u6709\u7EBF\u7A0B\uFF0C\u5916\u90E8\u4E0D\u53EF\u63A7\uFF08queue \u53EA\u9012\u8BDD\u6A21\u5F0F\uFF09";
 var PEER_ACTIVITY_TAG = "\u3010\u7FA4\u53CB\u52A8\u6001\xB7\u53EA\u8BFB\u3011";
@@ -39223,7 +39225,7 @@ function createGroups(deps) {
       return { ok: true, group, added: [sessionId], notified };
     },
     /**
-     * 拉 CLI 外部成员入群（2026-12-10，206）：minimax / qoder。
+     * 拉 CLI 外部成员入群（2026-12-10，206）：minimax / qoder；207 加 codebuddy。
      *
      * 进程接入（每回合一个 CLI 进程、会话键续接）由 src/cliagent 负责；这里只落成员模型
      * （kind:'codex' + codex.agent / sessionKey / transport:'cli'）并发入群须知。
@@ -39235,7 +39237,7 @@ function createGroups(deps) {
       const group = alive.group;
       const cwd = String(input2.cwd ?? "").trim();
       if (cwd === "") return { ok: false, message: "\u5916\u90E8\u6210\u5458\u9700\u8981 cwd\uFF08\u5DE5\u4F5C\u76EE\u5F55\uFF0C\u6267\u884C\u8FB9\u754C\uFF09\u3002" };
-      const agent = input2.agent === "qoder" ? "qoder" : "minimax";
+      const agent = input2.agent === "qoder" ? "qoder" : input2.agent === "codebuddy" ? "codebuddy" : "minimax";
       const sessionId = String(input2.sessionId ?? "").trim() || agent + "-" + Math.random().toString(36).slice(2, 10);
       if (group.members.some((member2) => member2.sessionId === sessionId)) {
         return { ok: true, group, added: [], sessionId, message: "\u8FD9\u4E2A CLI \u6210\u5458\u5DF2\u7ECF\u5728\u7FA4\u91CC\u4E86\u3002" };
@@ -41483,11 +41485,11 @@ function buildCodexGroupTools(codex, log) {
   ];
 }
 function buildAgentTools(agents, log) {
-  const agentEnum = ["codex", "minimax", "qoder"];
+  const agentEnum = ["codex", "minimax", "qoder", "codebuddy"];
   return [
     {
       name: "group_agents",
-      description: "\u5217\u51FA\u53EF\u63A5\u5165\u7684\u5916\u90E8 agent\uFF08codex / minimax / qoder\uFF09\uFF1Aavailable\u3001version\u3001exe\u3001\u9ED8\u8BA4\u6A21\u578B/\u6863\u4F4D\u3001\u5B89\u88C5\u63D0\u793A\u3001\u80FD\u529B\uFF08policy/interrupt/observe\uFF09\u4E0E transport\uFF08app-server/cli\uFF09\u3002\u9080\u8BF7\u524D\u5148\u67E5\uFF1Bavailable=false \u65F6\u770B installHint\uFF0C\u522B\u786C\u62C9\u3002",
+      description: "\u5217\u51FA\u53EF\u63A5\u5165\u7684\u5916\u90E8 agent\uFF08codex / minimax / qoder / codebuddy\uFF09\uFF1Aavailable\u3001version\u3001exe\u3001\u9ED8\u8BA4\u6A21\u578B/\u6863\u4F4D\u3001\u5B89\u88C5\u63D0\u793A\u3001\u80FD\u529B\uFF08policy/interrupt/observe\uFF09\u4E0E transport\uFF08app-server/cli\uFF09\u3002agent \u5E26 auth \u5B57\u6BB5\u65F6\uFF08codebuddy\uFF09\uFF1Aok=\u5DF2\u767B\u5F55 / required=\u9700\u767B\u5F55\uFF08\u5148\u7167 installHint \u767B\u5F55\u518D\u62C9\uFF09/ unknown=\u63A2\u4E0D\u4E86\u3002\u9080\u8BF7\u524D\u5148\u67E5\uFF1Bavailable=false \u65F6\u770B installHint\uFF0C\u522B\u786C\u62C9\u3002",
       parameters: { type: "object", properties: {} },
       output: OUT3,
       timeoutMs: 3e4,
@@ -41502,20 +41504,20 @@ function buildAgentTools(agents, log) {
     },
     {
       name: "group_invite_agent",
-      description: "\u62C9\u5916\u90E8 agent \u8FDB\u7FA4\uFF08\u7EDF\u4E00\u5165\u53E3\uFF09\uFF1Aagent=codex\uFF08\u7F3A\u7701\uFF0C\u684C\u9762 app-server \u7EBF\u7A0B\uFF09| minimax\uFF08mcode CLI\uFF09| qoder\uFF08qoder CLI\uFF09\u3002cwd \u5FC5\u987B\u662F\u7EDD\u5BF9\u8DEF\u5F84\uFF08\u6267\u884C/\u5BA1\u6279\u8FB9\u754C\uFF09\u3002model/effort \u7F3A\u7701\u6309 agent\uFF08codex: gpt-6.2-sol/medium\uFF1Bminimax: minimax/MiniMax-M4/max\uFF1Bqoder \u7528 CLI \u9ED8\u8BA4\uFF09\u3002resumeKey\uFF1Acodex=\u7EBF\u7A0B id\u3001minimax=--session\u3001qoder=--resume\uFF1B\u4E0D\u7ED9\u5C31\u65B0\u5EFA\u3002CLI \u6210\u5458\u6BCF\u56DE\u5408\u4E00\u4E2A\u8FDB\u7A0B\u3001\u56DE\u590D\u7531\u7CFB\u7EDF\u4EE3\u6295\u7FA4\u4E3B\uFF1B\u53EB\u505C/\u7B56\u7565\u7528 group_agent_*\u3002",
+      description: "\u62C9\u5916\u90E8 agent \u8FDB\u7FA4\uFF08\u7EDF\u4E00\u5165\u53E3\uFF09\uFF1Aagent=codex\uFF08\u7F3A\u7701\uFF0C\u684C\u9762 app-server \u7EBF\u7A0B\uFF09| minimax\uFF08mcode CLI\uFF09| qoder\uFF08qoder CLI\uFF09| codebuddy\uFF08\u817E\u8BAF codebuddy/cbc CLI\uFF09\u3002cwd \u5FC5\u987B\u662F\u7EDD\u5BF9\u8DEF\u5F84\uFF08\u6267\u884C/\u5BA1\u6279\u8FB9\u754C\uFF09\u3002model/effort \u7F3A\u7701\u6309 agent\uFF08codex: gpt-6.2-sol/medium\uFF1Bminimax: minimax/MiniMax-M4/max\uFF1Bqoder \u7528 CLI \u9ED8\u8BA4\uFF1Bcodebuddy: default-model\u3001\u65E0\u6863\u4F4D\uFF09\u3002resumeKey\uFF1Acodex=\u7EBF\u7A0B id\u3001minimax=--session\u3001qoder=--resume\u3001codebuddy=--session-id\uFF1B\u4E0D\u7ED9\u5C31\u65B0\u5EFA\u3002CLI \u6210\u5458\u6BCF\u56DE\u5408\u4E00\u4E2A\u8FDB\u7A0B\u3001\u56DE\u590D\u7531\u7CFB\u7EDF\u4EE3\u6295\u7FA4\u4E3B\uFF1B\u53EB\u505C/\u7B56\u7565\u7528 group_agent_*\u3002",
       parameters: {
         type: "object",
         properties: {
           groupId: { type: "string", description: "\u7FA4 id\u3002" },
-          agent: { type: "string", enum: agentEnum, description: "\u5916\u90E8 agent\uFF1Acodex / minimax / qoder\u3002" },
+          agent: { type: "string", enum: agentEnum, description: "\u5916\u90E8 agent\uFF1Acodex / minimax / qoder / codebuddy\u3002" },
           cwd: { type: "string", description: "\u5DE5\u4F5C\u76EE\u5F55\uFF08\u7EDD\u5BF9\u8DEF\u5F84\uFF09= \u6267\u884C/\u5BA1\u6279\u8FB9\u754C\u3002" },
           name: { type: "string", description: "\u663E\u793A\u540D\uFF081~40 \u5B57\uFF09\uFF1B\u4E0D\u7ED9\u7528\u9ED8\u8BA4\u540D\u3002" },
-          model: { type: "string", description: "\u6A21\u578B\uFF08\u7F3A\u7701\u6309 agent\uFF1Bminimax \u5F62\u5982 minimax/MiniMax-M4\uFF09\u3002\u5217\u8868\u89C1 group_agents\u3002" },
-          effort: { type: "string", description: "\u63A8\u7406\u6863\u4F4D\uFF08codex \u7F3A\u7701 medium\uFF1Bminimax \u7F3A\u7701 max\uFF1Bqoder \u4E0D\u652F\u6301\uFF0C\u53EA\u8BB0\u5F55\u4E0D\u4F20\uFF09\u3002" },
+          model: { type: "string", description: "\u6A21\u578B\uFF08\u7F3A\u7701\u6309 agent\uFF1Bminimax \u5F62\u5982 minimax/MiniMax-M4\uFF1Bcodebuddy \u5F62\u5982 default-model/gpt-5.6-sol\uFF09\u3002\u5217\u8868\u89C1 group_agents\u3002" },
+          effort: { type: "string", description: "\u63A8\u7406\u6863\u4F4D\uFF08codex \u7F3A\u7701 medium\uFF1Bminimax \u7F3A\u7701 max\uFF1Bqoder/codebuddy \u4E0D\u652F\u6301\uFF0C\u53EA\u8BB0\u5F55\u4E0D\u4F20\uFF09\u3002" },
           sandbox: { type: "string", enum: ["read-only", "workspace-write", "danger-full-access"], description: "\u6C99\u7BB1\uFF08\u7F3A\u7701 danger-full-access\uFF1BCLI \u6210\u5458\u8FDB\u7A0B\u6743\u9650\u56FA\u5B9A full\uFF0C\u6B64\u503C\u53EA\u843D\u8BB0\u5F55/\u5FBD\u6807\uFF09\u3002" },
           approvalPolicy: { type: "string", enum: ["untrusted", "on-request", "never"], description: "\u5BA1\u6279\u7B56\u7565\uFF08\u7F3A\u7701 never\uFF1BCLI \u6210\u5458\u4E0D\u9002\u7528\uFF09\u3002" },
           writableRoots: { type: "array", items: { type: "string" }, description: "\u989D\u5916\u53EF\u5199\u6839\uFF08\u7EDD\u5BF9\u8DEF\u5F84\uFF1B\u4EC5 workspace-write \u6709\u610F\u4E49\uFF09\u3002" },
-          resumeKey: { type: "string", description: "\u7EED\u63A5\u952E\uFF1Acodex=\u7EBF\u7A0B id\uFF1Bminimax=\u4F1A\u8BDD id\uFF08--session\uFF09\uFF1Bqoder=\u4F1A\u8BDD id\uFF08--resume\uFF09\u3002\u4E0D\u7ED9\u5C31\u65B0\u5EFA\u3002" }
+          resumeKey: { type: "string", description: "\u7EED\u63A5\u952E\uFF1Acodex=\u7EBF\u7A0B id\uFF1Bminimax=\u4F1A\u8BDD id\uFF08--session\uFF09\uFF1Bqoder=\u4F1A\u8BDD id\uFF08--resume\uFF09\uFF1Bcodebuddy=\u4F1A\u8BDD id\uFF08--session-id\uFF09\u3002\u4E0D\u7ED9\u5C31\u65B0\u5EFA\u3002" }
         },
         required: ["groupId", "agent", "cwd"]
       },
@@ -41524,7 +41526,7 @@ function buildAgentTools(agents, log) {
       async execute(args) {
         const input2 = args ?? {};
         const agent = asString(input2.agent);
-        if (!agentEnum.includes(agent)) return JSON.stringify({ ok: false, message: "agent \u53EA\u8BA4 codex / minimax / qoder\u3002" });
+        if (!agentEnum.includes(agent)) return JSON.stringify({ ok: false, message: "agent \u53EA\u8BA4 codex / minimax / qoder / codebuddy\u3002" });
         const sandboxRaw = asString(input2.sandbox);
         if (sandboxRaw !== "" && !GROUP_CODEX_SANDBOX_MODES.includes(sandboxRaw)) {
           return JSON.stringify({ ok: false, message: "sandbox \u53EA\u8BA4 read-only / workspace-write / danger-full-access\uFF08\u7F3A\u7701 danger-full-access\uFF09\u3002" });
@@ -41552,7 +41554,7 @@ function buildAgentTools(agents, log) {
     },
     {
       name: "group_agent_interrupt",
-      description: "\u53EB\u505C\u5916\u90E8\u6210\u5458\uFF08codex / minimax / qoder\uFF09\u7684\u5F53\u524D\u56DE\u5408\uFF1Acodex \u8D70 turn/interrupt\uFF1BCLI \u6210\u5458\u6740\u6574\u68F5\u8FDB\u7A0B\u6811\uFF08win taskkill /PID <pid> /T /F\uFF0Cposix \u8FDB\u7A0B\u7EC4\uFF09\uFF0C\u4E0E\u8D85\u65F6\u5171\u7528\u540C\u4E00\u6761\u6811\u6740\u3002**\u65E0\u4E8C\u6B21\u786E\u8BA4**\uFF08\u624B\u673A\u8FDC\u7A0B\u591F\u4E0D\u5230\u786E\u8BA4\u9762\uFF09\uFF1B\u5199 system \u7FA4\u8BB0\u5F55\u3002",
+      description: "\u53EB\u505C\u5916\u90E8\u6210\u5458\uFF08codex / minimax / qoder / codebuddy\uFF09\u7684\u5F53\u524D\u56DE\u5408\uFF1Acodex \u8D70 turn/interrupt\uFF1BCLI \u6210\u5458\u6740\u6574\u68F5\u8FDB\u7A0B\u6811\uFF08win taskkill /PID <pid> /T /F\uFF0Cposix \u8FDB\u7A0B\u7EC4\uFF09\uFF0C\u4E0E\u8D85\u65F6\u5171\u7528\u540C\u4E00\u6761\u6811\u6740\u3002**\u65E0\u4E8C\u6B21\u786E\u8BA4**\uFF08\u624B\u673A\u8FDC\u7A0B\u591F\u4E0D\u5230\u786E\u8BA4\u9762\uFF09\uFF1B\u5199 system \u7FA4\u8BB0\u5F55\u3002",
       parameters: {
         type: "object",
         properties: {
@@ -41572,14 +41574,14 @@ function buildAgentTools(agents, log) {
     },
     {
       name: "group_agent_policy",
-      description: "\u6539\u5916\u90E8\u6210\u5458\uFF08codex / minimax / qoder\uFF09\u7684\u7B56\u7565\uFF1Amodel / effort / sandbox / approvalPolicy / writableRoots\u3002codex \u4E0B\u4E00 turn \u751F\u6548\uFF1BCLI \u6210\u5458\u4E0B\u4E00\u56DE\u5408\u751F\u6548\uFF08effort \u4EC5 minimax \u53EF\u4F20\uFF0Cqoder \u53EA\u8BB0\u5F55\uFF1Bsandbox/approvalPolicy \u5BF9 CLI \u53EA\u843D\u8BB0\u5F55\u4E0E\u5FBD\u6807\uFF0C\u8FDB\u7A0B\u6743\u9650\u56FA\u5B9A full\uFF09\u3002\u53EA\u4F20\u90E8\u5206\u5B57\u6BB5\uFF1A\u5176\u4F59\u4FDD\u6301\u5F53\u524D\u503C\uFF1B\u6BCF\u6B21\u5B9E\u9645\u53D8\u66F4\u5199\u4E00\u6761 system \u5BA1\u8BA1\uFF08old\u2192new\uFF0B\u6765\u6E90\uFF09\u3002",
+      description: "\u6539\u5916\u90E8\u6210\u5458\uFF08codex / minimax / qoder / codebuddy\uFF09\u7684\u7B56\u7565\uFF1Amodel / effort / sandbox / approvalPolicy / writableRoots\u3002codex \u4E0B\u4E00 turn \u751F\u6548\uFF1BCLI \u6210\u5458\u4E0B\u4E00\u56DE\u5408\u751F\u6548\uFF08effort \u4EC5 minimax \u53EF\u4F20\uFF0Cqoder/codebuddy \u53EA\u8BB0\u5F55\uFF1Bsandbox/approvalPolicy \u5BF9 CLI \u53EA\u843D\u8BB0\u5F55\u4E0E\u5FBD\u6807\uFF0C\u8FDB\u7A0B\u6743\u9650\u56FA\u5B9A full\uFF09\u3002\u53EA\u4F20\u90E8\u5206\u5B57\u6BB5\uFF1A\u5176\u4F59\u4FDD\u6301\u5F53\u524D\u503C\uFF1B\u6BCF\u6B21\u5B9E\u9645\u53D8\u66F4\u5199\u4E00\u6761 system \u5BA1\u8BA1\uFF08old\u2192new\uFF0B\u6765\u6E90\uFF09\u3002",
       parameters: {
         type: "object",
         properties: {
           groupId: { type: "string", description: "\u7FA4 id\u3002" },
           memberId: { type: "string", description: "\u5916\u90E8\u6210\u5458\u4F1A\u8BDD id / \u77ED\u53F7 / \u663E\u793A\u540D\u3002" },
           model: { type: "string", description: "\u6A21\u578B\uFF08\u6309 agent \u7684\u53EF\u7528\u5217\u8868\u6821\u9A8C\uFF1B\u89C1 group_agents\uFF09\u3002" },
-          effort: { type: "string", description: "\u63A8\u7406\u6863\u4F4D\uFF08codex: medium\uFF1Bminimax: low/medium/high/xhigh/max\uFF1Bqoder \u53EA\u8BB0\u5F55\uFF09\u3002" },
+          effort: { type: "string", description: "\u63A8\u7406\u6863\u4F4D\uFF08codex: medium\uFF1Bminimax: low/medium/high/xhigh/max\uFF1Bqoder/codebuddy \u53EA\u8BB0\u5F55\uFF09\u3002" },
           sandbox: { type: "string", enum: ["read-only", "workspace-write", "danger-full-access"], description: "\u6C99\u7BB1\uFF08CLI \u6210\u5458\u53EA\u843D\u8BB0\u5F55/\u5FBD\u6807\uFF09\u3002" },
           approvalPolicy: { type: "string", enum: ["untrusted", "on-request", "never"], description: "\u5BA1\u6279\u7B56\u7565\uFF08CLI \u6210\u5458\u4E0D\u9002\u7528\uFF09\u3002" },
           writableRoots: { type: "array", items: { type: "string" }, description: "\u989D\u5916\u53EF\u5199\u6839\uFF08\u7EDD\u5BF9\u8DEF\u5F84\uFF1B\u4F20 [] \u6E05\u7A7A\uFF09\u3002" }
@@ -42123,8 +42125,8 @@ function groupsHandlers(deps) {
       handler: writeRoute(async (body) => {
         if (deps.agents === void 0) return { ok: false, message: "\u5916\u90E8\u6210\u5458\u7EDF\u4E00\u6865\u6CA1\u8D77\u6765\uFF08\u65E7\u7248\u672C\uFF09\u3002" };
         const agent = String(body.agent ?? "").trim();
-        if (agent !== "codex" && agent !== "minimax" && agent !== "qoder") {
-          return { ok: false, message: "agent \u53EA\u8BA4 codex / minimax / qoder\u3002" };
+        if (agent !== "codex" && agent !== "minimax" && agent !== "qoder" && agent !== "codebuddy") {
+          return { ok: false, message: "agent \u53EA\u8BA4 codex / minimax / qoder / codebuddy\u3002" };
         }
         return deps.agents.inviteAgent({
           groupId: String(body.groupId ?? ""),
@@ -44096,6 +44098,7 @@ function resolveExecutable(names, env = process.env, platform = process.platform
   }
   return void 0;
 }
+var AUTH_RE = /authentication\s+(?:required|failed|needed)|not\s+(?:logged|signed)\s+in|please\s+(?:log|sign)\s*in|please\s+use\s+\/login|\/login\s+command|unauthori[sz]ed|invalid\s+api\s*key|api\s*key[^\n]{0,24}(?:missing|required|invalid)/i;
 var PERMANENT_RE = /not\s+(?:logged|signed)\s+in|please\s+(?:log|sign)\s*in|run\s+[\x60"']?[\w.@/-]+\s+login|unauthori[sz]ed|invalid\s+api\s*key|api\s*key[^\n]{0,24}(?:missing|required|invalid)|authentication\s+(?:failed|required)|(?:command|executable)\s+not\s+found|not\s+recognized\s+as\s+an?\s+(?:internal|external)/i;
 function snippet(text2, limit = 200) {
   const flat = text2.replace(/\s+/g, " ").trim();
@@ -44104,11 +44107,16 @@ function snippet(text2, limit = 200) {
 function tail(text2, limit = 1500) {
   return text2.length > limit ? text2.slice(-limit) : text2;
 }
-function classifyCliFailure(text2, exitCode) {
+function classifyCliFailure(text2, exitCode, loginHint) {
+  if (AUTH_RE.test(text2)) {
+    return {
+      kind: "unauthenticated",
+      code: "unauthenticated",
+      reason: "CLI \u672A\u767B\u5F55\u6216\u9274\u6743\u5931\u8D25\uFF08\u5148\u767B\u5F55\u518D\u6295\u9012\uFF1B\u91CD\u8BD5\u6CA1\u6709\u610F\u4E49\uFF09",
+      ...loginHint === void 0 || loginHint.trim() === "" ? {} : { loginHint: loginHint.trim() }
+    };
+  }
   if (PERMANENT_RE.test(text2)) {
-    if (/not\s+(?:logged|signed)\s+in|please\s+(?:log|sign)\s*in|login|unauthori[sz]ed|api\s*key|authentication/i.test(text2)) {
-      return { kind: "permanent", code: "not-logged-in", reason: "CLI \u672A\u767B\u5F55\u6216\u9274\u6743\u5931\u8D25\uFF08\u5148\u767B\u5F55\u518D\u6295\u9012\uFF1B\u91CD\u8BD5\u6CA1\u6709\u610F\u4E49\uFF09" };
-    }
     return { kind: "permanent", code: "cli-missing", reason: "CLI \u4E0D\u5B58\u5728\u6216\u547D\u4EE4\u4E0D\u53EF\u7528\uFF08\u68C0\u67E5\u5B89\u88C5\u4E0E PATH\uFF09" };
   }
   return { kind: "transient", code: "run-failed", reason: "CLI \u6267\u884C\u5931\u8D25\uFF08exit " + String(exitCode) + "\uFF09\uFF1A" + snippet(text2, 160) };
@@ -44247,7 +44255,7 @@ var ProcessCliRunner = class {
         const parsed = adapter.parseResult(stdout);
         const diagnostic = tail((stderr || "") + "\n" + tail(stdout));
         if (exitCode !== 0) {
-          const failure3 = classifyCliFailure(diagnostic, exitCode);
+          const failure3 = classifyCliFailure(diagnostic, exitCode, adapter.loginHint);
           resolve(
             finish({
               status: "failed",
@@ -44264,6 +44272,20 @@ var ProcessCliRunner = class {
           return;
         }
         if (parsed === void 0) {
+          const plain = classifyCliFailure(diagnostic, exitCode, adapter.loginHint);
+          if (plain.kind !== "transient") {
+            resolve(
+              finish({
+                status: "failed",
+                ok: false,
+                output: "",
+                exitCode,
+                error: plain.reason,
+                failure: plain
+              })
+            );
+            return;
+          }
           resolve(
             finish({
               status: "failed",
@@ -44291,7 +44313,9 @@ var ProcessCliRunner = class {
           );
           return;
         }
-        const failure2 = parsed.status === "blocked" ? { kind: "blocked", code: "blocked", reason: parsed.error ?? "CLI \u56DE\u5408\u505C\u5728\u7B49\u5F85\u7528\u6237\u8F93\u5165\uFF08blocked\uFF09" } : { kind: "transient", code: "run-failed", reason: parsed.error ?? "CLI \u56DE\u5408\u5931\u8D25\uFF08status=failed\uFF09" };
+        const failedText = String(parsed.error ?? "") + "\n" + diagnostic;
+        const failedClass = classifyCliFailure(failedText, exitCode, adapter.loginHint);
+        const failure2 = parsed.status === "blocked" ? { kind: "blocked", code: "blocked", reason: parsed.error ?? "CLI \u56DE\u5408\u505C\u5728\u7B49\u5F85\u7528\u6237\u8F93\u5165\uFF08blocked\uFF09" } : failedClass.kind === "unauthenticated" || failedClass.kind === "permanent" ? { kind: failedClass.kind, code: failedClass.code, reason: failedClass.reason, ...failedClass.loginHint === void 0 ? {} : { loginHint: failedClass.loginHint } } : { kind: "transient", code: "run-failed", reason: parsed.error ?? "CLI \u56DE\u5408\u5931\u8D25\uFF08status=failed\uFF09" };
         resolve(
           finish({
             status: parsed.status,
@@ -44313,6 +44337,27 @@ var ProcessCliRunner = class {
         stderr += "\nstdin \u5199\u5165\u5931\u8D25\uFF1A" + snippet(String(error62?.message ?? error62), 120);
       }
     });
+  }
+  /**
+   * 登录态探针（207）：跑 adapter.authProbeArgv 一次（缺省 20s 墙钟）。
+   * 命中 AUTH_RE ⇒ required；退出码 0 且有输出 ⇒ ok；其余（超时/非零/空输出）⇒ unknown。
+   * 只做一次、绝不抛（service 侧缓存，缓存过期前不再探）。
+   */
+  async probeAuth(adapter, timeoutMs = 2e4) {
+    const argv = adapter.authProbeArgv;
+    if (argv === void 0 || argv.length === 0) return "unknown";
+    const exe = this.resolve(adapter);
+    if (exe === void 0) return "unknown";
+    let outcome;
+    try {
+      outcome = await this.exec(exe, argv, { timeoutMs });
+    } catch {
+      return "unknown";
+    }
+    const diagnostic = String(outcome.stdout ?? "") + "\n" + String(outcome.stderr ?? "");
+    if (AUTH_RE.test(diagnostic)) return "required";
+    if (outcome.code === 0 && String(outcome.stdout ?? "").trim() !== "") return "ok";
+    return "unknown";
   }
   async killTree(pid) {
     return this.killImpl(pid);
@@ -44424,6 +44469,7 @@ function sameModel(requested, served) {
 
 // src/cliagent/service.ts
 var PROBE_TTL_MS = 5 * 6e4;
+var AUTH_TTL_MS = 30 * 6e4;
 var SANDBOX_MODES = ["read-only", "workspace-write", "danger-full-access"];
 var APPROVAL_POLICIES = ["untrusted", "on-request", "never"];
 function randomId() {
@@ -44457,6 +44503,8 @@ var CliAgentsService = class {
   adapters = /* @__PURE__ */ new Map();
   states = /* @__PURE__ */ new Map();
   probeCache = /* @__PURE__ */ new Map();
+  /** 登录态缓存（207）：只在 adapter 有 authProbeArgv 时才写。 */
+  authCache = /* @__PURE__ */ new Map();
   schedule;
   cancel;
   stopped = false;
@@ -44522,6 +44570,23 @@ var CliAgentsService = class {
   async listAgents() {
     return await Promise.all([...this.adapters.values()].map(async (adapter) => await this.agentInfo(adapter)));
   }
+  /**
+   * 登录态（207）：adapter 没给 authProbeArgv 就**不探也不出字段**（老 agent 的 AgentInfo 一字不动）；
+   * 给了就缓存 30 分钟——print 探针已登录时是一个真回合，别让面板刷新把它刷成烧额度。
+   */
+  async authStateOf(adapter) {
+    if (adapter.authProbeArgv === void 0 || adapter.authProbeArgv.length === 0) return void 0;
+    const cached2 = this.authCache.get(adapter.id);
+    if (cached2 !== void 0 && this.now() - cached2.at < AUTH_TTL_MS) return cached2.state;
+    let state = "unknown";
+    try {
+      state = await this.opts.runner.probeAuth?.(adapter) ?? "unknown";
+    } catch {
+      state = "unknown";
+    }
+    this.authCache.set(adapter.id, { at: this.now(), state });
+    return state;
+  }
   async agentInfo(adapter) {
     let probe = this.probeCache.get(adapter.id);
     if (probe === void 0 || this.now() - probe.at >= PROBE_TTL_MS) {
@@ -44534,6 +44599,7 @@ var CliAgentsService = class {
       probe = { at: this.now(), probe: result2 };
       this.probeCache.set(adapter.id, probe);
     }
+    const auth = await this.authStateOf(adapter);
     return {
       agent: adapter.id,
       label: adapter.label,
@@ -44546,7 +44612,8 @@ var CliAgentsService = class {
       efforts: [...adapter.efforts],
       installHint: adapter.installHint,
       transport: "cli",
-      capabilities: { ...adapter.capabilities }
+      capabilities: { ...adapter.capabilities },
+      ...auth === void 0 ? {} : { auth }
     };
   }
   /**
@@ -44703,6 +44770,13 @@ var CliAgentsService = class {
       return { ok: false, message: failure2.reason };
     }
     this.postObservation(group.id, member, adapter, outcome, policy.model);
+    if (failure2.kind === "unauthenticated") {
+      const hint = failure2.loginHint ?? adapter.loginHint ?? adapter.installHint;
+      this.markDead(group.id, member, adapter, failure2.reason, state.pending.length + 1, hint);
+      state.pending = [];
+      state.attempts = 0;
+      return { ok: false, message: failure2.reason + "\uFF08" + hint + "\uFF09" };
+    }
     if (failure2.kind === "permanent") {
       this.markDead(group.id, member, adapter, failure2.reason, state.pending.length + 1);
       state.pending = [];
@@ -44765,14 +44839,15 @@ var CliAgentsService = class {
     }
     this.postSystem(groupId, member, line);
   }
-  markDead(groupId, member, adapter, reason, dropped) {
+  markDead(groupId, member, adapter, reason, dropped, loginHint) {
+    const tail2 = loginHint === void 0 || loginHint.trim() === "" ? "\u3002\u5DF2\u6E05\u7A7A\u5F85\u6295 " + dropped + " \u6761\uFF1B\u7528 group_invite_agent \u91CD\u65B0\u5165\u7FA4\u6216\u6362\u4F1A\u8BDD\u540E\u518D\u6295\u3002" : "\u3002\u5DF2\u6E05\u7A7A\u5F85\u6295 " + dropped + " \u6761\uFF1B**\u600E\u4E48\u4FEE**\uFF1A" + loginHint.trim() + "\u2014\u2014\u767B\u5F55\u6210\u529F\u540E\u628A\u8FD9\u6761\u6D88\u606F\u91CD\u6295\u4E00\u6B21\u5373\u53EF\uFF08\u6216 group_invite_agent \u91CD\u65B0\u5165\u7FA4\uFF09\u3002";
     this.groups()?.noteMemberDelivery({
       id: groupId,
       sessionId: member.sessionId,
       state: "delivery-dead",
       reason,
       dropped,
-      text: "\u3010" + adapter.label + " \u6295\u9012\xB7\u6C38\u4E45\u5931\u8D25\u3011\u5916\u90E8\u6210\u5458\u300C" + this.nameOf(member) + "\u300D\u6295\u9012\u5DF2\u505C\u7528\uFF0C\u4E0D\u518D\u91CD\u8BD5\uFF1A" + reason + "\u3002\u5DF2\u6E05\u7A7A\u5F85\u6295 " + dropped + " \u6761\uFF1B\u7528 group_invite_agent \u91CD\u65B0\u5165\u7FA4\u6216\u6362\u4F1A\u8BDD\u540E\u518D\u6295\u3002"
+      text: "\u3010" + adapter.label + " \u6295\u9012\xB7" + (loginHint === void 0 || loginHint.trim() === "" ? "\u6C38\u4E45\u5931\u8D25" : "\u672A\u767B\u5F55") + "\u3011\u5916\u90E8\u6210\u5458\u300C" + this.nameOf(member) + "\u300D\u6295\u9012\u5DF2\u505C\u7528\uFF0C\u4E0D\u518D\u91CD\u8BD5\uFF1A" + reason + tail2
     });
   }
   /**
@@ -45138,9 +45213,103 @@ var qoderAdapter = {
   parseResult: parseQoderResult
 };
 
+// src/codebuddy/types.ts
+var CODEBUDDY_AGENT = "codebuddy";
+var CODEBUDDY_LABEL = "CodeBuddy";
+var CODEBUDDY_DEFAULT_MODEL = "default-model";
+var CODEBUDDY_DEFAULT_EFFORT = "";
+var CODEBUDDY_EFFORTS = [];
+var CODEBUDDY_MODELS = [
+  { id: "default-model", label: "Default\uFF08\u81EA\u52A8\u6863\uFF09" },
+  { id: "fast-model", label: "Fast" },
+  { id: "balanced-model", label: "Balanced" },
+  { id: "primary-model", label: "Primary" },
+  { id: "deep-model", label: "Deep" },
+  { id: "hy4-preview" },
+  { id: "hy3" },
+  { id: "deepseek-v4.1-flash" },
+  { id: "gpt-6-astra" },
+  { id: "gpt-5.6-sol" },
+  { id: "gpt-5.6-terra" },
+  { id: "gpt-5.6-luna" },
+  { id: "gpt-5.5" },
+  { id: "gpt-5.4" },
+  { id: "gemini-3.5-flash" },
+  { id: "glm-5.3-flash" },
+  { id: "glm-5.3" },
+  { id: "glm-5.2" },
+  { id: "kimi-k3" },
+  { id: "kimi-k2.6" },
+  { id: "kimi-k2.8-preview" },
+  { id: "custom-local:glm-5.2" }
+];
+var CODEBUDDY_INSTALL_HINT = "\u5B89\u88C5\uFF1Anpm i -g @tencent-ai/codebuddy-code\uFF08\u547D\u4EE4 codebuddy / cbc\uFF09\uFF1B\u767B\u5F55\uFF1A\u7EC8\u7AEF\u8DD1 codebuddy \u540E\u5728 TUI \u91CC /login\uFF08\u65E0 login \u5B50\u547D\u4EE4\uFF1B\u672A\u767B\u5F55\u65F6\u6295\u9012\u62A5\u6C38\u4E45\u5931\u8D25\uFF0C\u4E0D\u91CD\u8BD5\uFF09";
+var CODEBUDDY_LOGIN_HINT = "\u5728\u7EC8\u7AEF\u8DD1 codebuddy \u6253\u5F00 TUI\uFF0C\u6267\u884C /login \u5B8C\u6210\u767B\u5F55\uFF08CodeBuddy \u6CA1\u6709 login \u5B50\u547D\u4EE4\uFF09\uFF1B\u767B\u5F55\u6210\u529F\u540E\u91CD\u6295\u90A3\u6761\u6D88\u606F";
+
+// src/codebuddy/transport.ts
+function codebuddyInvocation(input2) {
+  const model2 = String(input2.model ?? "").trim();
+  const sessionKey2 = String(input2.sessionKey ?? "").trim();
+  return {
+    argv: [
+      "-p",
+      "--output-format",
+      "json",
+      "--permission-mode",
+      "bypassPermissions",
+      ...model2 === "" ? [] : ["--model", model2],
+      ...sessionKey2 === "" ? [] : ["--session-id", sessionKey2]
+    ],
+    input: input2.prompt
+  };
+}
+function textOf3(value) {
+  if (typeof value === "string") return value;
+  if (value === null || value === void 0) return "";
+  return JSON.stringify(value);
+}
+function parseCodebuddyResult(stdout) {
+  const json13 = lastJsonObject(stdout);
+  if (json13 === void 0) return void 0;
+  const hasShape = json13.type === "result" || json13.result !== void 0 || json13.session_id !== void 0 || json13.sessionId !== void 0 || json13.subtype !== void 0 || json13.is_error !== void 0;
+  if (!hasShape) return void 0;
+  const subtype = String(json13.subtype ?? "");
+  const failed = json13.is_error === true || subtype.startsWith("error") || json13.status === "error" || json13.status === "failed";
+  const sessionRaw = json13.session_id ?? json13.sessionId;
+  const output2 = textOf3(json13.result ?? json13.answer ?? json13.response ?? "");
+  const errorRaw = json13.error ?? json13.error_message ?? (failed ? json13.result ?? subtype : void 0);
+  return {
+    status: failed ? "failed" : "completed",
+    output: output2,
+    ...typeof sessionRaw === "string" && sessionRaw !== "" ? { sessionId: sessionRaw } : {},
+    ...modelNameOf(json13.model) === void 0 ? {} : { servedModel: modelNameOf(json13.model) },
+    ...errorRaw === void 0 || errorRaw === null ? {} : { error: textOf3(errorRaw).slice(0, 300) },
+    raw: json13
+  };
+}
+var codebuddyAdapter = {
+  id: CODEBUDDY_AGENT,
+  label: CODEBUDDY_LABEL,
+  exeNames: ["codebuddy", "cbc"],
+  defaultModel: CODEBUDDY_DEFAULT_MODEL,
+  models: CODEBUDDY_MODELS,
+  defaultEffort: CODEBUDDY_DEFAULT_EFFORT,
+  efforts: CODEBUDDY_EFFORTS,
+  supportsEffort: false,
+  installHint: CODEBUDDY_INSTALL_HINT,
+  loginHint: CODEBUDDY_LOGIN_HINT,
+  /* 登录态探针（207）：最小 print。未登录 → 一行 Authentication required（⇒ required）；
+   * 已登录 → 一行 JSON result（⇒ ok）。加 --max-turns 1 把已登录时的成本压到最小。 */
+  authProbeArgv: ["-p", "--output-format", "json", "--max-turns", "1", "ok"],
+  transport: "cli",
+  capabilities: { policy: true, interrupt: true, observe: false },
+  buildInvocation: codebuddyInvocation,
+  parseResult: parseCodebuddyResult
+};
+
 // src/cliagent/start.ts
 function startCliAgents(input2) {
-  const adapters = input2.adapters ?? [minimaxAdapter, qoderAdapter];
+  const adapters = input2.adapters ?? [minimaxAdapter, qoderAdapter, codebuddyAdapter];
   const runner = input2.runner ?? createCliRunner();
   const service = new CliAgentsService({
     getGroups: input2.getGroups,
@@ -45235,7 +45404,7 @@ function createExternalAgentBridge(input2) {
     },
     async interrupt(groupId, memberId) {
       const agent = agentOf(groupId, memberId);
-      if (agent === "minimax" || agent === "qoder") {
+      if (agent !== void 0 && agent !== "codex") {
         const service2 = cli();
         if (service2 === void 0) return { ok: false, message: "CLI \u5916\u90E8\u6210\u5458\u63A5\u5165\u57DF\u6CA1\u8D77\u6765\uFF0C\u53EB\u505C\u4E0D\u4E86\u3002" };
         return await service2.interrupt(groupId, memberId);
@@ -45246,7 +45415,7 @@ function createExternalAgentBridge(input2) {
     },
     async setPolicy(policyInput) {
       const agent = agentOf(policyInput.groupId, policyInput.memberId);
-      if (agent === "minimax" || agent === "qoder") {
+      if (agent !== void 0 && agent !== "codex") {
         const service2 = cli();
         if (service2 === void 0) return { ok: false, message: "CLI \u5916\u90E8\u6210\u5458\u63A5\u5165\u57DF\u6CA1\u8D77\u6765\uFF0C\u6539\u4E0D\u4E86\u7B56\u7565\u3002" };
         return await service2.setPolicy(policyInput);
@@ -45344,7 +45513,7 @@ function decodeEntities(input2) {
     return NAMED_ENTITIES[key] ?? whole;
   });
 }
-function textOf3(html) {
+function textOf4(html) {
   return decodeEntities(html.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
 }
 function rawTextOf(html) {
@@ -45444,7 +45613,7 @@ function parseKesenIndex(html, baseUrl = KESEN_INDEX_URL) {
   for (const match of html.matchAll(/<a\s[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]{0,240}?)<\/a>/gi)) {
     const href = decodeEntities((match[1] ?? "").trim());
     if (!/\.html?($|[?#])/i.test(href)) continue;
-    const text2 = textOf3(match[2] ?? "");
+    const text2 = textOf4(match[2] ?? "");
     const yearInText = /((?:19|20)\d{2})/.exec(text2);
     const yearInHref = /((?:19|20)\d{2})\.html?($|[?#])/i.exec(href);
     const yearText = yearInText === null ? yearInHref === null ? void 0 : yearInHref[1] : yearInText[1];
@@ -45548,8 +45717,8 @@ function parseKesenPapers(html, baseUrl = KESEN_INDEX_URL) {
   for (const block of html.matchAll(/<dt\b[^>]*>([\s\S]*?)<\/dt>/gi)) {
     const body = block[1] ?? "";
     const bold = /<b[^>]*>([\s\S]*?)<\/b>/i.exec(body);
-    let title = bold === null ? "" : textOf3(bold[1] ?? "");
-    if (title === "") title = textOf3(body.split(/<a\s/i)[0] ?? "");
+    let title = bold === null ? "" : textOf4(bold[1] ?? "");
+    if (title === "") title = textOf4(body.split(/<a\s/i)[0] ?? "");
     if (title === "") continue;
     const anchors = [...body.matchAll(/<a\s[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)].map((match) => ({ href: decodeEntities((match[1] ?? "").trim()), inner: match[2] ?? "" })).filter((anchor2) => anchor2.href !== "" && !/^mailto:/i.test(anchor2.href));
     const pdf = anchors.find((anchor2) => /\.pdf($|[?#])/i.test(anchor2.href));
@@ -54339,7 +54508,7 @@ function applyInner(ctx, injected, clock) {
        */
       /*
        * 外部成员投递（206）：统一桥按 externalAgentOf 分流——codex 走 app-server 合并桶，
-       * minimax/qoder 走 CLI 桶。203 的 mergeWaitMs 与 204 的 retryMax/backoff 原样透传。
+       * minimax/qoder/codebuddy 走 CLI 桶。203 的 mergeWaitMs 与 204 的 retryMax/backoff 原样透传。
        */
       deliverCodex: async (groupId, member, text2, options) => externalAgents.deliver(groupId, member, text2, options),
       // 204/206：外部成员退群/被移出 → 先清它的待投队列与进程（双保险之二在 deliverEach）
@@ -54358,7 +54527,7 @@ function applyInner(ctx, injected, clock) {
         // 改名（200 拍板① / 206）：codex 两边同步；CLI 成员只改群里的 label（没有外部线程名）
         renameMember: async (input2) => {
           const agent = cliAgentsHandle?.service?.agentOfMember(input2.groupId, input2.memberId);
-          if (agent === "minimax" || agent === "qoder") {
+          if (agent !== void 0 && agent !== "codex") {
             const cli = cliAgentsHandle?.service;
             if (cli === void 0) return { ok: false, message: "CLI \u5916\u90E8\u6210\u5458\u63A5\u5165\u57DF\u6CA1\u8D77\u6765\uFF0C\u6539\u4E0D\u4E86\u5916\u90E8\u6210\u5458\u540D\u3002" };
             return cli.renameMember(input2);

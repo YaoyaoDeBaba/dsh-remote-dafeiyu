@@ -11,7 +11,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import type { CliAdapter, CliKillTrace, CliProbeResult, CliRunInput, CliRunOutcome, CliRunner } from './types.js'
+import type { CliAdapter, CliAuthState, CliKillTrace, CliProbeResult, CliRunInput, CliRunOutcome, CliRunner } from './types.js'
 
 /** stdout/stderr 收集上限：超了留尾部（CLI 的 JSON 在最后）。 */
 const OUTPUT_CAP = 4_000_000
@@ -104,6 +104,16 @@ export function resolveExecutable(
   return undefined
 }
 
+/**
+ * 未登录专属口径（207）：先于 PERMANENT_RE 判，命中就归 unauthenticated（永久 + 给登录指引）。
+ *
+ * 为什么单列一档：未登录与「CLI 不存在」都是永久失败，但用户能做的不一样——
+ * 前者要跑 /login，后者要装包。合成一档的话群里只会看到一句笼统的「永久失败」。
+ * 覆盖 codebuddy 的 'Authentication required. Please use /login command to sign in'。
+ */
+const AUTH_RE =
+  /authentication\s+(?:required|failed|needed)|not\s+(?:logged|signed)\s+in|please\s+(?:log|sign)\s*in|please\s+use\s+\/login|\/login\s+command|unauthori[sz]ed|invalid\s+api\s*key|api\s*key[^\n]{0,24}(?:missing|required|invalid)/i
+
 /** 永久失败口径：CLI 不存在 / 未登录 / 鉴权失败——重试没有意义，别烧额度。 */
 const PERMANENT_RE =
   /not\s+(?:logged|signed)\s+in|please\s+(?:log|sign)\s*in|run\s+[\x60"']?[\w.@/-]+\s+login|unauthori[sz]ed|invalid\s+api\s*key|api\s*key[^\n]{0,24}(?:missing|required|invalid)|authentication\s+(?:failed|required)|(?:command|executable)\s+not\s+found|not\s+recognized\s+as\s+an?\s+(?:internal|external)/i
@@ -117,11 +127,20 @@ function tail(text: string, limit = 1_500): string {
   return text.length > limit ? text.slice(-limit) : text
 }
 
-export function classifyCliFailure(text: string, exitCode: number | null): { kind: 'permanent' | 'transient'; code: string; reason: string } {
-  if (PERMANENT_RE.test(text)) {
-    if (/not\s+(?:logged|signed)\s+in|please\s+(?:log|sign)\s*in|login|unauthori[sz]ed|api\s*key|authentication/i.test(text)) {
-      return { kind: 'permanent', code: 'not-logged-in', reason: 'CLI 未登录或鉴权失败（先登录再投递；重试没有意义）' }
+export function classifyCliFailure(
+  text: string,
+  exitCode: number | null,
+  loginHint?: string,
+): { kind: 'permanent' | 'transient' | 'unauthenticated'; code: string; reason: string; loginHint?: string } {
+  if (AUTH_RE.test(text)) {
+    return {
+      kind: 'unauthenticated',
+      code: 'unauthenticated',
+      reason: 'CLI 未登录或鉴权失败（先登录再投递；重试没有意义）',
+      ...(loginHint === undefined || loginHint.trim() === '' ? {} : { loginHint: loginHint.trim() }),
     }
+  }
+  if (PERMANENT_RE.test(text)) {
     return { kind: 'permanent', code: 'cli-missing', reason: 'CLI 不存在或命令不可用（检查安装与 PATH）' }
   }
   return { kind: 'transient', code: 'run-failed', reason: 'CLI 执行失败（exit ' + String(exitCode) + '）：' + snippet(text, 160) }
@@ -279,7 +298,7 @@ export class ProcessCliRunner implements CliRunner {
         const parsed = adapter.parseResult(stdout)
         const diagnostic = tail((stderr || '') + '\n' + tail(stdout))
         if (exitCode !== 0) {
-          const failure = classifyCliFailure(diagnostic, exitCode)
+          const failure = classifyCliFailure(diagnostic, exitCode, adapter.loginHint)
           resolve(
             finish({
               status: 'failed',
@@ -296,6 +315,25 @@ export class ProcessCliRunner implements CliRunner {
           return
         }
         if (parsed === undefined) {
+          /*
+           * 没有 JSON 不等于「暂时失败」（207）：codebuddy 未登录时 exit 0、只打一行
+           * 'Authentication required. Please use /login command to sign in'——
+           * 先按诊断文本分类，命中未登录/缺 CLI 就按永久处置，别拿 bad-json 去重试三次。
+           */
+          const plain = classifyCliFailure(diagnostic, exitCode, adapter.loginHint)
+          if (plain.kind !== 'transient') {
+            resolve(
+              finish({
+                status: 'failed',
+                ok: false,
+                output: '',
+                exitCode,
+                error: plain.reason,
+                failure: plain,
+              }),
+            )
+            return
+          }
           resolve(
             finish({
               status: 'failed',
@@ -323,10 +361,16 @@ export class ProcessCliRunner implements CliRunner {
           )
           return
         }
+        /* failed 档再分一次（207）：JSON 里写着未登录（qoder/codebuddy 会这么回）就归 unauthenticated，
+         * 别当暂时失败重试——重试只会再撞一次墙。 */
+        const failedText = String(parsed.error ?? '') + '\n' + diagnostic
+        const failedClass = classifyCliFailure(failedText, exitCode, adapter.loginHint)
         const failure =
           parsed.status === 'blocked'
             ? { kind: 'blocked' as const, code: 'blocked', reason: parsed.error ?? 'CLI 回合停在等待用户输入（blocked）' }
-            : { kind: 'transient' as const, code: 'run-failed', reason: parsed.error ?? 'CLI 回合失败（status=failed）' }
+            : failedClass.kind === 'unauthenticated' || failedClass.kind === 'permanent'
+              ? { kind: failedClass.kind, code: failedClass.code, reason: failedClass.reason, ...(failedClass.loginHint === undefined ? {} : { loginHint: failedClass.loginHint }) }
+              : { kind: 'transient' as const, code: 'run-failed', reason: parsed.error ?? 'CLI 回合失败（status=failed）' }
         resolve(
           finish({
             status: parsed.status,
@@ -352,6 +396,27 @@ export class ProcessCliRunner implements CliRunner {
     })
   }
 
+  /**
+   * 登录态探针（207）：跑 adapter.authProbeArgv 一次（缺省 20s 墙钟）。
+   * 命中 AUTH_RE ⇒ required；退出码 0 且有输出 ⇒ ok；其余（超时/非零/空输出）⇒ unknown。
+   * 只做一次、绝不抛（service 侧缓存，缓存过期前不再探）。
+   */
+  async probeAuth(adapter: CliAdapter, timeoutMs = 20_000): Promise<CliAuthState> {
+    const argv = adapter.authProbeArgv
+    if (argv === undefined || argv.length === 0) return 'unknown'
+    const exe = this.resolve(adapter)
+    if (exe === undefined) return 'unknown'
+    let outcome: { code: number | null; stdout: string; stderr: string }
+    try {
+      outcome = await this.exec(exe, argv, { timeoutMs })
+    } catch {
+      return 'unknown'
+    }
+    const diagnostic = String(outcome.stdout ?? '') + '\n' + String(outcome.stderr ?? '')
+    if (AUTH_RE.test(diagnostic)) return 'required'
+    if (outcome.code === 0 && String(outcome.stdout ?? '').trim() !== '') return 'ok'
+    return 'unknown'
+  }
   async killTree(pid: number): Promise<CliKillTrace> {
     return this.killImpl(pid)
   }

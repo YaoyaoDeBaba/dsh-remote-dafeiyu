@@ -1,7 +1,7 @@
 /**
  * cliagent/start —— CLI 外部成员域的接线（2026-12-10，206）。
  *
- * 默认同时装 minimax + qoder（一个 service 持有两个 adapter，桶按 group|member 分键，互不干扰）；
+ * 默认同时装 minimax + qoder + codebuddy（一个 service 持有三个 adapter，桶按 group|member 分键，互不干扰）；
  * minimax/start.ts、qoder/start.ts 是只装单个 adapter 的薄入口（测试/单独嵌入用）。
  */
 import type { Groups } from '../groups/service.js'
@@ -10,6 +10,7 @@ import { createCliRunner } from './runner.js'
 import { CliAgentsService } from './service.js'
 import { minimaxAdapter } from '../minimax/transport.js'
 import { qoderAdapter } from '../qoder/transport.js'
+import { codebuddyAdapter } from '../codebuddy/transport.js'
 
 export interface CliAgentsHandle {
   stop(): void
@@ -21,7 +22,7 @@ export interface CliAgentsStartInput {
   dshHome: string
   log: (message: string, fields?: Record<string, string | number | boolean | undefined>) => void
   getGroups: () => Groups | undefined
-  /** 缺省 = [minimaxAdapter, qoderAdapter]。 */
+  /** 缺省 = [minimaxAdapter, qoderAdapter, codebuddyAdapter]。 */
   adapters?: ReadonlyArray<CliAdapter>
   /** 测试注入假运行器（零真实外部 turn）。 */
   runner?: CliRunner
@@ -33,7 +34,7 @@ export interface CliAgentsStartInput {
 }
 
 export function startCliAgents(input: CliAgentsStartInput): CliAgentsHandle {
-  const adapters = input.adapters ?? [minimaxAdapter, qoderAdapter]
+  const adapters = input.adapters ?? [minimaxAdapter, qoderAdapter, codebuddyAdapter]
   const runner = input.runner ?? createCliRunner()
   const service = new CliAgentsService({
     getGroups: input.getGroups,

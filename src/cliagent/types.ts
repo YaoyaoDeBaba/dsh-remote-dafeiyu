@@ -9,8 +9,15 @@
  */
 
 /** CLI 外部成员种类（codex 不在这里：它走 app-server，有自己的 transport）。 */
-export type CliAgentId = 'minimax' | 'qoder'
-export const CLI_AGENT_IDS: CliAgentId[] = ['minimax', 'qoder']
+export type CliAgentId = 'minimax' | 'qoder' | 'codebuddy'
+export const CLI_AGENT_IDS: CliAgentId[] = ['minimax', 'qoder', 'codebuddy']
+
+/**
+ * 登录态（207）：AgentInfo.auth 的取值。
+ * - 'ok'＝探针确认已登录；'required'＝探针明确说未登录（面板显示「需登录」+ 指引）；
+ * - 'unknown'＝探不了（没有探针 / 探针超时 / 网络错误）——**不许猜**，猜错比不显示更糟。
+ */
+export type CliAuthState = 'ok' | 'required' | 'unknown'
 
 /** 模型条目（面板下拉用；id 是传给 CLI --model 的原样值）。 */
 export interface CliModelInfo {
@@ -69,6 +76,16 @@ export interface CliAdapter {
   /** false ⇒ 不传 --effort（CLI 不支持推理档位）。 */
   supportsEffort: boolean
   installHint: string
+  /**
+   * 未登录时的处置指引（207）：unauthenticated 档的审计文案与 AgentInfo 一起带上。
+   * 不写就回落到 installHint。
+   */
+  loginHint?: string
+  /**
+   * 登录态探针的 argv（207）：<exe> 后面接这一串跑一次，看输出像登录成功还是要求登录。
+   * 不给 ⇒ AgentInfo.auth='unknown'（例如 minimax/qoder 没有可靠的免 turn 探针）。
+   */
+  authProbeArgv?: string[]
   transport: 'cli'
   capabilities: { policy: boolean; interrupt: boolean; observe: boolean }
   buildInvocation(input: CliInvocationInput): CliInvocation
@@ -83,14 +100,26 @@ export interface CliProbeResult {
   exe: string
 }
 
-/** 失败分类（对齐 204 语义）：permanent 停重试、transient 有界重试、blocked 保留消息等人工/新消息。 */
-export type CliFailureKind = 'permanent' | 'transient' | 'blocked'
+/**
+ * 失败分类（对齐 204 语义，207 补一档）：
+ * - permanent 停重试、transient 有界重试、blocked 保留消息等人工/新消息；
+ * - **unauthenticated**（207）：永久失败的一个**子档**——同样停重试 + 标记 delivery-dead，
+ *   但要额外给「怎么登录」的指引（用户能自己修好，所以文案必须能照做）。
+ */
+export type CliFailureKind = 'permanent' | 'transient' | 'blocked' | 'unauthenticated'
+
+/** 这个失败档是不是永久（unauthenticated 也算永久：重试只会再撞一次墙）。 */
+export function isPermanentFailureKind(kind: CliFailureKind): boolean {
+  return kind === 'permanent' || kind === 'unauthenticated'
+}
 
 export interface CliFailure {
   kind: CliFailureKind
-  /** 稳定分类码：cli-missing / not-logged-in / bad-json / run-failed / timeout / interrupted */
+  /** 稳定分类码：cli-missing / unauthenticated / not-logged-in / bad-json / run-failed / timeout / interrupted */
   code: string
   reason: string
+  /** 未登录时给用户的照做指引（unauthenticated 才有）。 */
+  loginHint?: string
 }
 
 export interface CliKillTrace {
@@ -131,6 +160,11 @@ export interface CliRunner {
   probe(adapter: CliAdapter): Promise<CliProbeResult>
   run(adapter: CliAdapter, input: CliRunInput): Promise<CliRunOutcome>
   killTree(pid: number): Promise<CliKillTrace>
+  /**
+   * 登录态探针（207）：adapter 没给 authProbeArgv 就回 'unknown'（零进程）。
+   * **探针不许起真实 turn**：argv 里的 prompt 是最小串（ok），且只在缓存过期时跑。
+   */
+  probeAuth?(adapter: CliAdapter, timeoutMs?: number): Promise<CliAuthState>
   dispose?(): void
 }
 

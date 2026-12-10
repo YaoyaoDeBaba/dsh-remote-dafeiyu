@@ -15,10 +15,15 @@
  */
 import path from 'node:path'
 import { shortId, externalAgentOf, type AgentInfo, type Groups, type GroupMember, type GroupRecord } from '../groups/service.js'
-import type { CliAdapter, CliFailure, CliProbeResult, CliRunOutcome, CliRunner } from './types.js'
-import { sameModel } from './types.js'
+import type { CliAdapter, CliAuthState, CliFailure, CliProbeResult, CliRunOutcome, CliRunner } from './types.js'
+import { isPermanentFailureKind, sameModel } from './types.js'
 
 const PROBE_TTL_MS = 5 * 60_000
+/**
+ * 登录态缓存（207）：比 --version 长得多（30 分钟）——print 探针虽然只发一个最小串，
+ * 但它是一个真回合（已登录时），面板每次刷新都探一遍等于白烧额度。
+ */
+const AUTH_TTL_MS = 30 * 60_000
 const SANDBOX_MODES = ['read-only', 'workspace-write', 'danger-full-access'] as const
 const APPROVAL_POLICIES = ['untrusted', 'on-request', 'never'] as const
 
@@ -75,7 +80,7 @@ export interface CliDeliverOptions {
 
 export interface CliInviteInput {
   groupId: string
-  agent: 'minimax' | 'qoder'
+  agent: 'minimax' | 'qoder' | 'codebuddy'
   cwd: string
   name?: string
   label?: string
@@ -133,6 +138,8 @@ export class CliAgentsService {
   private readonly adapters = new Map<string, CliAdapter>()
   private readonly states = new Map<string, MemberState>()
   private readonly probeCache = new Map<string, { at: number; probe: CliProbeResult }>()
+  /** 登录态缓存（207）：只在 adapter 有 authProbeArgv 时才写。 */
+  private readonly authCache = new Map<string, { at: number; state: CliAuthState }>()
   private readonly schedule: (fn: () => void, ms: number) => unknown
   private readonly cancel: (handle: unknown) => void
   private stopped = false
@@ -192,7 +199,7 @@ export class CliAgentsService {
   }
 
   /** 这个成员属于哪个外部 agent（给 bridge 分流用；DSH 成员返回 undefined）。 */
-  agentOfMember(groupId: string, memberId: string): 'codex' | 'minimax' | 'qoder' | undefined {
+  agentOfMember(groupId: string, memberId: string): 'codex' | 'minimax' | 'qoder' | 'codebuddy' | undefined {
     const found = this.findMember(groupId, memberId)
     return found === undefined ? undefined : externalAgentOf(found.member)
   }
@@ -214,6 +221,24 @@ export class CliAgentsService {
     return await Promise.all([...this.adapters.values()].map(async (adapter) => await this.agentInfo(adapter)))
   }
 
+  /**
+   * 登录态（207）：adapter 没给 authProbeArgv 就**不探也不出字段**（老 agent 的 AgentInfo 一字不动）；
+   * 给了就缓存 30 分钟——print 探针已登录时是一个真回合，别让面板刷新把它刷成烧额度。
+   */
+  private async authStateOf(adapter: CliAdapter): Promise<CliAuthState | undefined> {
+    if (adapter.authProbeArgv === undefined || adapter.authProbeArgv.length === 0) return undefined
+    const cached = this.authCache.get(adapter.id)
+    if (cached !== undefined && this.now() - cached.at < AUTH_TTL_MS) return cached.state
+    let state: CliAuthState = 'unknown'
+    try {
+      state = (await this.opts.runner.probeAuth?.(adapter)) ?? 'unknown'
+    } catch {
+      state = 'unknown'
+    }
+    this.authCache.set(adapter.id, { at: this.now(), state })
+    return state
+  }
+
   async agentInfo(adapter: CliAdapter): Promise<AgentInfo> {
     let probe = this.probeCache.get(adapter.id)
     if (probe === undefined || this.now() - probe.at >= PROBE_TTL_MS) {
@@ -226,6 +251,7 @@ export class CliAgentsService {
       probe = { at: this.now(), probe: result }
       this.probeCache.set(adapter.id, probe)
     }
+    const auth = await this.authStateOf(adapter)
     return {
       agent: adapter.id,
       label: adapter.label,
@@ -239,6 +265,7 @@ export class CliAgentsService {
       installHint: adapter.installHint,
       transport: 'cli',
       capabilities: { ...adapter.capabilities },
+      ...(auth === undefined ? {} : { auth }),
     }
   }
 
@@ -412,6 +439,15 @@ export class CliAgentsService {
     }
 
     this.postObservation(group.id, member, adapter, outcome, policy.model)
+    /* 未登录（207）：和 permanent 一样停重投，但必须把「怎么登录」写进审计——
+     * 用户能自己修好，一句笼统的「永久失败」等于让人去猜。 */
+    if (failure.kind === 'unauthenticated') {
+      const hint = failure.loginHint ?? adapter.loginHint ?? adapter.installHint
+      this.markDead(group.id, member, adapter, failure.reason, state.pending.length + 1, hint)
+      state.pending = []
+      state.attempts = 0
+      return { ok: false, message: failure.reason + '（' + hint + '）' }
+    }
     if (failure.kind === 'permanent') {
       this.markDead(group.id, member, adapter, failure.reason, state.pending.length + 1)
       state.pending = []
@@ -492,7 +528,18 @@ export class CliAgentsService {
     this.postSystem(groupId, member, line)
   }
 
-  private markDead(groupId: string, member: GroupMember, adapter: CliAdapter, reason: string, dropped: number): void {
+  private markDead(
+    groupId: string,
+    member: GroupMember,
+    adapter: CliAdapter,
+    reason: string,
+    dropped: number,
+    loginHint?: string,
+  ): void {
+    const tail =
+      loginHint === undefined || loginHint.trim() === ''
+        ? '。已清空待投 ' + dropped + ' 条；用 group_invite_agent 重新入群或换会话后再投。'
+        : '。已清空待投 ' + dropped + ' 条；**怎么修**：' + loginHint.trim() + '——登录成功后把这条消息重投一次即可（或 group_invite_agent 重新入群）。'
     this.groups()?.noteMemberDelivery({
       id: groupId,
       sessionId: member.sessionId,
@@ -500,8 +547,8 @@ export class CliAgentsService {
       reason,
       dropped,
       text:
-        '【' + adapter.label + ' 投递·永久失败】外部成员「' + this.nameOf(member) + '」投递已停用，不再重试：' + reason +
-        '。已清空待投 ' + dropped + ' 条；用 group_invite_agent 重新入群或换会话后再投。',
+        '【' + adapter.label + ' 投递·' + (loginHint === undefined || loginHint.trim() === '' ? '永久失败' : '未登录') +
+        '】外部成员「' + this.nameOf(member) + '」投递已停用，不再重试：' + reason + tail,
     })
   }
 

@@ -128,7 +128,7 @@ export interface CodexBridge {
 }
 
 
-/** 外部成员策略快照（三 agent 同形；面板/工具回执用）。 */
+/** 外部成员策略快照（四 agent 同形；面板/工具回执用）。 */
 export interface AgentPolicySnapshot {
   model: string
   effort: string
@@ -139,8 +139,8 @@ export interface AgentPolicySnapshot {
 
 export interface AgentInviteInput {
   groupId: string
-  /** 缺省 codex；minimax/qoder 走 CLI 进程成员（206）。 */
-  agent: 'codex' | 'minimax' | 'qoder'
+  /** 缺省 codex；minimax/qoder/codebuddy 走 CLI 进程成员（206/207）。 */
+  agent: 'codex' | 'minimax' | 'qoder' | 'codebuddy'
   /** 工作目录（绝对路径）= 执行/审批边界。 */
   cwd: string
   /** 显示名（1~40 字）。 */
@@ -155,7 +155,7 @@ export interface AgentInviteInput {
 }
 
 /**
- * 三 agent 统一桥（2026-12-10，206）：codex 行为不变，minimax/qoder 由 CLI 域实现。
+ * 统一桥（2026-12-10，206；207 加 codebuddy）：codex 行为不变，minimax/qoder/codebuddy 由 CLI 域实现。
  * 结构化（不 import 任何 agent 域，依赖方向 agent → groups）。
  */
 export interface AgentBridge {
@@ -860,15 +860,15 @@ function buildCodexGroupTools(codex: CodexBridge, log: (message: string, fields?
 }
 
 /**
- * 三 agent 统一工具（2026-12-10，206）：只接上 AgentBridge 才注册。
+ * 统一工具（2026-12-10，206；207 加 codebuddy）：只接上 AgentBridge 才注册。
  * 与 group_invite_codex / group_interrupt / group_codex_policy 并存（旧工具语义不变）。
  */
 function buildAgentTools(agents: AgentBridge, log: (message: string, fields?: Record<string, string | number | boolean | undefined>) => void): Array<Record<string, unknown>> {
-  const agentEnum = ['codex', 'minimax', 'qoder']
+  const agentEnum = ['codex', 'minimax', 'qoder', 'codebuddy']
   return [
     {
       name: 'group_agents',
-      description: '列出可接入的外部 agent（codex / minimax / qoder）：available、version、exe、默认模型/档位、安装提示、能力（policy/interrupt/observe）与 transport（app-server/cli）。邀请前先查；available=false 时看 installHint，别硬拉。',
+      description: '列出可接入的外部 agent（codex / minimax / qoder / codebuddy）：available、version、exe、默认模型/档位、安装提示、能力（policy/interrupt/observe）与 transport（app-server/cli）。agent 带 auth 字段时（codebuddy）：ok=已登录 / required=需登录（先照 installHint 登录再拉）/ unknown=探不了。邀请前先查；available=false 时看 installHint，别硬拉。',
       parameters: { type: 'object', properties: {} },
       output: OUT,
       timeoutMs: 30_000,
@@ -883,20 +883,20 @@ function buildAgentTools(agents: AgentBridge, log: (message: string, fields?: Re
     },
     {
       name: 'group_invite_agent',
-      description: '拉外部 agent 进群（统一入口）：agent=codex（缺省，桌面 app-server 线程）| minimax（mcode CLI）| qoder（qoder CLI）。cwd 必须是绝对路径（执行/审批边界）。model/effort 缺省按 agent（codex: gpt-6.2-sol/medium；minimax: minimax/MiniMax-M4/max；qoder 用 CLI 默认）。resumeKey：codex=线程 id、minimax=--session、qoder=--resume；不给就新建。CLI 成员每回合一个进程、回复由系统代投群主；叫停/策略用 group_agent_*。',
+      description: '拉外部 agent 进群（统一入口）：agent=codex（缺省，桌面 app-server 线程）| minimax（mcode CLI）| qoder（qoder CLI）| codebuddy（腾讯 codebuddy/cbc CLI）。cwd 必须是绝对路径（执行/审批边界）。model/effort 缺省按 agent（codex: gpt-6.2-sol/medium；minimax: minimax/MiniMax-M4/max；qoder 用 CLI 默认；codebuddy: default-model、无档位）。resumeKey：codex=线程 id、minimax=--session、qoder=--resume、codebuddy=--session-id；不给就新建。CLI 成员每回合一个进程、回复由系统代投群主；叫停/策略用 group_agent_*。',
       parameters: {
         type: 'object',
         properties: {
           groupId: { type: 'string', description: '群 id。' },
-          agent: { type: 'string', enum: agentEnum, description: '外部 agent：codex / minimax / qoder。' },
+          agent: { type: 'string', enum: agentEnum, description: '外部 agent：codex / minimax / qoder / codebuddy。' },
           cwd: { type: 'string', description: '工作目录（绝对路径）= 执行/审批边界。' },
           name: { type: 'string', description: '显示名（1~40 字）；不给用默认名。' },
-          model: { type: 'string', description: '模型（缺省按 agent；minimax 形如 minimax/MiniMax-M4）。列表见 group_agents。' },
-          effort: { type: 'string', description: '推理档位（codex 缺省 medium；minimax 缺省 max；qoder 不支持，只记录不传）。' },
+          model: { type: 'string', description: '模型（缺省按 agent；minimax 形如 minimax/MiniMax-M4；codebuddy 形如 default-model/gpt-5.6-sol）。列表见 group_agents。' },
+          effort: { type: 'string', description: '推理档位（codex 缺省 medium；minimax 缺省 max；qoder/codebuddy 不支持，只记录不传）。' },
           sandbox: { type: 'string', enum: ['read-only', 'workspace-write', 'danger-full-access'], description: '沙箱（缺省 danger-full-access；CLI 成员进程权限固定 full，此值只落记录/徽标）。' },
           approvalPolicy: { type: 'string', enum: ['untrusted', 'on-request', 'never'], description: '审批策略（缺省 never；CLI 成员不适用）。' },
           writableRoots: { type: 'array', items: { type: 'string' }, description: '额外可写根（绝对路径；仅 workspace-write 有意义）。' },
-          resumeKey: { type: 'string', description: '续接键：codex=线程 id；minimax=会话 id（--session）；qoder=会话 id（--resume）。不给就新建。' },
+          resumeKey: { type: 'string', description: '续接键：codex=线程 id；minimax=会话 id（--session）；qoder=会话 id（--resume）；codebuddy=会话 id（--session-id）。不给就新建。' },
         },
         required: ['groupId', 'agent', 'cwd'],
       },
@@ -905,7 +905,7 @@ function buildAgentTools(agents: AgentBridge, log: (message: string, fields?: Re
       async execute(args: unknown): Promise<string> {
         const input = (args ?? {}) as Record<string, unknown>
         const agent = asString(input.agent)
-        if (!agentEnum.includes(agent)) return JSON.stringify({ ok: false, message: 'agent 只认 codex / minimax / qoder。' })
+        if (!agentEnum.includes(agent)) return JSON.stringify({ ok: false, message: 'agent 只认 codex / minimax / qoder / codebuddy。' })
         const sandboxRaw = asString(input.sandbox)
         if (sandboxRaw !== '' && !GROUP_CODEX_SANDBOX_MODES.includes(sandboxRaw as (typeof GROUP_CODEX_SANDBOX_MODES)[number])) {
           return JSON.stringify({ ok: false, message: 'sandbox 只认 read-only / workspace-write / danger-full-access（缺省 danger-full-access）。' })
@@ -933,7 +933,7 @@ function buildAgentTools(agents: AgentBridge, log: (message: string, fields?: Re
     },
     {
       name: 'group_agent_interrupt',
-      description: '叫停外部成员（codex / minimax / qoder）的当前回合：codex 走 turn/interrupt；CLI 成员杀整棵进程树（win taskkill /PID <pid> /T /F，posix 进程组），与超时共用同一条树杀。**无二次确认**（手机远程够不到确认面）；写 system 群记录。',
+      description: '叫停外部成员（codex / minimax / qoder / codebuddy）的当前回合：codex 走 turn/interrupt；CLI 成员杀整棵进程树（win taskkill /PID <pid> /T /F，posix 进程组），与超时共用同一条树杀。**无二次确认**（手机远程够不到确认面）；写 system 群记录。',
       parameters: {
         type: 'object',
         properties: {
@@ -953,14 +953,14 @@ function buildAgentTools(agents: AgentBridge, log: (message: string, fields?: Re
     },
     {
       name: 'group_agent_policy',
-      description: '改外部成员（codex / minimax / qoder）的策略：model / effort / sandbox / approvalPolicy / writableRoots。codex 下一 turn 生效；CLI 成员下一回合生效（effort 仅 minimax 可传，qoder 只记录；sandbox/approvalPolicy 对 CLI 只落记录与徽标，进程权限固定 full）。只传部分字段：其余保持当前值；每次实际变更写一条 system 审计（old→new＋来源）。',
+      description: '改外部成员（codex / minimax / qoder / codebuddy）的策略：model / effort / sandbox / approvalPolicy / writableRoots。codex 下一 turn 生效；CLI 成员下一回合生效（effort 仅 minimax 可传，qoder/codebuddy 只记录；sandbox/approvalPolicy 对 CLI 只落记录与徽标，进程权限固定 full）。只传部分字段：其余保持当前值；每次实际变更写一条 system 审计（old→new＋来源）。',
       parameters: {
         type: 'object',
         properties: {
           groupId: { type: 'string', description: '群 id。' },
           memberId: { type: 'string', description: '外部成员会话 id / 短号 / 显示名。' },
           model: { type: 'string', description: '模型（按 agent 的可用列表校验；见 group_agents）。' },
-          effort: { type: 'string', description: '推理档位（codex: medium；minimax: low/medium/high/xhigh/max；qoder 只记录）。' },
+          effort: { type: 'string', description: '推理档位（codex: medium；minimax: low/medium/high/xhigh/max；qoder/codebuddy 只记录）。' },
           sandbox: { type: 'string', enum: ['read-only', 'workspace-write', 'danger-full-access'], description: '沙箱（CLI 成员只落记录/徽标）。' },
           approvalPolicy: { type: 'string', enum: ['untrusted', 'on-request', 'never'], description: '审批策略（CLI 成员不适用）。' },
           writableRoots: { type: 'array', items: { type: 'string' }, description: '额外可写根（绝对路径；传 [] 清空）。' },

@@ -1,5 +1,5 @@
 /**
- * client/ext-agents —— 「外部成员」的分页模型：Codex / MiniMax / Qoder（2026-12-10，206）。
+ * client/ext-agents —— 「外部成员」的分页模型：Codex / MiniMax / Qoder / CodeBuddy（2026-12-10，206/207）。
  *
  * ## 为什么单独成文件
  *
@@ -10,14 +10,14 @@
  *
  * ## 冻结契约（2026-12-10，两个 agent 共用，谁都不许改）
  *
- * - 成员仍是 kind:'codex'（=「外部成员」语义），新增 codex.agent:'codex'|'minimax'|'qoder'（缺省 codex）；
+ * - 成员仍是 kind:'codex'（=「外部成员」语义），codex.agent:'codex'|'minimax'|'qoder'|'codebuddy'（缺省 codex）；
  * - 新路由见下面四条常量（与 src/groups/routes.ts 同值，判据钉 parity）；
- * - 观测行统一【<label> 观测·回合】…，label = Codex / MiniMax / Qoder；
- * - 徽标统一 ⚡外部 · <模型短名> · <sandbox 短名>，三 agent 同格式。
+ * - 观测行统一【<label> 观测·回合】…，label = Codex / MiniMax / Qoder / CodeBuddy；
+ * - 徽标统一 ⚡外部 · <模型短名> · <sandbox 短名>，四 agent 同格式。
  */
 
-/** 三个外部 agent 的固定顺序（tab 顺序、缺省补位都按它）。 */
-export const EXT_AGENT_ORDER = ['codex', 'minimax', 'qoder'] as const
+/** 四个外部 agent 的固定顺序（tab 顺序、缺省补位都按它）。 */
+export const EXT_AGENT_ORDER = ['codex', 'minimax', 'qoder', 'codebuddy'] as const
 export type ExtAgent = (typeof EXT_AGENT_ORDER)[number]
 
 export const AGENTS_ROUTE = '/api/dsh-remote-dafeiyu/groups/agents'
@@ -25,11 +25,12 @@ export const AGENT_INVITE_ROUTE = '/api/dsh-remote-dafeiyu/groups/agent/invite'
 export const AGENT_INTERRUPT_ROUTE = '/api/dsh-remote-dafeiyu/groups/agent/interrupt'
 export const AGENT_POLICY_ROUTE = '/api/dsh-remote-dafeiyu/groups/agent/policy'
 
-/** 观测行标签（2026-12-10 契约 4）：三 agent 同一种句式，只有 label 不同。 */
+/** 观测行标签（2026-12-10 契约 4）：四 agent 同一种句式，只有 label 不同。 */
 export const AGENT_LABELS: Record<ExtAgent, string> = {
   codex: 'Codex',
   minimax: 'MiniMax',
   qoder: 'Qoder',
+  codebuddy: 'CodeBuddy',
 }
 
 /** 观测行的统一句式；label 由 AGENT_LABELS 取（Codex / MiniMax / Qoder）。 */
@@ -45,10 +46,10 @@ export const SANDBOX_LABELS: Record<string, string> = {
 }
 
 /** 未给 model 时的短名（成员记录里老数据可能没有 model）。 */
-const DEFAULT_MODEL_SHORT: Record<ExtAgent, string> = { codex: 'sol', minimax: 'minimax', qoder: 'qoder' }
+const DEFAULT_MODEL_SHORT: Record<ExtAgent, string> = { codex: 'sol', minimax: 'minimax', qoder: 'qoder', codebuddy: 'default' }
 
 export function asAgent(value: unknown): ExtAgent | undefined {
-  return value === 'codex' || value === 'minimax' || value === 'qoder' ? value : undefined
+  return value === 'codex' || value === 'minimax' || value === 'qoder' || value === 'codebuddy' ? value : undefined
 }
 
 export function agentLabelOf(agent: ExtAgent): string {
@@ -81,6 +82,11 @@ export interface AgentInfo {
   installHint?: string
   transport?: string
   capabilities?: { policy?: boolean; interrupt?: boolean; observe?: boolean }
+  /**
+   * 登录态（207，可选）：服务端只对**有探针**的 agent 出这个字段（目前是 codebuddy）。
+   * 缺字段 = unknown：老后端/老 agent 一律当「不提示」处理，不许据此拦人。
+   */
+  auth?: string
   /** 面板内部标记：服务端清单里根本没有这个 agent（不是「有但没装」）。 */
   registered?: boolean
 }
@@ -129,7 +135,7 @@ export function readAgentsAnswer(
   return { missing, agents: normalizeAgents(rows), message: httpMissing && message === '' ? '路由不存在' : message }
 }
 
-/** 三个 agent 一个不少：服务端没登记的就补成「没检测到」（面板按跳过态画，不可选）。 */
+/** 四个 agent 一个不少：服务端没登记的就补成「没检测到」（面板按跳过态画，不可选）。 */
 export function normalizeAgents(rows: unknown): AgentInfo[] {
   const list = Array.isArray(rows) ? (rows as AgentInfo[]) : []
   const byAgent = new Map<ExtAgent, AgentInfo>()
@@ -156,10 +162,16 @@ export interface AgentTab {
   available: boolean
   /** tab 能点进表单：只有可用才 true（用户要求：没检测到就跳过该选项）。 */
   selectable: boolean
-  /** tab 上的小字：可用＝版本号；不可用＝「跳过」。 */
+  /** tab 上的小字：可用＝版本号 / 「需登录」；不可用＝「跳过」。 */
   stateText: string
   /** 不可用时的整段说明（跳过 + 原因 + 安装地址）；可用时是空串。 */
   skipText: string
+  /** 登录态（'ok' | 'required' | 'unknown'；服务端没给＝'unknown'）。 */
+  auth: string
+  /** 需要登录（auth==='required'）：tab 上显示「需登录」，表单里给登录指引。 */
+  needsLogin: boolean
+  /** 需登录时的整段指引（登录方式 + 后果：投递会永久失败）；不需要登录时是空串。 */
+  loginText: string
   version: string
   installHint: string
   models: AgentModelOption[]
@@ -181,13 +193,29 @@ export function tabsOf(agents: AgentInfo[]): AgentTab[] {
     const skipText = available
       ? ''
       : '跳过：' + label + ' ' + reason + (installHint === '' ? '' : '（安装：' + installHint + '）')
+    const auth = String(info.auth ?? '').trim() === '' ? 'unknown' : String(info.auth).trim()
+    const needsLogin = available && auth === 'required'
+    /*
+     * 「需登录」**不禁用**（207 的判断，理由写在这儿别再讨论一遍）：
+     * - 登录只能在 TUI 里做（codebuddy 没有 login 子命令），面板探针还有 30 分钟缓存，
+     *   「先拉群、随后去终端登录」是合法顺序；禁掉会让人以为这台机器接不了；
+     * - 真投递时后端会给 unauthenticated 永久失败 + 登录指引，不会静默烧重试。
+     * 所以 tab 可点、只是把后果与指引摆在表单里。
+     */
+    const loginText = needsLogin
+      ? '需登录：' + label + ' 当前未登录，现在邀请会失败（投递时归「永久失败·未登录」，不重试）。先照这样登录：' +
+        (installHint === '' ? '在终端跑 ' + agent + ' 后执行 /login' : installHint)
+      : ''
     return {
       agent,
       label,
       available,
       selectable: available,
-      stateText: available ? (version === '' ? '已检测到' : 'v' + version) : '跳过',
+      stateText: available ? (needsLogin ? '需登录' : version === '' ? '已检测到' : 'v' + version) : '跳过',
       skipText,
+      auth,
+      needsLogin,
+      loginText,
       version,
       installHint,
       models: modelOptionsOf(info),
@@ -285,5 +313,5 @@ export function interruptBodyOf(groupId: string, memberId: string): Record<strin
   return { groupId, memberId }
 }
 
-/** 历史观测折叠用的正则（201 降噪）：三 agent 的 label 都认。 */
-export const EXT_OBSERVE_HEAD = /^【(?:Codex|MiniMax|Qoder) 观测·(?:命令|文件)/
+/** 历史观测折叠用的正则（201 降噪）：四 agent 的 label 都认。 */
+export const EXT_OBSERVE_HEAD = /^【(?:Codex|MiniMax|Qoder|CodeBuddy) 观测·(?:命令|文件)/

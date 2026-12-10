@@ -57,13 +57,14 @@ async function loadExtAgents(): Promise<AnyModule> {
   return bundleTo(EXT_SOURCE, 'ExtAgents', { console: { log: () => undefined, warn: () => undefined, error: () => undefined } })
 }
 
-test('三 tab 数据源：normalizeAgents 一个不少，未登记/未安装都标成跳过（不可选）', async () => {
+test('四 tab 数据源（207 加 CodeBuddy）：normalizeAgents 一个不少，未登记/未安装都标成跳过（不可选）', async () => {
   const ext = await loadExtAgents()
   const tabs = ext.tabsOf([
     { agent: 'codex', label: 'Codex', available: true, version: '0.9.1', transport: 'app-server', defaultModel: 'gpt-6.2-sol', models: [{ id: 'gpt-6.2-sol' }], efforts: ['low', 'medium', 'high'] },
     { agent: 'minimax', label: 'MiniMax', available: false, installHint: 'npm i -g minimax-cli' },
   ]) as Array<Record<string, any>>
-  assert.deepEqual(Array.from(tabs, (row) => row.agent), ['codex', 'minimax', 'qoder'], 'tab 顺序固定三 agent')
+  // 207 把 tab 从三个扩成四个（CodeBuddy 排最后）；前三个的顺序与判定一字不动。
+  assert.deepEqual(Array.from(tabs, (row) => row.agent), ['codex', 'minimax', 'qoder', 'codebuddy'], 'tab 顺序固定四 agent')
   const codex = tabs[0]!
   const mini = tabs[1]!
   const qoder = tabs[2]!
@@ -77,6 +78,10 @@ test('三 tab 数据源：normalizeAgents 一个不少，未登记/未安装都�
   assert.ok(mini.skipText.includes('npm i -g minimax-cli'), '跳过态要带安装地址')
   assert.equal(qoder.available, false, '服务端没登记 qoder 也要补成跳过态')
   assert.ok(qoder.skipText.includes('没检测到'), '未登记也有中文原因')
+  const codebuddy = tabs[3]!
+  assert.equal(codebuddy.available, false, '服务端没登记 codebuddy 也要补成跳过态')
+  assert.equal(codebuddy.needsLogin, false, '没检测到就不谈登录态')
+  assert.ok(codebuddy.skipText.includes('CodeBuddy'), '跳过态要有名字')
 })
 
 test('模型/档位下拉：models 归一（displayName 带 id）、efforts 透传、空则老口径兜底', async () => {
@@ -88,7 +93,7 @@ test('模型/档位下拉：models 归一（displayName 带 id）、efforts 透�
   assert.deepEqual(Array.from(ext.effortsOf({})), ['low', 'medium', 'high'], '没给就老口径兜底')
 })
 
-test('GET /groups/agents 404 / 连不上 ⇒ missing（面板回落旧单页）；ok:true + 空清单 ⇒ 不回落、三个都跳过', async () => {
+test('GET /groups/agents 404 / 连不上 ⇒ missing（面板回落旧单页）；ok:true + 空清单 ⇒ 不回落、四个都跳过', async () => {
   const ext = await loadExtAgents()
   const missing404 = ext.readAgentsAnswer({ ok: false, message: 'not found' }, 404)
   assert.equal(missing404.missing, true, '404 要回落')
@@ -98,7 +103,7 @@ test('GET /groups/agents 404 / 连不上 ⇒ missing（面板回落旧单页）�
   assert.equal(oldHost.missing, true, '旧宿主回 ok:true 但不带 agents 数组 = 没有清单 → 回落')
   const empty = ext.readAgentsAnswer({ ok: true, agents: [] }, 200)
   assert.equal(empty.missing, false, '路由在（ok:true 带 agents 数组）→ 不回落')
-  assert.equal(empty.agents.length, 3, '三个 agent 都补成跳过态')
+  assert.equal(empty.agents.length, 4, '四个 agent 都补成跳过态（207 加 CodeBuddy）')
 })
 
 test('invite 请求体字段：空值不带、resumeKey 只在给的时候带、cwd 去空白', async () => {

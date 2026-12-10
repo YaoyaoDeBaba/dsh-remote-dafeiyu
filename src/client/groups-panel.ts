@@ -532,7 +532,7 @@ const msgs = doc.createElement('div')
       paintSection(node, on && !disabled, disabled, role === 'group-add-section-dsh' ? '#1d4ed8' : CODEX_NAME_COLOR)
     }
   }
-  /** 分区条（206）：DSH 会话 + Codex / MiniMax / Qoder 三个 tab；数据源缺位时退回旧单页 Codex。 */
+  /** 分区条（206；207 四 tab）：DSH 会话 + Codex / MiniMax / Qoder / CodeBuddy；数据源缺位时退回旧单页 Codex。 */
   const renderSectionBar = (): void => {
     sectionBar.replaceChildren()
     sectionBar.appendChild(dshSectionBtn)
@@ -541,8 +541,9 @@ const msgs = doc.createElement('div')
         const btn = doc.createElement('button')
         btn.type = 'button'
         btn.setAttribute('data-role', 'group-add-section-agent-' + tab.agent)
-        btn.textContent = tab.label + (tab.selectable ? '' : '（跳过）')
-        btn.title = tab.skipText === '' ? tab.label : tab.skipText
+        // 207：需登录仍可点（登录在 TUI 里做，探针有缓存）——tab 上先标出来，别让人以为接不了。
+        btn.textContent = tab.label + (tab.selectable ? (tab.needsLogin ? '（需登录）' : '') : '（跳过）')
+        btn.title = tab.skipText === '' ? (tab.loginText === '' ? tab.label : tab.loginText) : tab.skipText
         if (tab.selectable !== true) (btn as { disabled?: boolean }).disabled = true
         btn.addEventListener('click', () => showSection(tab.agent))
         sectionBar.appendChild(btn)
@@ -651,6 +652,10 @@ const msgs = doc.createElement('div')
   const agentSkip = doc.createElement('div')
   agentSkip.setAttribute('data-role', 'group-agent-skip')
   agentSkip.style.cssText = 'display:none;font-size:11.5px;color:#8a5a00;background:#fff8e6;border-radius:8px;padding:6px 9px;line-height:1.6;'
+  /* 207：需登录的提示条（可用但没登录）——与「跳过」分开：跳过的 tab 根本点不进来。 */
+  const agentLogin = doc.createElement('div')
+  agentLogin.setAttribute('data-role', 'group-agent-login')
+  agentLogin.style.cssText = 'display:none;font-size:11.5px;color:#8a5a00;background:#fff8e6;border-radius:8px;padding:6px 9px;line-height:1.6;'
   const agentThread = doc.createElement('select')
   agentThread.setAttribute('data-role', 'group-agent-thread')
   agentThread.style.cssText = selectCss
@@ -693,7 +698,7 @@ const msgs = doc.createElement('div')
   const agentTip = doc.createElement('div')
   agentTip.setAttribute('data-role', 'group-agent-tip')
   agentTip.style.cssText = 'font-size:11px;color:#5b7bb5;line-height:1.6;'
-  agentForm.append(agentStatus, agentSkip, agentThread, agentQueueToggle, agentCwd, agentModel, agentEffort, agentSandbox, agentRoots, agentName, agentTip)
+  agentForm.append(agentStatus, agentSkip, agentLogin, agentThread, agentQueueToggle, agentCwd, agentModel, agentEffort, agentSandbox, agentRoots, agentName, agentTip)
   ovLeft.append(sectionBar, nameInput, ovTip, codexForm, agentForm)
   const syncCodexQueueState = (): void => {
     const existing = codexMode === 'existing' && codexThread.value !== ''
@@ -1673,7 +1678,7 @@ const msgs = doc.createElement('div')
     agentSandbox.value = ''
     agentQueueCheck.checked = false
     agentThread.replaceChildren()
-    // 清单还没回来之前按回落态画（旧单页 Codex）；答案到了 renderSectionBar 换三个 tab
+    // 清单还没回来之前按回落态画（旧单页 Codex）；答案到了 renderSectionBar 换四个 tab
     agentsMode = 'pending'
     pickBox.style.display = 'block'
     renderSectionBar()
@@ -1682,7 +1687,7 @@ const msgs = doc.createElement('div')
     ovOk.textContent = mode === 'create' ? '创建群' : '加入本群'
     ovTip.textContent = mode === 'create'
       ? '默认把你算进群；第一个勾选的会话当群主（负责分工）。'
-      : '左栏分页：DSH 会话（普通群成员）/ 外部成员三 tab（Codex · MiniMax · Qoder，没检测到的 tab 跳过）。切换分页不丢已填内容；旧后端没有成员清单时自动回落单页 Codex。'
+      : '左栏分页：DSH 会话（普通群成员）/ 外部成员四 tab（Codex · MiniMax · Qoder · CodeBuddy，没检测到的 tab 跳过、未登录的标「需登录」）。切换分页不丢已填内容；旧后端没有成员清单时自动回落单页 Codex。'
     overlay.style.display = 'flex'
     void (async () => {
       await loadAgents()
@@ -1778,10 +1783,12 @@ const msgs = doc.createElement('div')
   /** 把当前 tab 的数据铺到共用表单上（不可用就整块置灰 + 跳过说明）。 */
   const fillAgentForm = (tab: AgentTab): void => {
     agentStatus.textContent = tab.available
-      ? tab.label + ' · ' + (tab.version === '' ? '已检测到' : 'v' + tab.version) + (tab.transport === '' ? '' : ' · ' + tab.transport)
+      ? tab.label + ' · ' + (tab.needsLogin ? '需登录' : tab.version === '' ? '已检测到' : 'v' + tab.version) + (tab.transport === '' ? '' : ' · ' + tab.transport)
       : tab.skipText
     agentSkip.textContent = tab.skipText
     agentSkip.style.display = tab.available ? 'none' : 'block'
+    agentLogin.textContent = tab.loginText
+    agentLogin.style.display = tab.needsLogin ? 'block' : 'none'
     agentModel.replaceChildren()
     agentModel.appendChild(optionOf('', tab.defaultModel === '' ? '模型：后端缺省' : '模型：默认 ' + tab.defaultModel))
     for (const row of tab.models) agentModel.appendChild(optionOf(row.id, row.label))
@@ -1793,7 +1800,8 @@ const msgs = doc.createElement('div')
     }
     agentTip.textContent = tab.available
       ? '「加入本群」走 POST /groups/agent/invite（agent=' + tab.agent + '）；空值一律走后端缺省。' +
-        (tab.agent === 'codex' ? 'Codex 接已有线程可勾 queue 只递话（走旧 codex/invite——新契约里没有 mode）。' : '这个 agent 没有 queue 语义，一律 live。')
+        (tab.agent === 'codex' ? 'Codex 接已有线程可勾 queue 只递话（走旧 codex/invite——新契约里没有 mode）。' : '这个 agent 没有 queue 语义，一律 live。') +
+        (tab.needsLogin ? '（未登录也能先拉群：登录后重投那条消息即可。）' : '')
       : '没检测到就跳过它：' + (tab.installHint === '' ? '装好再回来（重开弹层会重新检测）' : '先装：' + tab.installHint)
     syncAgentQueue()
   }
