@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.207" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.208" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -45216,10 +45216,12 @@ var qoderAdapter = {
 // src/codebuddy/types.ts
 var CODEBUDDY_AGENT = "codebuddy";
 var CODEBUDDY_LABEL = "CodeBuddy";
-var CODEBUDDY_DEFAULT_MODEL = "default-model";
+var CODEBUDDY_DEFAULT_MODEL = "";
 var CODEBUDDY_DEFAULT_EFFORT = "";
-var CODEBUDDY_EFFORTS = [];
+var CODEBUDDY_EFFORTS = ["minimal", "low", "medium", "high", "xhigh", "max"];
 var CODEBUDDY_MODELS = [
+  { id: "custom-local:deepseek-v4-flash", label: "\u81EA\u5B9A\u4E49 deepseek-v4-flash\uFF08\u5F53\u524D\u9ED8\u8BA4\uFF09" },
+  { id: "custom-local:glm-5.2", label: "\u81EA\u5B9A\u4E49 glm-5.2" },
   { id: "default-model", label: "Default\uFF08\u81EA\u52A8\u6863\uFF09" },
   { id: "fast-model", label: "Fast" },
   { id: "balanced-model", label: "Balanced" },
@@ -45269,7 +45271,27 @@ function textOf3(value) {
   return JSON.stringify(value);
 }
 function parseCodebuddyResult(stdout) {
-  const json13 = lastJsonObject(stdout);
+  const trimmed = stdout.trim();
+  let json13 = void 0;
+  if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+    try {
+      const whole = JSON.parse(trimmed);
+      if (Array.isArray(whole)) {
+        for (let i = whole.length - 1; i >= 0; i -= 1) {
+          const it = whole[i];
+          if (it && typeof it === "object" && it.type === "result") {
+            json13 = it;
+            break;
+          }
+        }
+        if (json13 === void 0 && whole.length > 0 && typeof whole[whole.length - 1] === "object") json13 = whole[whole.length - 1];
+      } else if (whole && typeof whole === "object") {
+        json13 = whole;
+      }
+    } catch {
+    }
+  }
+  if (json13 === void 0) json13 = lastJsonObject(stdout);
   if (json13 === void 0) return void 0;
   const hasShape = json13.type === "result" || json13.result !== void 0 || json13.session_id !== void 0 || json13.sessionId !== void 0 || json13.subtype !== void 0 || json13.is_error !== void 0;
   if (!hasShape) return void 0;
@@ -45295,7 +45317,7 @@ var codebuddyAdapter = {
   models: CODEBUDDY_MODELS,
   defaultEffort: CODEBUDDY_DEFAULT_EFFORT,
   efforts: CODEBUDDY_EFFORTS,
-  supportsEffort: false,
+  supportsEffort: true,
   installHint: CODEBUDDY_INSTALL_HINT,
   loginHint: CODEBUDDY_LOGIN_HINT,
   /* 登录态探针（207）：最小 print。未登录 → 一行 Authentication required（⇒ required）；

@@ -498,7 +498,7 @@ const msgs = doc.createElement('div')
    */
   const sectionBar = doc.createElement('div')
   sectionBar.setAttribute('data-role', 'group-add-sections')
-  sectionBar.style.cssText = 'display:none;gap:6px;flex-wrap:wrap;'
+  sectionBar.style.cssText = 'display:none;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;'  // 208：四 tab 窄屏换行 ⇒ 改横向滚动不换行
   const dshSectionBtn = doc.createElement('button')
   dshSectionBtn.type = 'button'
   dshSectionBtn.setAttribute('data-role', 'group-add-section-dsh')
@@ -518,7 +518,8 @@ const msgs = doc.createElement('div')
   /** 分区按钮的按下/置灰态（206：没检测到的 agent tab 置灰且不可选）。 */
   const paintSection = (btn: HTMLElement, on: boolean, disabled: boolean, accent: string): void => {
     const bg = accent === '#1d4ed8' ? '#e8f0ff' : '#fff0ff'
-    btn.style.cssText = 'border:1px solid ' + (disabled ? '#e3ecfa' : on ? accent : '#dbe6fb') + ';background:' + (disabled ? '#f7f9fd' : on ? bg : '#fff') + ';color:' + (disabled ? '#9aa7bd' : on ? accent : '#5b7bb5') + ';border-radius:8px;padding:4px 9px;font-size:12px;cursor:' + (disabled ? 'not-allowed' : 'pointer') + ';'
+    // 208：分区条改横向滚动不换行 ⇒ 按钮不许被压缩、标签不许断行
+    btn.style.cssText = 'flex:0 0 auto;white-space:nowrap;border:1px solid ' + (disabled ? '#e3ecfa' : on ? accent : '#dbe6fb') + ';background:' + (disabled ? '#f7f9fd' : on ? bg : '#fff') + ';color:' + (disabled ? '#9aa7bd' : on ? accent : '#5b7bb5') + ';border-radius:8px;padding:4px 9px;font-size:12px;cursor:' + (disabled ? 'not-allowed' : 'pointer') + ';'
   }
   const paintSections = (): void => {
     // tsconfig.client 没有 DOM.Iterable：NodeList 不能直接 for..of，先搬成数组
