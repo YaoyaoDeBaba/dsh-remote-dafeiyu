@@ -1,0 +1,173 @@
+/**
+ * cliagent/types —— CLI 外部成员（minimax / qoder）的共用形状（2026-12-10，206）。
+ *
+ * 为什么有这一层：两个 CLI 的「起进程 → 写 stdin → 读 JSON → 超时杀树」完全同构，
+ * 差异只在 argv 与输出 JSON 的字段名。共用 runner/service，各自只写 adapter。
+ *
+ * 成员模型仍挂在 groups.GroupMember 的 kind:'codex' + codex.agent 上（冻结契约 206#1）：
+ * groups 不认识 CLI 细节，只经 externalAgentOf() 分流。
+ */
+
+/** CLI 外部成员种类（codex 不在这里：它走 app-server，有自己的 transport）。 */
+export type CliAgentId = 'minimax' | 'qoder'
+export const CLI_AGENT_IDS: CliAgentId[] = ['minimax', 'qoder']
+
+/** 模型条目（面板下拉用；id 是传给 CLI --model 的原样值）。 */
+export interface CliModelInfo {
+  id: string
+  label?: string
+}
+
+/** 一次 CLI 调用的 argv + stdin 正文。 */
+export interface CliInvocationInput {
+  /** 任务正文（走 stdin，不进 argv：长文本/中文都安全）。 */
+  prompt: string
+  cwd: string
+  model: string
+  effort: string
+  /** CLI 侧会话续接键（minimax --session / qoder --resume）。 */
+  sessionKey?: string
+  /** 交给 CLI 自己的超时（秒，minimax --timeout <N>s）。 */
+  timeoutSec: number
+  maxSteps: number
+}
+
+export interface CliInvocation {
+  argv: string[]
+  /** 写进 stdin 的正文（通常就是 prompt）。 */
+  input: string
+}
+
+/** 从 stdout 解析出来的一回合结果。 */
+export interface CliParseResult {
+  status: 'completed' | 'failed' | 'blocked'
+  /** 最终回答正文（agentMessage 代投群主用）。 */
+  output: string
+  /** CLI 分配的会话 id（下一回合续接用）。 */
+  sessionId?: string
+  /** 实际服务的模型（与请求不同 ⇒ model_fallback 警告）。 */
+  servedModel?: string
+  error?: string
+  /** 原始 JSON（排错/审计用，不直接进群）。 */
+  raw?: unknown
+}
+
+/**
+ * CLI 适配器：argv 与 JSON 解析的唯一差异点。
+ * 新增一个 CLI = 新建 src/<agent>/transport.ts 实现这个接口，别改 runner/service。
+ */
+export interface CliAdapter {
+  id: CliAgentId
+  /** 观测行与徽标用的显示名：MiniMax / Qoder。 */
+  label: string
+  /** 可执行文件名（按顺序探测 PATH；含 .cmd 的 npm shim）。 */
+  exeNames: string[]
+  defaultModel: string
+  models: CliModelInfo[]
+  defaultEffort: string
+  efforts: string[]
+  /** false ⇒ 不传 --effort（CLI 不支持推理档位）。 */
+  supportsEffort: boolean
+  installHint: string
+  transport: 'cli'
+  capabilities: { policy: boolean; interrupt: boolean; observe: boolean }
+  buildInvocation(input: CliInvocationInput): CliInvocation
+  /** 解析 stdout 末行 JSON；拿不到合法 JSON 返回 undefined（交给失败分类）。 */
+  parseResult(stdout: string): CliParseResult | undefined
+}
+
+/** --version 探测结果（缓存 5 分钟在 service 层）。 */
+export interface CliProbeResult {
+  available: boolean
+  version: string
+  exe: string
+}
+
+/** 失败分类（对齐 204 语义）：permanent 停重试、transient 有界重试、blocked 保留消息等人工/新消息。 */
+export type CliFailureKind = 'permanent' | 'transient' | 'blocked'
+
+export interface CliFailure {
+  kind: CliFailureKind
+  /** 稳定分类码：cli-missing / not-logged-in / bad-json / run-failed / timeout / interrupted */
+  code: string
+  reason: string
+}
+
+export interface CliKillTrace {
+  signal: string
+  /** 实际执行的杀进程命令（进观测行，留痕）。 */
+  action: string
+  wallMs: number
+}
+
+/** 一回合的最终结果。 */
+export interface CliRunOutcome {
+  status: 'completed' | 'failed' | 'blocked' | 'timeout'
+  ok: boolean
+  output: string
+  /** 原始 JSON（排错/审计用，不直接进群）。 */
+  raw?: unknown
+  sessionId?: string
+  servedModel?: string
+  error?: string
+  exitCode?: number | null
+  durationMs: number
+  failure?: CliFailure
+  kill?: CliKillTrace
+}
+
+export interface CliRunInput extends CliInvocationInput {
+  /** 墙钟硬上限（毫秒）：到点杀整棵进程树（比 CLI 自己的 --timeout 稍宽）。 */
+  timeoutMs: number
+  /** 子进程起来后回调 pid（成员态存它供人工叫停）。 */
+  onSpawn?: (pid: number) => void
+}
+
+/**
+ * 运行器接口（测试注入假件；真实实现见 runner.ts）。
+ * killTree 独立暴露：超时与人工叫停复用同一条树杀。
+ */
+export interface CliRunner {
+  probe(adapter: CliAdapter): Promise<CliProbeResult>
+  run(adapter: CliAdapter, input: CliRunInput): Promise<CliRunOutcome>
+  killTree(pid: number): Promise<CliKillTrace>
+  dispose?(): void
+}
+
+/** 从 stdout 里取最后一个 JSON 对象行（CLI 会在前面打日志/进度，末行才是结果）。 */
+export function lastJsonObject(stdout: string): Record<string, unknown> | undefined {
+  const lines = String(stdout ?? '').split(/\r?\n/)
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const line = lines[i]!.trim()
+    if (!line.startsWith('{')) continue
+    try {
+      const parsed: unknown = JSON.parse(line)
+      if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed as Record<string, unknown>
+      }
+    } catch {
+      /* 不是 JSON 行，继续往前找 */
+    }
+  }
+  return undefined
+}
+
+/** 模型名归一：字符串原样；对象取 providerId/modelId 等已知字段（mcode 的 model 是对象）。 */
+export function modelNameOf(value: unknown): string | undefined {
+  if (typeof value === 'string') return value.trim() === '' ? undefined : value.trim()
+  if (value === null || typeof value !== 'object') return undefined
+  const record = value as Record<string, unknown>
+  const id = [record.id, record.modelId, record.model, record.name].find((one) => typeof one === 'string' && one.trim() !== '')
+  if (typeof id === 'string') {
+    const provider = typeof record.providerId === 'string' ? record.providerId.trim() : ''
+    return provider !== '' && !id.includes('/') ? provider + '/' + id.trim() : id.trim()
+  }
+  return undefined
+}
+
+/** 比较请求模型与实跑模型：只比最后一段（minimax/MiniMax-M4 ≈ MiniMax-M4），大小写不敏感。 */
+export function sameModel(requested: string, served: string | undefined): boolean {
+  if (served === undefined || served.trim() === '') return true
+  const tail = (value: string): string => value.trim().toLowerCase().split('/').pop() ?? value.trim().toLowerCase()
+  return tail(requested) === tail(served)
+}

@@ -6,7 +6,7 @@
  * 只有 post（可以带 to 点名）。
  */
 import { resolveSessionId } from '../handoff/tools.js'
-import { shortId, type Groups } from './service.js'
+import { shortId, type AgentInfo, type Groups } from './service.js'
 
 const OUT = {
   schema: { type: 'string' },
@@ -127,6 +127,59 @@ export interface CodexBridge {
   }>
 }
 
+
+/** 外部成员策略快照（三 agent 同形；面板/工具回执用）。 */
+export interface AgentPolicySnapshot {
+  model: string
+  effort: string
+  sandbox: string
+  approvalPolicy: string
+  writableRoots: string[]
+}
+
+export interface AgentInviteInput {
+  groupId: string
+  /** 缺省 codex；minimax/qoder 走 CLI 进程成员（206）。 */
+  agent: 'codex' | 'minimax' | 'qoder'
+  /** 工作目录（绝对路径）= 执行/审批边界。 */
+  cwd: string
+  /** 显示名（1~40 字）。 */
+  name?: string
+  model?: string
+  effort?: string
+  sandbox?: 'read-only' | 'workspace-write' | 'danger-full-access'
+  approvalPolicy?: 'untrusted' | 'on-request' | 'never'
+  writableRoots?: string[]
+  /** 续接键：codex=线程 id；minimax=--session；qoder=--resume。不给就新建。 */
+  resumeKey?: string
+}
+
+/**
+ * 三 agent 统一桥（2026-12-10，206）：codex 行为不变，minimax/qoder 由 CLI 域实现。
+ * 结构化（不 import 任何 agent 域，依赖方向 agent → groups）。
+ */
+export interface AgentBridge {
+  listAgents(): Promise<AgentInfo[]>
+  inviteAgent(input: AgentInviteInput): Promise<{
+    ok: boolean
+    sessionId?: string
+    threadId?: string
+    agent?: string
+    policy?: AgentPolicySnapshot
+    message?: string
+  }>
+  interrupt(groupId: string, memberId: string): Promise<{ ok: boolean; interrupted?: boolean; terminated?: string[]; message?: string }>
+  setPolicy(input: {
+    groupId: string
+    memberId: string
+    model?: string
+    effort?: string
+    sandbox?: 'read-only' | 'workspace-write' | 'danger-full-access'
+    approvalPolicy?: 'untrusted' | 'on-request' | 'never'
+    writableRoots?: string[]
+  }): Promise<{ ok: boolean; threadId?: string; policy?: AgentPolicySnapshot; message?: string }>
+}
+
 export function buildGroupTools(deps: {
   groups: Groups
   /** skill 正文（单一真源，别在这里复制文案）。 */
@@ -134,6 +187,8 @@ export function buildGroupTools(deps: {
   log: (message: string, fields?: Record<string, string | number | boolean | undefined>) => void
   /** 外部 Codex 成员桥（可选：codex 域没起来时相关工具报中文错）。 */
   codex?: CodexBridge
+  /** 三 agent 统一桥（206；可选：CLI 域没起来时不注册 group_agents 等四个新工具）。 */
+  agents?: AgentBridge
 }): Array<Record<string, unknown>> {
   const core: Array<Record<string, unknown>> = [
     {
@@ -459,10 +514,11 @@ export function buildGroupTools(deps: {
       },
     },
   ]
-  // 外部 Codex 成员工具（199）：**只在 codex 桥接上时注册**——核心 14 个 group_* 工具与
-  // groups-guardrails 的口径（14 个、描述预算、形状快照）一字不动；codex 是可选扩展，域没起来就不出现。
-  if (deps.codex === undefined) return core
-  return [...core, ...buildCodexGroupTools(deps.codex, deps.log)]
+  // 外部成员工具是可选扩展：桥不接就不注册（核心 14 个 group_* 与 groups-guardrails 口径一字不动）。
+  const extra: Array<Record<string, unknown>> = []
+  if (deps.codex !== undefined) extra.push(...buildCodexGroupTools(deps.codex, deps.log))
+  if (deps.agents !== undefined) extra.push(...buildAgentTools(deps.agents, deps.log))
+  return [...core, ...extra]
 }
 
 /** 外部 Codex 成员四工具（199）：桥存在才注册。描述保持精简（详情在 SKILL.md）。 */
@@ -802,3 +858,150 @@ function buildCodexGroupTools(codex: CodexBridge, log: (message: string, fields?
     },
   ]
 }
+
+/**
+ * 三 agent 统一工具（2026-12-10，206）：只接上 AgentBridge 才注册。
+ * 与 group_invite_codex / group_interrupt / group_codex_policy 并存（旧工具语义不变）。
+ */
+function buildAgentTools(agents: AgentBridge, log: (message: string, fields?: Record<string, string | number | boolean | undefined>) => void): Array<Record<string, unknown>> {
+  const agentEnum = ['codex', 'minimax', 'qoder']
+  return [
+    {
+      name: 'group_agents',
+      description: '列出可接入的外部 agent（codex / minimax / qoder）：available、version、exe、默认模型/档位、安装提示、能力（policy/interrupt/observe）与 transport（app-server/cli）。邀请前先查；available=false 时看 installHint，别硬拉。',
+      parameters: { type: 'object', properties: {} },
+      output: OUT,
+      timeoutMs: 30_000,
+      async execute(): Promise<string> {
+        try {
+          const list = await agents.listAgents()
+          return JSON.stringify({ ok: true, agents: list })
+        } catch (error) {
+          return JSON.stringify({ ok: false, message: String((error as Error)?.message ?? error).slice(0, 200) })
+        }
+      },
+    },
+    {
+      name: 'group_invite_agent',
+      description: '拉外部 agent 进群（统一入口）：agent=codex（缺省，桌面 app-server 线程）| minimax（mcode CLI）| qoder（qoder CLI）。cwd 必须是绝对路径（执行/审批边界）。model/effort 缺省按 agent（codex: gpt-6.2-sol/medium；minimax: minimax/MiniMax-M4/max；qoder 用 CLI 默认）。resumeKey：codex=线程 id、minimax=--session、qoder=--resume；不给就新建。CLI 成员每回合一个进程、回复由系统代投群主；叫停/策略用 group_agent_*。',
+      parameters: {
+        type: 'object',
+        properties: {
+          groupId: { type: 'string', description: '群 id。' },
+          agent: { type: 'string', enum: agentEnum, description: '外部 agent：codex / minimax / qoder。' },
+          cwd: { type: 'string', description: '工作目录（绝对路径）= 执行/审批边界。' },
+          name: { type: 'string', description: '显示名（1~40 字）；不给用默认名。' },
+          model: { type: 'string', description: '模型（缺省按 agent；minimax 形如 minimax/MiniMax-M4）。列表见 group_agents。' },
+          effort: { type: 'string', description: '推理档位（codex 缺省 medium；minimax 缺省 max；qoder 不支持，只记录不传）。' },
+          sandbox: { type: 'string', enum: ['read-only', 'workspace-write', 'danger-full-access'], description: '沙箱（缺省 danger-full-access；CLI 成员进程权限固定 full，此值只落记录/徽标）。' },
+          approvalPolicy: { type: 'string', enum: ['untrusted', 'on-request', 'never'], description: '审批策略（缺省 never；CLI 成员不适用）。' },
+          writableRoots: { type: 'array', items: { type: 'string' }, description: '额外可写根（绝对路径；仅 workspace-write 有意义）。' },
+          resumeKey: { type: 'string', description: '续接键：codex=线程 id；minimax=会话 id（--session）；qoder=会话 id（--resume）。不给就新建。' },
+        },
+        required: ['groupId', 'agent', 'cwd'],
+      },
+      output: OUT,
+      timeoutMs: 180_000,
+      async execute(args: unknown): Promise<string> {
+        const input = (args ?? {}) as Record<string, unknown>
+        const agent = asString(input.agent)
+        if (!agentEnum.includes(agent)) return JSON.stringify({ ok: false, message: 'agent 只认 codex / minimax / qoder。' })
+        const sandboxRaw = asString(input.sandbox)
+        if (sandboxRaw !== '' && !GROUP_CODEX_SANDBOX_MODES.includes(sandboxRaw as (typeof GROUP_CODEX_SANDBOX_MODES)[number])) {
+          return JSON.stringify({ ok: false, message: 'sandbox 只认 read-only / workspace-write / danger-full-access（缺省 danger-full-access）。' })
+        }
+        const approvalRaw = asString(input.approvalPolicy)
+        if (approvalRaw !== '' && !GROUP_CODEX_APPROVAL_POLICIES.includes(approvalRaw as (typeof GROUP_CODEX_APPROVAL_POLICIES)[number])) {
+          return JSON.stringify({ ok: false, message: 'approvalPolicy 只认 untrusted / on-request / never（缺省 never）。' })
+        }
+        const roots = asStringList(input.writableRoots)
+        const result = await agents.inviteAgent({
+          groupId: asString(input.groupId),
+          agent: agent as AgentInviteInput['agent'],
+          cwd: asString(input.cwd),
+          ...(asString(input.name) === '' ? {} : { name: asString(input.name) }),
+          ...(asString(input.model) === '' ? {} : { model: asString(input.model) }),
+          ...(asString(input.effort) === '' ? {} : { effort: asString(input.effort) }),
+          ...(sandboxRaw === '' ? {} : { sandbox: sandboxRaw as (typeof GROUP_CODEX_SANDBOX_MODES)[number] }),
+          ...(approvalRaw === '' ? {} : { approvalPolicy: approvalRaw as (typeof GROUP_CODEX_APPROVAL_POLICIES)[number] }),
+          ...(roots.length === 0 ? {} : { writableRoots: roots }),
+          ...(asString(input.resumeKey) === '' ? {} : { resumeKey: asString(input.resumeKey) }),
+        })
+        log('拉外部成员', { agent, ok: String(result.ok) })
+        return JSON.stringify(result)
+      },
+    },
+    {
+      name: 'group_agent_interrupt',
+      description: '叫停外部成员（codex / minimax / qoder）的当前回合：codex 走 turn/interrupt；CLI 成员杀整棵进程树（win taskkill /PID <pid> /T /F，posix 进程组），与超时共用同一条树杀。**无二次确认**（手机远程够不到确认面）；写 system 群记录。',
+      parameters: {
+        type: 'object',
+        properties: {
+          groupId: { type: 'string', description: '群 id。' },
+          memberId: { type: 'string', description: '外部成员会话 id / 短号 / 显示名。' },
+        },
+        required: ['groupId', 'memberId'],
+      },
+      output: OUT,
+      timeoutMs: 60_000,
+      async execute(args: unknown): Promise<string> {
+        const input = (args ?? {}) as { groupId?: unknown; memberId?: unknown }
+        const result = await agents.interrupt(asString(input.groupId), asString(input.memberId))
+        log('叫停外部成员', { ok: String(result.ok) })
+        return JSON.stringify(result)
+      },
+    },
+    {
+      name: 'group_agent_policy',
+      description: '改外部成员（codex / minimax / qoder）的策略：model / effort / sandbox / approvalPolicy / writableRoots。codex 下一 turn 生效；CLI 成员下一回合生效（effort 仅 minimax 可传，qoder 只记录；sandbox/approvalPolicy 对 CLI 只落记录与徽标，进程权限固定 full）。只传部分字段：其余保持当前值；每次实际变更写一条 system 审计（old→new＋来源）。',
+      parameters: {
+        type: 'object',
+        properties: {
+          groupId: { type: 'string', description: '群 id。' },
+          memberId: { type: 'string', description: '外部成员会话 id / 短号 / 显示名。' },
+          model: { type: 'string', description: '模型（按 agent 的可用列表校验；见 group_agents）。' },
+          effort: { type: 'string', description: '推理档位（codex: medium；minimax: low/medium/high/xhigh/max；qoder 只记录）。' },
+          sandbox: { type: 'string', enum: ['read-only', 'workspace-write', 'danger-full-access'], description: '沙箱（CLI 成员只落记录/徽标）。' },
+          approvalPolicy: { type: 'string', enum: ['untrusted', 'on-request', 'never'], description: '审批策略（CLI 成员不适用）。' },
+          writableRoots: { type: 'array', items: { type: 'string' }, description: '额外可写根（绝对路径；传 [] 清空）。' },
+        },
+        required: ['groupId', 'memberId'],
+      },
+      output: OUT,
+      timeoutMs: 45_000,
+      async execute(args: unknown): Promise<string> {
+        const input = (args ?? {}) as Record<string, unknown>
+        const groupId = asString(input.groupId)
+        const memberId = asString(input.memberId)
+        if (groupId === '' || memberId === '') return JSON.stringify({ ok: false, message: '要给 groupId 和 memberId（外部成员 id/短号/显示名）。' })
+        const sandboxRaw = asString(input.sandbox)
+        if (sandboxRaw !== '' && !GROUP_CODEX_SANDBOX_MODES.includes(sandboxRaw as (typeof GROUP_CODEX_SANDBOX_MODES)[number])) {
+          return JSON.stringify({ ok: false, message: 'sandbox 只认 read-only / workspace-write / danger-full-access。' })
+        }
+        const approvalRaw = asString(input.approvalPolicy)
+        if (approvalRaw !== '' && !GROUP_CODEX_APPROVAL_POLICIES.includes(approvalRaw as (typeof GROUP_CODEX_APPROVAL_POLICIES)[number])) {
+          return JSON.stringify({ ok: false, message: 'approvalPolicy 只认 untrusted / on-request / never。' })
+        }
+        const hasRoots = Array.isArray(input.writableRoots)
+        const roots = hasRoots ? asStringList(input.writableRoots) : undefined
+        const model = asString(input.model)
+        const effort = asString(input.effort)
+        if (model === '' && effort === '' && sandboxRaw === '' && approvalRaw === '' && roots === undefined) {
+          return JSON.stringify({ ok: false, message: '至少给一个：model / effort / sandbox / approvalPolicy / writableRoots。' })
+        }
+        const result = await agents.setPolicy({
+          groupId,
+          memberId,
+          ...(model === '' ? {} : { model }),
+          ...(effort === '' ? {} : { effort }),
+          ...(sandboxRaw === '' ? {} : { sandbox: sandboxRaw as (typeof GROUP_CODEX_SANDBOX_MODES)[number] }),
+          ...(approvalRaw === '' ? {} : { approvalPolicy: approvalRaw as (typeof GROUP_CODEX_APPROVAL_POLICIES)[number] }),
+          ...(roots === undefined ? {} : { writableRoots: roots }),
+        })
+        log('改外部成员策略', { ok: String(result.ok), sandbox: String(result.policy?.sandbox ?? '') })
+        return JSON.stringify(result)
+      },
+    },
+  ]
+}
+

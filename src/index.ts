@@ -61,6 +61,10 @@ import { startSubagents, type SubagentsHandle } from './subagents/start.js'
 import { startHandoff, type HandoffHandle } from './handoff/start.js'
 import { startGroups, type GroupsHandle } from './groups/start.js'
 import { startCodex, type CodexHandle } from './codex/start.js'
+// CLI 外部成员（2026-12-10，206）：minimax（mcode）/ qoder；与 codex 共用 kind:'codex' + codex.agent。
+import { startCliAgents, type CliAgentsHandle } from './cliagent/start.js'
+import { createExternalAgentBridge } from './cliagent/bridge.js'
+import { externalAgentOf } from './groups/service.js'
 // 联网搜索（2026-11-20）：五个工具（web_search_fy / paper_search / paper_read / repo_search /
 // websearch_guide），只软探测 tools 服务，没有路由也没有后台任务。
 import { startWebsearch, type WebsearchHandle } from './websearch/start.js'
@@ -1411,7 +1415,9 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
     handoff?: Record<string, string>
     subagents?: Record<string, string>
     groups?: Record<string, string>
-  codex?: Record<string, string>
+    codex?: Record<string, string>
+    /** CLI 外部成员（206）：minimax/qoder 的接入探测。 */
+    cliAgents?: Record<string, string>
     websearch?: Record<string, string>
     /** 肥鱼写需求（request 域）：tools 探测结果与检索是否挂上。 */
     request?: Record<string, string>
@@ -1585,6 +1591,17 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
   let handoffHandle: HandoffHandle | undefined
   /** 外部 Codex 成员域（2026-12-08，199）：groups 的桥/投递口都在调用时懒读它（同 handoff 教训）。 */
   let codexHandle: CodexHandle | undefined
+  /** CLI 外部成员域（2026-12-10，206）：minimax/qoder；与 codex 一样在调用时懒读。 */
+  let cliAgentsHandle: CliAgentsHandle | undefined
+  /**
+   * 三 agent 统一桥（206）：groups 的投递/邀请/叫停/策略都经它按 externalAgentOf 分流。
+   * getter 形式：codex/cli 域都在 groups 之后 start，这里必须懒读。
+   */
+  const externalAgents = createExternalAgentBridge({
+    getGroups: () => groupsHandle?.service,
+    getCodex: () => codexHandle?.service,
+    getCli: () => cliAgentsHandle?.service,
+  })
   try {
     handoffHandle = startHandoff(ctx as never, {
       dshHome: resolveDshHome(process.env),
@@ -1866,19 +1883,13 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
        * 外部 Codex 成员（199）：投递口与桥都**调用时**懒读 codexHandle——
        * codex 域在 groups 之后 start，建 deps 这会儿它还没赋值。
        */
-      deliverCodex: async (groupId, member, text, options) => {
-        const svc = codexHandle?.service
-        if (svc === undefined) return { ok: false, message: 'Codex 接入域没起来，外部成员投递不了。' }
-        // 203：options.mergeWaitMs = 本群 codexMergeWaitMs（合并最长等待），透传进 transport 的桶
-        // 204：options.retryMax/retryBackoffMs = 本群有界重试参数
-        return svc.deliver(groupId, member, text, options)
-      },
-      // 204：外部成员退群/被移出 → 先清它的合并桶与重试定时器（双保险之二在 deliverEach）
-      codexMemberRemoved: (groupId, member) => {
-        const svc = codexHandle?.service
-        if (svc === undefined) return { dropped: 0 }
-        return svc.onMemberRemoved(groupId, member)
-      },
+      /*
+       * 外部成员投递（206）：统一桥按 externalAgentOf 分流——codex 走 app-server 合并桶，
+       * minimax/qoder 走 CLI 桶。203 的 mergeWaitMs 与 204 的 retryMax/backoff 原样透传。
+       */
+      deliverCodex: async (groupId, member, text, options) => externalAgents.deliver(groupId, member, text, options),
+      // 204/206：外部成员退群/被移出 → 先清它的待投队列与进程（双保险之二在 deliverEach）
+      codexMemberRemoved: (groupId, member) => externalAgents.onMemberRemoved(groupId, member),
       codex: {
         inviteExternal: async (input) => {
           const svc = codexHandle?.service
@@ -1890,8 +1901,14 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
           if (svc === undefined) return { ok: false, message: 'Codex 接入域没起来，叫停不了。' }
           return svc.interrupt(groupId, memberId)
         },
-        // 改名两边同步（200 拍板①）：thread/name/set + member.label
+        // 改名（200 拍板① / 206）：codex 两边同步；CLI 成员只改群里的 label（没有外部线程名）
         renameMember: async (input) => {
+          const agent = cliAgentsHandle?.service?.agentOfMember(input.groupId, input.memberId)
+          if (agent === 'minimax' || agent === 'qoder') {
+            const cli = cliAgentsHandle?.service
+            if (cli === undefined) return { ok: false, message: 'CLI 外部成员接入域没起来，改不了外部成员名。' }
+            return cli.renameMember(input)
+          }
           const svc = codexHandle?.service
           if (svc === undefined) return { ok: false, message: 'Codex 接入域没起来，改不了外部成员名。' }
           return svc.renameMember(input)
@@ -1931,6 +1948,8 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
           return svc.listModels()
         },
       },
+      // 206：统一 agent 桥（group_agents / group_invite_agent / group_agent_interrupt / group_agent_policy）
+      agents: externalAgents,
       /*
        * 投递要能**唤醒**空闲会话（2026-11-19 真机）：只 sendPrompt 时，空闲的 agent 不会开新一轮，
        * 入群通知就一直躺着——表现是"agent 不知道自己进群了，得用户喊一声"。
@@ -2025,6 +2044,26 @@ if (!hasImages && agent && typeof agent.inject === 'function' && agent.status ==
     })
   }
   softProbe.codex = codexHandle?.probe
+
+  /**
+   * CLI 外部成员域（2026-12-10，206）：minimax（mcode）/ qoder（qoder|qoderclicn）。
+   *
+   * 每回合一个 CLI 进程（stdin 写任务、stdout 末行 JSON 取结果），没有 app-server 互斥概念。
+   * 起不来只影响 group_invite_agent 的后两个分支与 group_agents，codex/群聊/远控一行不受影响。
+   */
+  try {
+    cliAgentsHandle = startCliAgents({
+      dshHome: resolveDshHome(process.env),
+      log,
+      getGroups: () => groupsHandle?.service,
+    })
+  } catch (error) {
+    cliAgentsHandle = undefined
+    log('CLI 外部成员接入起不来（codex/群聊/远控不受影响）', {
+      message: String((error as Error)?.message ?? error).slice(0, 200),
+    })
+  }
+  softProbe.cliAgents = cliAgentsHandle?.probe
 
   /**
    * 联网搜索（2026-11-20）：web_search_fy / paper_search / paper_read / repo_search / websearch_guide。
@@ -2251,6 +2290,11 @@ if (!hasImages && agent && typeof agent.inject === 'function' && agent.status ==
       }
       try {
         codexHandle?.stop()
+      } catch {
+        /* 停机动作不许拖住停机 */
+      }
+      try {
+        cliAgentsHandle?.stop()
       } catch {
         /* 停机动作不许拖住停机 */
       }

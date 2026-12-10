@@ -7,7 +7,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { applyCors, hostIsLoopback, originIsLoopbackOrAbsent, preflight } from '../pill/routes.js'
 import type { Groups } from './service.js'
-import type { CodexBridge } from './tools.js'
+import type { AgentBridge, CodexBridge } from './tools.js'
 
 export const GROUPS_LIST_ROUTE = '/api/dsh-remote-dafeiyu/groups'
 export const GROUPS_CREATE_ROUTE = '/api/dsh-remote-dafeiyu/groups/create'
@@ -53,6 +53,15 @@ export const GROUPS_CODEX_MODELS_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/m
 /** 改外部成员策略（205）：model/effort/sandbox/approvalPolicy/writableRoots，下一 turn 生效。 */
 export const GROUPS_CODEX_POLICY_ROUTE = '/api/dsh-remote-dafeiyu/groups/codex/policy'
 
+/*
+ * 三 agent 统一路由（2026-12-10，206 冻结契约 #2）；
+ * 旧的 codex/* 路由全部保留（back-compat，面板未升级时照旧可用）。
+ */
+export const GROUPS_AGENTS_ROUTE = '/api/dsh-remote-dafeiyu/groups/agents'
+export const GROUPS_AGENT_INVITE_ROUTE = '/api/dsh-remote-dafeiyu/groups/agent/invite'
+export const GROUPS_AGENT_INTERRUPT_ROUTE = '/api/dsh-remote-dafeiyu/groups/agent/interrupt'
+export const GROUPS_AGENT_POLICY_ROUTE = '/api/dsh-remote-dafeiyu/groups/agent/policy'
+
 /**
  * 会话列表过滤（200 拍板⑤：加人选择器不许出现已归档会话）。
  *
@@ -70,6 +79,8 @@ export interface GroupsRouteDeps {
   listSessions?: () => Promise<Array<{ id: string; title?: string; updatedAt?: string; state?: string; archived?: boolean }>>
   /** 外部 Codex 成员桥（可选）。 */
   codex?: CodexBridge
+  /** 三 agent 统一桥（206；可选）。 */
+  agents?: AgentBridge
   log: (message: string, fields?: Record<string, string | number | boolean | undefined>) => void
 }
 
@@ -523,5 +534,66 @@ export function groupsHandlers(deps: GroupsRouteDeps): Array<{ path: string; han
         return deps.codex.interrupt(String(body.groupId ?? ''), String(body.memberId ?? body.sessionId ?? ''))
       }),
     },
+    {
+      path: GROUPS_AGENTS_ROUTE,
+      handler: async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
+        applyCors(request, response)
+        if (preflight(request, response)) return
+        const denied = rejected(request)
+        if (denied !== undefined) { json(response, 403, { ok: false, error: denied }); return }
+        if (request.method !== 'GET' && request.method !== 'HEAD') { json(response, 405, { ok: false, message: '这边只支持 GET' }); return }
+        if (deps.agents === undefined) { json(response, 200, { ok: false, message: '外部成员统一桥没起来（旧版本）。', agents: [] }); return }
+        try {
+          json(response, 200, { ok: true, agents: await deps.agents.listAgents() })
+        } catch (error) {
+          json(response, 200, { ok: false, message: String((error as Error)?.message ?? error).slice(0, 160), agents: [] })
+        }
+      },
+    },
+    {
+      path: GROUPS_AGENT_INVITE_ROUTE,
+      handler: writeRoute(async (body) => {
+        if (deps.agents === undefined) return { ok: false, message: '外部成员统一桥没起来（旧版本）。' }
+        const agent = String(body.agent ?? '').trim()
+        if (agent !== 'codex' && agent !== 'minimax' && agent !== 'qoder') {
+          return { ok: false, message: 'agent 只认 codex / minimax / qoder。' }
+        }
+        return deps.agents.inviteAgent({
+          groupId: String(body.groupId ?? ''),
+          agent,
+          cwd: String(body.cwd ?? ''),
+          ...(typeof body.name === 'string' && body.name.trim() !== '' ? { name: body.name.trim() } : {}),
+          ...(typeof body.model === 'string' && body.model.trim() !== '' ? { model: body.model.trim() } : {}),
+          ...(typeof body.effort === 'string' && body.effort.trim() !== '' ? { effort: body.effort.trim() } : {}),
+          ...(body.sandbox === 'read-only' || body.sandbox === 'workspace-write' || body.sandbox === 'danger-full-access' ? { sandbox: body.sandbox } : {}),
+          ...(body.approvalPolicy === 'untrusted' || body.approvalPolicy === 'on-request' || body.approvalPolicy === 'never' ? { approvalPolicy: body.approvalPolicy } : {}),
+          ...(Array.isArray(body.writableRoots) ? { writableRoots: body.writableRoots.map((one) => String(one)) } : {}),
+          ...(typeof body.resumeKey === 'string' && body.resumeKey.trim() !== '' ? { resumeKey: body.resumeKey.trim() } : {}),
+        })
+      }),
+    },
+    {
+      path: GROUPS_AGENT_INTERRUPT_ROUTE,
+      handler: writeRoute(async (body) => {
+        if (deps.agents === undefined) return { ok: false, message: '外部成员统一桥没起来（旧版本）。' }
+        return deps.agents.interrupt(String(body.groupId ?? ''), String(body.memberId ?? body.sessionId ?? ''))
+      }),
+    },
+    {
+      path: GROUPS_AGENT_POLICY_ROUTE,
+      handler: writeRoute(async (body) => {
+        if (deps.agents === undefined) return { ok: false, message: '外部成员统一桥没起来（旧版本）。' }
+        return deps.agents.setPolicy({
+          groupId: String(body.groupId ?? ''),
+          memberId: String(body.memberId ?? body.sessionId ?? ''),
+          ...(typeof body.model === 'string' && body.model.trim() !== '' ? { model: body.model.trim() } : {}),
+          ...(typeof body.effort === 'string' && body.effort.trim() !== '' ? { effort: body.effort.trim() } : {}),
+          ...(body.sandbox === 'read-only' || body.sandbox === 'workspace-write' || body.sandbox === 'danger-full-access' ? { sandbox: body.sandbox } : {}),
+          ...(body.approvalPolicy === 'untrusted' || body.approvalPolicy === 'on-request' || body.approvalPolicy === 'never' ? { approvalPolicy: body.approvalPolicy } : {}),
+          ...(Array.isArray(body.writableRoots) ? { writableRoots: body.writableRoots.map((one) => String(one)) } : {}),
+        })
+      }),
+    },
   ]
 }
+

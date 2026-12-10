@@ -7,7 +7,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import { createGroups, type Groups } from './service.js'
-import { buildGroupTools, type CodexBridge } from './tools.js'
+import { buildGroupTools, type AgentBridge, type CodexBridge } from './tools.js'
 import { groupsHandlers, type GroupsRouteDeps } from './routes.js'
 import { readGroupsSkillBody } from './skill.js'
 
@@ -55,6 +55,8 @@ export interface GroupsStartInput {
   sectionReady?: () => boolean
   /** 外部 Codex 成员桥（2026-12-08，199；codex 域没起来时不给）。 */
   codex?: CodexBridge
+  /** 三 agent 统一桥（2026-12-10，206；CLI 域没起来时不给 → 不注册 group_agents 等工具/路由回中文错）。 */
+  agents?: AgentBridge
 }
 
 export function startGroups(ctx: LooseContext, input: GroupsStartInput): GroupsHandle {
@@ -92,6 +94,7 @@ export function startGroups(ctx: LooseContext, input: GroupsStartInput): GroupsH
         guideBody: () => readGroupsSkillBody(skillDir),
         log: input.log,
         ...(input.codex === undefined ? {} : { codex: input.codex }),
+        ...(input.agents === undefined ? {} : { agents: input.agents }),
       })
       for (const definition of definitions) host.register(definition)
       toolsRegistered = true
@@ -146,6 +149,7 @@ export function startGroups(ctx: LooseContext, input: GroupsStartInput): GroupsH
     groups,
     ...(input.listSessions === undefined ? {} : { listSessions: input.listSessions }),
     ...(input.codex === undefined ? {} : { codex: input.codex }),
+    ...(input.agents === undefined ? {} : { agents: input.agents }),
     log: input.log,
   }
   const tryRoutes = (): void => {

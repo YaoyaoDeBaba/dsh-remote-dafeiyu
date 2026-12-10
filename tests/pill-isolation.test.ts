@@ -353,7 +353,8 @@ test('webServer 晚到（注入回调在 apply 返回之后才触发）：挂上
   // 2026-12-08 200：外部成员改名 +1（codex/rename），42 → 43。
   // 2026-12-08 201：观测档位 +1（codex/observe，群记录降噪开关），43 → 44。
   // 2026-12-09 205：策略域 +2（codex/models 模型下拉 + codex/policy 改策略），44 → 46。
-  assert.equal(late.registerCalls.length, 46, '四十条一起挂（子代理 5 + 转生/分身 3 + 配对/配置/自报/放行/备份 8 + 记忆 1 + 扩展列表 3 + 联网搜索 2 + 群改名 1 + 群公告 1 + codex 外部成员 5；形象 3 条随 dsh-avatar-dafeiyu、识图 3 条 + 小云雀 8 条随 dsh-vision-dafeiyu 拆包搬走）')
+  // 2026-12-10 206：外部成员统一域 +4（groups/agents、agent/invite、agent/interrupt、agent/policy），46 → 50。
+  assert.equal(late.registerCalls.length, 50, '四十条一起挂（子代理 5 + 转生/分身 3 + 配对/配置/自报/放行/备份 8 + 记忆 1 + 扩展列表 3 + 联网搜索 2 + 群改名 1 + 群公告 1 + codex 外部成员 5；形象 3 条随 dsh-avatar-dafeiyu、识图 3 条 + 小云雀 8 条随 dsh-vision-dafeiyu 拆包搬走）')
     assert.equal(
       pillProblem(state),
       undefined,
@@ -365,7 +366,8 @@ test('webServer 晚到（注入回调在 apply 返回之后才触发）：挂上
   // 2026-11-26：群公告路由 +1（37 → 38）。
   // 2026-12-08：codex 外部成员 4 条 +4，38 → 42；200 改名 +1 → 43；201 观测档位 +1 → 44（晚到挂上的也要一条不漏地注销）。
   // 2026-12-09 205：codex/models + codex/policy 两条，44 → 46（晚到挂上的也要一条不漏地注销）。
-  assert.equal(late.unregistered(), 46, '晚到挂上的路由（子代理/转生分身/记忆/扩展列表/配对/联网搜索/群改名/群公告/codex 外部成员），停机时同样要注销干净')
+  // 2026-12-10 206：外部成员统一域 +4，46 → 50（晚到挂上的也要一条不漏地注销）。
+  assert.equal(late.unregistered(), 50, '晚到挂上的路由（子代理/转生分身/记忆/扩展列表/配对/联网搜索/群改名/群公告/codex 外部成员），停机时同样要注销干净')
   } finally {
     late.dispose()
   }
@@ -455,7 +457,8 @@ test('对照：主链路字段逐个相等、字段集合逐个相同，差别�
     // 2026-11-26：群公告路由 +1（41 → 42）。
     // 2026-12-08：codex 外部成员 4 条 +4，42 → 46；200 改名 +1 → 47；201 观测档位 +1 → 48。
     // 2026-12-09 205：codex/models + codex/policy 两条，48 → 50。
-    assert.equal(withWeb.unregistered(), 50, '八条配对路由 + 五条子代理 + 三条转生/分身 + 一条记忆 + 两条扩展列表 + 两条联网搜索 + 四条本机中继 + 一条群改名 + 一条群公告 + 五条 codex 外部成员都要注销（形象 3 条随 dsh-avatar-dafeiyu、识图 3 条 + 小云雀 8 条随 dsh-vision-dafeiyu 拆包）')
+    // 2026-12-10 206：外部成员统一域 +4（agents / agent/invite / agent/interrupt / agent/policy），50 → 54。
+    assert.equal(withWeb.unregistered(), 54, '八条配对路由 + 五条子代理 + 三条转生/分身 + 一条记忆 + 两条扩展列表 + 两条联网搜索 + 四条本机中继 + 一条群改名 + 一条群公告 + 五条 codex 外部成员都要注销（形象 3 条随 dsh-avatar-dafeiyu、识图 3 条 + 小云雀 8 条随 dsh-vision-dafeiyu 拆包）')
   } finally {
     without.dispose()
     withWeb.dispose()

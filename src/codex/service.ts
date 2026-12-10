@@ -14,7 +14,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import type { Groups, GroupMember, GroupRecord } from '../groups/service.js'
+import type { AgentInfo, Groups, GroupMember, GroupRecord } from '../groups/service.js'
 import { shortId } from '../groups/service.js'
 import { commandFailureSummary, commandSummary, fileChangeSummary, isWorthyItem, turnSummary } from './aggregate.js'
 import { autoApproval } from './policy.js'
@@ -25,6 +25,7 @@ import {
   CODEX_APPROVAL_POLICIES,
   CODEX_SANDBOX_MODES,
   DEFAULT_CODEX_EFFORT,
+  DEFAULT_CODEX_MODEL,
   type CodexApprovalPolicy,
   type CodexConnectionLike,
   type CodexObserveLevel,
@@ -632,6 +633,30 @@ export class CodexService {
 
   private systemToGroup(group: GroupRecord, member: GroupMember, text: string): void {
     void this.opts.getGroups()?.post({ id: group.id, from: member.sessionId, text, kind: 'system' })
+  }
+
+  /**
+   * AgentInfo（2026-12-10，206）：统一 agent 清单里的 codex 一项（面板邀请表单/排错用）。
+   * available 看 app-server 连接；模型目录是 205 的两个全名（model/list 仍走 listModels）。
+   */
+  agentInfo(): AgentInfo {
+    return {
+      agent: 'codex',
+      label: 'Codex',
+      available: this.opts.connection.connected,
+      version: '',
+      exe: '',
+      defaultModel: DEFAULT_CODEX_MODEL,
+      models: [
+        { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' },
+        { id: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' },
+      ],
+      defaultEffort: DEFAULT_CODEX_EFFORT,
+      efforts: ['low', 'medium', 'high'],
+      installHint: '需要本机 Codex 桌面（app-server control socket 或可自起的 app-server）。',
+      transport: 'app-server',
+      capabilities: { policy: true, interrupt: true, observe: true },
+    }
   }
 
   status(): { connected: boolean; threads: unknown; buckets: unknown } {
