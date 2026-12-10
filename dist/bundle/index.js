@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.209" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.210" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -45273,6 +45273,47 @@ function textOf3(value) {
   if (value === null || value === void 0) return "";
   return JSON.stringify(value);
 }
+function balancedJsonBlocks(text2) {
+  const out = [];
+  for (let i = 0; i < text2.length; i += 1) {
+    const ch = text2[i];
+    if (ch !== "[" && ch !== "{") continue;
+    const start = i;
+    let depth = 0;
+    let inStr = false;
+    let esc2 = false;
+    let end = -1;
+    for (let j = start; j < text2.length; j += 1) {
+      const c = text2[j];
+      if (inStr) {
+        if (esc2) esc2 = false;
+        else if (c === "\\") esc2 = true;
+        else if (c === '"') inStr = false;
+        continue;
+      }
+      if (c === '"') {
+        inStr = true;
+        continue;
+      }
+      if (c === "[" || c === "{") depth += 1;
+      else if (c === "]" || c === "}") {
+        depth -= 1;
+        if (depth === 0) {
+          end = j;
+          break;
+        }
+      }
+    }
+    if (end > start) {
+      try {
+        out.push(JSON.parse(text2.slice(start, end + 1)));
+        i = end;
+      } catch {
+      }
+    }
+  }
+  return out;
+}
 function parseCodebuddyResult(stdout) {
   const trimmed = stdout.trim();
   let json13 = void 0;
@@ -45292,6 +45333,23 @@ function parseCodebuddyResult(stdout) {
         json13 = whole;
       }
     } catch {
+    }
+  }
+  if (json13 === void 0) {
+    const blocks = balancedJsonBlocks(stdout);
+    for (let b = blocks.length - 1; b >= 0 && json13 === void 0; b -= 1) {
+      const blk = blocks[b];
+      if (Array.isArray(blk)) {
+        for (let i = blk.length - 1; i >= 0; i -= 1) {
+          if (blk[i] && blk[i].type === "result") {
+            json13 = blk[i];
+            break;
+          }
+        }
+        if (json13 === void 0 && blk.length > 0 && blk[blk.length - 1] && typeof blk[blk.length - 1] === "object") json13 = blk[blk.length - 1];
+      } else if (blk && typeof blk === "object" && (blk.type === "result" || blk.result !== void 0 || blk.session_id !== void 0)) {
+        json13 = blk;
+      }
     }
   }
   if (json13 === void 0) json13 = lastJsonObject(stdout);

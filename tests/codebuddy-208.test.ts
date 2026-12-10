@@ -67,3 +67,28 @@ test('minimax failed 仍判失败（208）', async () => {
   assert.ok(r)
   assert.equal(r.status, 'failed')
 })
+
+test('噪声容错：数组前有日志行仍能取 result（210）', () => {
+  const out = '[info] starting\n[debug] tool use\n' + ARRAY_STDOUT
+  const r = codebuddyAdapter.parseResult(out)
+  assert.ok(r)
+  assert.equal(r.output, 'OK')
+})
+
+test('噪声容错：ndjson 逐行（最后一行是 result）（210）', () => {
+  const nd = [
+    JSON.stringify({ type: 'message', role: 'user', content: [] }),
+    JSON.stringify({ type: 'message', role: 'assistant', content: [] }),
+    JSON.stringify({ type: 'result', is_error: false, result: 'OK', session_id: 's9' }),
+  ].join('\n')
+  const r = codebuddyAdapter.parseResult(nd)
+  assert.ok(r)
+  assert.equal(r.output, 'OK')
+  assert.equal(r.sessionId, 's9')
+})
+
+test('截断的数组不返回伪结果（210）', () => {
+  const broken = ARRAY_STDOUT.slice(0, 40)
+  const r = codebuddyAdapter.parseResult(broken)
+  assert.equal(r, undefined)
+})
