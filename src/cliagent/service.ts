@@ -762,7 +762,11 @@ export class CliAgentsService {
     }
     const models = adapter.models
     let model = policy.model
-    if (models.length > 0) {
+    // 208：空模型＝「走 CLI 自己的默认」（CodeBuddy 就是这样，不传 --model 才有自定义模型）。
+    // 只要 adapter 的 defaultModel 也是空串，就允许留空，别再拿空串去列表里撞。
+    if (model === '' && adapter.defaultModel === '') {
+      // 留空合法：buildInvocation 不会追加 --model
+    } else if (models.length > 0) {
       const hit =
         models.find((row) => row.id === model) ??
         models.find((row) => row.id.toLowerCase() === model.toLowerCase()) ??
@@ -773,7 +777,10 @@ export class CliAgentsService {
       model = hit.id
     }
     let effort = policy.effort
-    if (adapter.supportsEffort && adapter.efforts.length > 0) {
+    // 208：同理——空 effort＝不传 --effort（走 CLI 默认档）。
+    if (effort === '' && adapter.defaultEffort === '') {
+      // 留空合法
+    } else if (adapter.supportsEffort && adapter.efforts.length > 0) {
       const hit = adapter.efforts.find((one) => one.toLowerCase() === effort.toLowerCase())
       if (hit === undefined) {
         return { ok: false, message: 'effort「' + effort + '」不在 ' + adapter.label + ' 可选档位里。可用：' + adapter.efforts.join(' / ') }

@@ -60,9 +60,13 @@ export function parseMinimaxResult(stdout: string): CliParseResult | undefined {
   if (json.type !== 'exec.result' && json.answer === undefined && rawStatus === '' && json.sessionId === undefined) {
     return undefined
   }
+  // 2026-12-10 真机实测（208 联调抓到）：mcode exec 的成功状态是 **succeeded**（不是 completed），
+  // 正文在 **output**（不是 answer）。原实现把成功回合判成 failed、正文取空 —— 群投递一直报
+  // 「CLI 回合失败（status=failed）」。三个成功别名都认，answer 保留兜底。
+  const okStatus = rawStatus === 'succeeded' || rawStatus === 'completed' || rawStatus === 'success'
   const status: CliParseResult['status'] =
-    rawStatus === 'completed' ? 'completed' : rawStatus === 'blocked' || rawStatus === 'awaiting-user-continuation' ? 'blocked' : 'failed'
-  const answer = json.answer
+    okStatus ? 'completed' : rawStatus === 'blocked' || rawStatus === 'awaiting-user-continuation' ? 'blocked' : 'failed'
+  const answer = json.output ?? json.answer
   const output =
     typeof answer === 'string'
       ? answer

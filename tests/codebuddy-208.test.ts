@@ -50,3 +50,20 @@ test('自定义模型进 models 且支持 effort（208）', () => {
 test('纯文本 Authentication required 不算合法结果（交给失败分类，208）', () => {
   assert.equal(codebuddyAdapter.parseResult('Authentication required. Please use /login command to sign in to your account'), undefined)
 })
+
+test('minimax 成功状态 succeeded + output 字段（208 联调修复）', async () => {
+  const { parseMinimaxResult } = await import('../src/minimax/transport.js')
+  const out = JSON.stringify({ schemaVersion: 1, type: 'exec.result', sessionId: 'mvs_1', status: 'succeeded', output: 'OK', model: { providerId: 'minimax', modelId: 'MiniMax-M4' } })
+  const r = parseMinimaxResult(out)
+  assert.ok(r)
+  assert.equal(r.status, 'completed')
+  assert.equal(r.output, 'OK')
+  assert.equal(r.sessionId, 'mvs_1')
+})
+
+test('minimax failed 仍判失败（208）', async () => {
+  const { parseMinimaxResult } = await import('../src/minimax/transport.js')
+  const r = parseMinimaxResult(JSON.stringify({ type: 'exec.result', status: 'failed', error: 'boom' }))
+  assert.ok(r)
+  assert.equal(r.status, 'failed')
+})
