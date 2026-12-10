@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.208" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.209" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -45021,7 +45021,8 @@ var CliAgentsService = class {
     }
     const models = adapter.models;
     let model2 = policy.model;
-    if (models.length > 0) {
+    if (model2 === "" && adapter.defaultModel === "") {
+    } else if (models.length > 0) {
       const hit = models.find((row) => row.id === model2) ?? models.find((row) => row.id.toLowerCase() === model2.toLowerCase()) ?? models.find((row) => (row.id.split("/").pop() ?? "").toLowerCase() === (model2.split("/").pop() ?? "").toLowerCase());
       if (hit === void 0) {
         return { ok: false, message: "\u6A21\u578B\u300C" + model2 + "\u300D\u4E0D\u5728 " + adapter.label + " \u53EF\u7528\u5217\u8868\u91CC\u3002\u53EF\u7528\uFF1A" + models.map((row) => row.id).join(" / ") };
@@ -45029,7 +45030,8 @@ var CliAgentsService = class {
       model2 = hit.id;
     }
     let effort = policy.effort;
-    if (adapter.supportsEffort && adapter.efforts.length > 0) {
+    if (effort === "" && adapter.defaultEffort === "") {
+    } else if (adapter.supportsEffort && adapter.efforts.length > 0) {
       const hit = adapter.efforts.find((one) => one.toLowerCase() === effort.toLowerCase());
       if (hit === void 0) {
         return { ok: false, message: "effort\u300C" + effort + "\u300D\u4E0D\u5728 " + adapter.label + " \u53EF\u9009\u6863\u4F4D\u91CC\u3002\u53EF\u7528\uFF1A" + adapter.efforts.join(" / ") };
@@ -45122,8 +45124,9 @@ function parseMinimaxResult(stdout) {
   if (json13.type !== "exec.result" && json13.answer === void 0 && rawStatus === "" && json13.sessionId === void 0) {
     return void 0;
   }
-  const status = rawStatus === "completed" ? "completed" : rawStatus === "blocked" || rawStatus === "awaiting-user-continuation" ? "blocked" : "failed";
-  const answer = json13.answer;
+  const okStatus = rawStatus === "succeeded" || rawStatus === "completed" || rawStatus === "success";
+  const status = okStatus ? "completed" : rawStatus === "blocked" || rawStatus === "awaiting-user-continuation" ? "blocked" : "failed";
+  const answer = json13.output ?? json13.answer;
   const output2 = typeof answer === "string" ? answer : answer === null || answer === void 0 ? "" : JSON.stringify(answer);
   return {
     status,
