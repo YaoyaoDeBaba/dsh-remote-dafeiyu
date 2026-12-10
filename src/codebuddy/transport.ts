@@ -50,7 +50,25 @@ function textOf(value: unknown): string {
 
 /** 解析 CodeBuddy 的末行 JSON：result 正文 + session_id 续接键 + is_error/subtype 判失败。 */
 export function parseCodebuddyResult(stdout: string): CliParseResult | undefined {
-  const json = lastJsonObject(stdout)
+  // 2026-12-10 真机实测：--output-format json 吐的是**数组**（file-history-snapshot / message / result），
+  // 不是"末行单对象"。整体 parse 数组，取最后一个 type==='result' 的项；单对象形状保留兜底。
+  const trimmed = stdout.trim()
+  let json: any = undefined
+  if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+    try {
+      const whole = JSON.parse(trimmed)
+      if (Array.isArray(whole)) {
+        for (let i = whole.length - 1; i >= 0; i -= 1) {
+          const it = whole[i]
+          if (it && typeof it === 'object' && (it as any).type === 'result') { json = it; break }
+        }
+        if (json === undefined && whole.length > 0 && typeof whole[whole.length - 1] === 'object') json = whole[whole.length - 1]
+      } else if (whole && typeof whole === 'object') {
+        json = whole
+      }
+    } catch { /* 落到单对象兜底 */ }
+  }
+  if (json === undefined) json = lastJsonObject(stdout)
   if (json === undefined) return undefined
   const hasShape =
     json.type === 'result' || json.result !== undefined || json.session_id !== undefined ||
@@ -80,7 +98,7 @@ export const codebuddyAdapter: CliAdapter = {
   models: CODEBUDDY_MODELS,
   defaultEffort: CODEBUDDY_DEFAULT_EFFORT,
   efforts: CODEBUDDY_EFFORTS,
-  supportsEffort: false,
+  supportsEffort: true,
   installHint: CODEBUDDY_INSTALL_HINT,
   loginHint: CODEBUDDY_LOGIN_HINT,
   /* 登录态探针（207）：最小 print。未登录 → 一行 Authentication required（⇒ required）；

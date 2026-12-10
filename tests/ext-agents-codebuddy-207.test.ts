@@ -283,9 +283,9 @@ test('AgentInfo：codebuddy 注册四要素（label/transport/models/efforts/def
     assert.equal(cb.available, true)
     assert.equal(cb.version, '2.190.0')
     assert.equal(cb.defaultModel, CODEBUDDY_DEFAULT_MODEL)
-    assert.equal(cb.defaultModel, 'default-model')
+    assert.equal(cb.defaultModel, '')  // 208：缺省不传 --model，走 CLI 自定义模型默认
     assert.equal(cb.defaultEffort, '')
-    assert.deepEqual(cb.efforts, [], '207 不启用档位')
+    assert.ok(cb.efforts.includes('max'), '208：启用 --effort（minimal..max）')
     assert.ok(cb.models.some((row) => row.id === 'default-model'))
     assert.ok(cb.models.some((row) => row.id === 'gpt-5.6-sol'), 'models 取自 --help 支持列表')
     assert.equal(cb.auth, 'required', '未登录 ⇒ auth=required（面板据此显示需登录）')
@@ -464,7 +464,7 @@ test('分页模型：tabsOf 四 tab 固定顺序；auth=required ⇒ 「需登�
   const ext = await bundleTo(EXT_SOURCE, 'ExtAgents', { console: { log: () => undefined, warn: () => undefined, error: () => undefined } })
   const tabs = ext.tabsOf([
     { agent: 'codex', label: 'Codex', available: true, version: '0.9.1', transport: 'app-server' },
-    { agent: 'codebuddy', label: 'CodeBuddy', available: true, version: '2.190.0', transport: 'cli', defaultModel: 'default-model', models: [{ id: 'default-model' }], efforts: [], auth: 'required', installHint: '终端跑 codebuddy 后 /login' },
+    { agent: 'codebuddy', label: 'CodeBuddy', available: true, version: '2.190.0', transport: 'cli', defaultModel: '', models: [{ id: 'default-model' }], efforts: [], auth: 'required', installHint: '终端跑 codebuddy 后 /login' },
   ]) as Array<Record<string, any>>
   assert.deepEqual(Array.from(tabs, (row) => row.agent), ['codex', 'minimax', 'qoder', 'codebuddy'], '四个 tab 顺序固定')
   const cb = tabs[3]!
@@ -501,6 +501,6 @@ test('面板源码：分区条按 tab.needsLogin 标「需登录」，表单里�
 test('契约 parity：groups 的 CLI agent 列表 = cliagent 的 CLI_AGENT_IDS（防两边漂）', () => {
   assert.deepEqual(EXTERNAL_AGENT_IDS.filter((row) => row !== 'codex'), CLI_AGENT_IDS)
   assert.ok(EXTERNAL_AGENT_IDS.includes('codebuddy'))
-  assert.equal(CODEBUDDY_MODELS[0]!.id, 'default-model')
+  assert.equal(CODEBUDDY_MODELS[0]!.id, 'custom-local:deepseek-v4-flash', '208：自定义模型排首位')
   assert.equal(qoderAdapter.id, 'qoder')
 })

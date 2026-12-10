@@ -11,11 +11,17 @@
 
 export const CODEBUDDY_AGENT = 'codebuddy' as const
 export const CODEBUDDY_LABEL = 'CodeBuddy'
-export const CODEBUDDY_DEFAULT_MODEL = 'default-model'
+// 2026-12-10 真机实测：**不传 --model** 时 CLI 用 ~/.codebuddy/chat-model-preferences.json 的 lastModelId
+// （用户自定义模型 custom-local:deepseek-v4-flash）；而传 --model default-model 反而报 Authentication required。
+// ⇒ 缺省不传 --model，走 CLI 默认；只有显式配置 model 时才透传。
+export const CODEBUDDY_DEFAULT_MODEL = ''
 /** CodeBuddy 有 --effort，但 207 冻结契约不启用它（efforts=[]、不传）：先跑通主链，档位后续再加。 */
+// 2026-12-10 实测 --help：--effort <minimal|low|medium|high|xhigh|max>；缺省不传（走 CLI 默认档）。
 export const CODEBUDDY_DEFAULT_EFFORT = ''
-export const CODEBUDDY_EFFORTS: string[] = []
+export const CODEBUDDY_EFFORTS: string[] = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max']
 export const CODEBUDDY_MODELS: Array<{ id: string; label?: string }> = [
+  { id: 'custom-local:deepseek-v4-flash', label: '自定义 deepseek-v4-flash（当前默认）' },
+  { id: 'custom-local:glm-5.2', label: '自定义 glm-5.2' },
   { id: 'default-model', label: 'Default（自动档）' },
   { id: 'fast-model', label: 'Fast' },
   { id: 'balanced-model', label: 'Balanced' },
