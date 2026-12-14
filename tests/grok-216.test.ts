@@ -37,13 +37,21 @@ test('216#1 argv：冻结顺序 + 只有给了 sessionKey 才带 --session-id', 
     '--model', GROK_DEFAULT_MODEL, '--cwd', baseInput.cwd, baseInput.prompt,
   ])
   const resumed = grokInvocation({ ...baseInput, sessionKey: 'sess-9' })
-  assert.deepEqual(resumed.argv.slice(7, 11), ['--session-id', 'sess-9', '--cwd', baseInput.cwd], '续接键在 --cwd 之前')
+  // 218 修正：续接是 --resume（--session-id 是「建新会话」语义，拿已有 id 去传会 Session ID is already in use）。
+  assert.deepEqual(resumed.argv.slice(7, 11), ['--resume', 'sess-9', '--cwd', baseInput.cwd], '续接用 --resume，且在 --cwd 之前')
   assert.equal(fresh.input, '', 'prompt 走 argv（grok -p 是位置参数），不写 stdin')
   assert.equal(grokAdapter.id, 'grok')
   assert.equal(grokAdapter.exeNames.join(','), 'grok')
   assert.equal(grokAdapter.supportsEffort, false, '216 不开推理档位')
   assert.deepEqual(grokAdapter.efforts, [])
   assert.equal(grokAdapter.defaultModel, 'grok-4.7', '2026-12-14 登录后实测 CLI 默认已升到 4.7')
+})
+
+test('218：argv 里绝不出现 --session-id（那是建新会话，续接只能用 --resume）', () => {
+  for (const key of [undefined, '', 'sess-9', '01a273ec-43db-71a1']) {
+    const argv = grokInvocation({ ...baseInput, ...(key === undefined ? {} : { sessionKey: key }) }).argv
+    assert.equal(argv.includes('--session-id'), false, 'key=' + String(key))
+  }
 })
 
 test('216#2 execEnv 兜底 HOME/USERPROFILE（登录态在 ~/.grok）', () => {

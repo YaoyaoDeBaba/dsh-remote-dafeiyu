@@ -2,8 +2,12 @@
  * grok/transport —— xAI Grok Build CLI 的 argv 与 JSON 解析（2026-12-14，216）。
  *
  * 冻结契约 216 的 argv（顺序不能改，判据钉着）：
- *   grok -p --output-format json --permission-mode bypassPermissions [--model <model>] [--session-id <key>] --cwd <cwd>
- *     （续接：有 sessionKey ⇒ --session-id；没有 ⇒ 不带，由 CLI 新建，session_id 从结果 JSON 里捞回。）
+ *   grok -p --output-format json --permission-mode bypassPermissions [--model <model>] [--resume <key>] --cwd <cwd>
+ *     （续接：有 sessionKey ⇒ `--resume <key>`（短别名 -r）；没有 ⇒ 不带，由 CLI 新建，sessionId 从结果 JSON 里捞回。）
+ *
+ * ⚠️ 218 踩坑（2026-12-14 真机）：`--session-id` 的语义是「用这个 UUID 建**新**会话」，不是续接。
+ * 首回合把 CLI 分配的 id 写回成员，次回合拿它当 --session-id 传 ⇒ `Session ID … is already in use` 连续失败。
+ * 续接唯一正确的旗标是 --resume。
  * PROMPT 走 argv 而非 stdin：grok -p 的正文是位置参数（`--prompt-file` 只要 JSON content blocks，太重）。
  * 结果取 stdout 里的 JSON（--output-format json，事件流形式）：逐行找 type==='result' 的那条。
  *
@@ -37,7 +41,7 @@ export function grokInvocation(input: CliInvocationInput): { argv: string[]; inp
       '--permission-mode',
       'bypassPermissions',
       ...(model === '' ? [] : ['--model', model]),
-      ...(sessionKey === '' ? [] : ['--session-id', sessionKey]),
+      ...(sessionKey === '' ? [] : ['--resume', sessionKey]),
       '--cwd',
       input.cwd,
       input.prompt,

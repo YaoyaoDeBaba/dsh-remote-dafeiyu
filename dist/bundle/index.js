@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.218" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.219" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -45470,7 +45470,7 @@ function grokInvocation(input2) {
       "--permission-mode",
       "bypassPermissions",
       ...model2 === "" ? [] : ["--model", model2],
-      ...sessionKey2 === "" ? [] : ["--session-id", sessionKey2],
+      ...sessionKey2 === "" ? [] : ["--resume", sessionKey2],
       "--cwd",
       input2.cwd,
       input2.prompt
