@@ -34537,6 +34537,11 @@ function redact(value) {
 // src/pill/routes.ts
 import { createHash as createHash4 } from "node:crypto";
 
+// src/platform/route-auth.ts
+function browserRoute(route) {
+  return { ...route, auth: "anonymous" };
+}
+
 // src/shell/user-config.ts
 import { mkdirSync as mkdirSync4, readFileSync as readFileSync3 } from "node:fs";
 import path11 from "node:path";
@@ -35193,7 +35198,7 @@ function registerPillRoutes(webServer, deps) {
     }
   }));
   try {
-    for (const definition of wrapped) off.push(webServer.register(definition));
+    for (const definition of wrapped) off.push(webServer.register(browserRoute(definition)));
   } catch (error62) {
     for (const unregister of off.splice(0)) {
       try {
@@ -36683,6 +36688,8 @@ function apply(ctx, config2, extra) {
       scope.effect(
         () => scope.webServer.register({
           kind: "exact",
+          // 浏览器面（设置页「形象/人设」分栏）：0.3.0-rc.1 起 register 缺省 required，必须显式匿名。
+          auth: "anonymous",
           path: BRIDGE_STATUS_PATH,
           handler: (request, response) => {
             if (!isLoopbackRequest(request)) {
@@ -36713,6 +36720,7 @@ function apply(ctx, config2, extra) {
       scope.effect(
         () => scope.webServer.register({
           kind: "exact",
+          auth: "anonymous",
           path: BRIDGE_MUTATE_PATH,
           handler: async (request, response) => {
             if (!isLoopbackRequest(request)) {
@@ -36751,6 +36759,7 @@ function apply(ctx, config2, extra) {
       scope.effect(
         () => scope.webServer.register({
           kind: "exact",
+          auth: "anonymous",
           path: BRIDGE_PERSONA_PATH,
           handler: (request, response) => {
             if (!isLoopbackRequest(request)) {
@@ -36794,6 +36803,7 @@ function apply(ctx, config2, extra) {
       scope.effect(
         () => scope.webServer.register({
           kind: "exact",
+          auth: "anonymous",
           path: BRIDGE_PREVIEW_PATH,
           handler: (request, response) => {
             if (!isLoopbackRequest(request)) {
@@ -37539,15 +37549,25 @@ function startSubagents(ctx, input2) {
     started = true;
     const disposers = [];
     try {
-      disposers.push(web.register({ kind: "exact", path: SUBAGENTS_ROUTE, handler: subagentsHandler(deps) }));
       disposers.push(
-        web.register({ kind: "exact", path: SUBAGENTS_ARCHIVE_ROUTE, handler: subagentsArchiveHandler(deps) })
+        web.register(browserRoute({ kind: "exact", path: SUBAGENTS_ROUTE, handler: subagentsHandler(deps) }))
       );
       disposers.push(
-        web.register({ kind: "exact", path: SUBAGENTS_CONFIG_ROUTE, handler: subagentsConfigHandler(deps) })
+        web.register(
+          browserRoute({ kind: "exact", path: SUBAGENTS_ARCHIVE_ROUTE, handler: subagentsArchiveHandler(deps) })
+        )
       );
-      disposers.push(web.register({ kind: "exact", path: GUIDANCE_PUSH_ROUTE, handler: guidancePushHandler(deps) }));
-      disposers.push(web.register({ kind: "exact", path: SUBAGENTS_STREAM_ROUTE, handler: subagentsStreamHandler() }));
+      disposers.push(
+        web.register(
+          browserRoute({ kind: "exact", path: SUBAGENTS_CONFIG_ROUTE, handler: subagentsConfigHandler(deps) })
+        )
+      );
+      disposers.push(
+        web.register(browserRoute({ kind: "exact", path: GUIDANCE_PUSH_ROUTE, handler: guidancePushHandler(deps) }))
+      );
+      disposers.push(
+        web.register(browserRoute({ kind: "exact", path: SUBAGENTS_STREAM_ROUTE, handler: subagentsStreamHandler() }))
+      );
       unregister = () => {
         for (const dispose of disposers) dispose();
       };
@@ -40659,9 +40679,15 @@ function startHandoff(ctx, input2) {
     started = true;
     const disposers = [];
     try {
-      disposers.push(web.register({ kind: "exact", path: HANDOFF_SELF_ROUTE, handler: handoffSelfHandler(deps) }));
-      disposers.push(web.register({ kind: "exact", path: HANDOFF_START_ROUTE, handler: handoffStartHandler(deps) }));
-      disposers.push(web.register({ kind: "exact", path: HANDOFF_STATUS_ROUTE, handler: handoffStatusHandler(deps) }));
+      disposers.push(
+        web.register(browserRoute({ kind: "exact", path: HANDOFF_SELF_ROUTE, handler: handoffSelfHandler(deps) }))
+      );
+      disposers.push(
+        web.register(browserRoute({ kind: "exact", path: HANDOFF_START_ROUTE, handler: handoffStartHandler(deps) }))
+      );
+      disposers.push(
+        web.register(browserRoute({ kind: "exact", path: HANDOFF_STATUS_ROUTE, handler: handoffStatusHandler(deps) }))
+      );
       unregister = () => {
         for (const dispose of disposers) dispose();
       };
@@ -42280,7 +42306,7 @@ function startGroups(ctx, input2) {
     routesOn = true;
     try {
       for (const route of groupsHandlers(routeDeps)) {
-        disposers.push(web.register({ kind: "exact", path: route.path, handler: route.handler }));
+        disposers.push(web.register(browserRoute({ kind: "exact", path: route.path, handler: route.handler })));
       }
       probe.routes = "registered";
     } catch (error62) {
@@ -48319,7 +48345,7 @@ function startWebsearch(ctx, input2) {
     routesOn = true;
     try {
       for (const route of websearchHandlers(routeDeps)) {
-        disposers.push(web.register({ kind: "exact", path: route.path, handler: route.handler }));
+        disposers.push(web.register(browserRoute({ kind: "exact", path: route.path, handler: route.handler })));
       }
       probe.routes = "registered";
     } catch (error62) {
@@ -49537,8 +49563,8 @@ function startRequest(ctx, input2) {
       return false;
     }
     if (!value || typeof value !== "object") return false;
-    const host = value;
-    if (typeof host.register !== "function") {
+    const webServer = value;
+    if (typeof webServer.register !== "function") {
       probe.routes = "object without register()";
       return false;
     }
@@ -49551,7 +49577,13 @@ function startRequest(ctx, input2) {
         log: input2.log
       });
       for (const route of handlers) {
-        host.register({ kind: "exact", path: route.path, handler: route.handler });
+        webServer.register(
+          browserRoute({
+            kind: "exact",
+            path: route.path,
+            handler: route.handler
+          })
+        );
       }
       routesRegistered = true;
       probe.routes = via + ":" + handlers.length;
@@ -50828,9 +50860,9 @@ function startRelayHost(ctx, input2) {
   const tryRoutes = (web2) => {
     try {
       for (const one of relayhostHandlers(routeDeps)) {
-        disposers.push(web2.register({ kind: "exact", path: one.path, handler: one.handler }));
+        disposers.push(web2.register(browserRoute({ kind: "exact", path: one.path, handler: one.handler })));
       }
-      disposers.push(web2.register({ kind: "exact", path: AUTOSTART_ROUTE, handler: autostartHandler }));
+      disposers.push(web2.register(browserRoute({ kind: "exact", path: AUTOSTART_ROUTE, handler: autostartHandler })));
       probe.routes = "registered";
       return true;
     } catch (error62) {
@@ -51737,19 +51769,27 @@ function startExtensions(ctx, deps) {
     if (started || stopped || !web) return;
     started = true;
     try {
-      disposers.push(web.register({ kind: "exact", path: EXTENSIONS_ROUTE, handler: extensionsListHandler(routeDeps) }));
       disposers.push(
-        web.register({ kind: "exact", path: EXTENSIONS_ACTION_ROUTE, handler: extensionsActionHandler(routeDeps) })
+        web.register(
+          browserRoute({ kind: "exact", path: EXTENSIONS_ROUTE, handler: extensionsListHandler(routeDeps) })
+        )
       );
       disposers.push(
-        web.register({
-          kind: "exact",
-          path: COMPAT_ROUTE,
-          handler: compatHandler({
-            report: () => buildCompatReport(deps.profileDir, deps.fs ?? nodeFs),
-            log: deps.log
+        web.register(
+          browserRoute({ kind: "exact", path: EXTENSIONS_ACTION_ROUTE, handler: extensionsActionHandler(routeDeps) })
+        )
+      );
+      disposers.push(
+        web.register(
+          browserRoute({
+            kind: "exact",
+            path: COMPAT_ROUTE,
+            handler: compatHandler({
+              report: () => buildCompatReport(deps.profileDir, deps.fs ?? nodeFs),
+              log: deps.log
+            })
           })
-        })
+        )
       );
       probe.routes = "registered";
     } catch (error62) {
@@ -51964,6 +52004,8 @@ function registerMemoryRoutes(webServer, deps) {
       webServer.register({
         kind: "exact",
         path: MEMORY_ROUTE,
+        // 浏览器面（设置页记忆面板）：0.3.0-rc.1 起 register 缺省 required，必须显式匿名。
+        auth: "anonymous",
         handler: (request, response) => {
           applyCors(request, response);
           if (preflight(request, response)) return;

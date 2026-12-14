@@ -29,6 +29,7 @@ import {
 } from './routes.js'
 import { buildCompatReport, type CompatFs } from '../compat/index.js'
 import { nodeFs } from './service.js'
+import { browserRoute, type WebAuthPolicy } from '../platform/route-auth.js'
 
 interface LooseContext {
   get?<T>(name: string, optional: true): T | undefined
@@ -40,6 +41,7 @@ interface Registerable {
     kind: 'exact'
     path: string
     handler: (request: IncomingMessage, response: ServerResponse) => unknown
+    auth: WebAuthPolicy
   }): () => void
 }
 
@@ -77,19 +79,27 @@ export function startExtensions(
     if (started || stopped || !web) return
     started = true
     try {
-      disposers.push(web.register({ kind: 'exact', path: EXTENSIONS_ROUTE, handler: extensionsListHandler(routeDeps) }))
       disposers.push(
-        web.register({ kind: 'exact', path: EXTENSIONS_ACTION_ROUTE, handler: extensionsActionHandler(routeDeps) }),
+        web.register(
+          browserRoute({ kind: 'exact', path: EXTENSIONS_ROUTE, handler: extensionsListHandler(routeDeps) }),
+        ),
       )
       disposers.push(
-        web.register({
-          kind: 'exact',
-          path: COMPAT_ROUTE,
-          handler: compatHandler({
-            report: () => buildCompatReport(deps.profileDir, (deps.fs ?? nodeFs) as unknown as CompatFs),
-            log: deps.log,
+        web.register(
+          browserRoute({ kind: 'exact', path: EXTENSIONS_ACTION_ROUTE, handler: extensionsActionHandler(routeDeps) }),
+        ),
+      )
+      disposers.push(
+        web.register(
+          browserRoute({
+            kind: 'exact',
+            path: COMPAT_ROUTE,
+            handler: compatHandler({
+              report: () => buildCompatReport(deps.profileDir, (deps.fs ?? nodeFs) as unknown as CompatFs),
+              log: deps.log,
+            }),
           }),
-        }),
+        ),
       )
       probe.routes = 'registered'
     } catch (error) {

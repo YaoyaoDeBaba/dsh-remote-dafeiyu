@@ -13,6 +13,7 @@ import { createMemoryService, DEFAULT_MEMORY_BUDGET, memWsKeyOf, type MemoryServ
 // cwdOf 与人设宿主共用同一份（读 exec.agent.session.header.cwd）：
 // record_memory 靠它给条目打工作区标，别在这里再抄一份会漂的实现。
 import { cwdOf } from '../persona/host.js'
+import { type WebAuthPolicy } from '../platform/route-auth.js'
 
 interface LooseContext {
   get?<T>(name: string, optional: true): T | undefined
@@ -21,7 +22,12 @@ interface LooseContext {
 }
 
 interface Registerable {
-  register(route: { kind: 'exact'; path: string; handler: (request: IncomingMessage, response: ServerResponse) => unknown }): () => void
+  register(route: {
+    kind: 'exact'
+    path: string
+    handler: (request: IncomingMessage, response: ServerResponse) => unknown
+    auth: WebAuthPolicy
+  }): () => void
 }
 
 export interface MemoryHandle {

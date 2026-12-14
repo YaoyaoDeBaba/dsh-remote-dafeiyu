@@ -17,13 +17,19 @@ import { readRequestSkillBody } from './skill.js'
 import { requestHandlers, launchText } from './routes.js'
 import { loadRequestConfig, requestConfigFile, saveRequestConfig, type RequestConfig } from './store.js'
 import type { SearchPort } from './search.js'
+import { browserRoute, type WebAuthPolicy } from '../platform/route-auth.js'
 
 interface LooseContext {
   get?<T>(name: string, optional: true): T | undefined
 }
 
 interface Registerable {
-  register(route: { kind: 'exact'; path: string; handler: (request: unknown, response: unknown) => unknown }): () => void
+  register(route: {
+    kind: 'exact'
+    path: string
+    handler: (request: unknown, response: unknown) => unknown
+    auth: WebAuthPolicy
+  }): () => void
 }
 
 interface LiveAgent {
@@ -319,8 +325,8 @@ export function startRequest(ctx: LooseContext, input: RequestStartInput): Reque
       return false
     }
     if (!value || typeof value !== 'object') return false
-    const host = value as Registerable
-    if (typeof host.register !== 'function') {
+    const webServer = value as Registerable
+    if (typeof webServer.register !== 'function') {
       probe.routes = 'object without register()'
       return false
     }
@@ -333,7 +339,13 @@ export function startRequest(ctx: LooseContext, input: RequestStartInput): Reque
         log: input.log,
       })
       for (const route of handlers) {
-        host.register({ kind: 'exact', path: route.path, handler: route.handler as (request: unknown, response: unknown) => unknown })
+        webServer.register(
+          browserRoute({
+            kind: 'exact',
+            path: route.path,
+            handler: route.handler as (request: unknown, response: unknown) => unknown,
+          }),
+        )
       }
       routesRegistered = true
       probe.routes = via + ':' + handlers.length

@@ -8,6 +8,7 @@
  * 守卫与识图路由同一套（Host 回环 + Origin 白名单 + CORS 回声）。
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { type WebAuthPolicy } from '../platform/route-auth.js'
 import { applyCors, preflight, hostIsLoopback, originIsLoopbackOrAbsent } from '../pill/routes.js'
 import type { MemoryService } from './service.js'
 
@@ -143,7 +144,14 @@ export function memoryHandler(deps: MemoryRouteDeps) {
 }
 
 export function registerMemoryRoutes(
-  webServer: { register(route: { kind: 'exact'; path: string; handler: (request: IncomingMessage, response: ServerResponse) => unknown }): () => void },
+  webServer: {
+    register(route: {
+      kind: 'exact'
+      path: string
+      handler: (request: IncomingMessage, response: ServerResponse) => unknown
+      auth: WebAuthPolicy
+    }): () => void
+  },
   deps: MemoryRouteDeps,
 ): () => void {
   const off: Array<() => void> = []
@@ -152,6 +160,8 @@ export function registerMemoryRoutes(
       webServer.register({
         kind: 'exact',
         path: MEMORY_ROUTE,
+        // 浏览器面（设置页记忆面板）：0.3.0-rc.1 起 register 缺省 required，必须显式匿名。
+        auth: 'anonymous',
         handler: (request, response) => {
           applyCors(request, response)
           if (preflight(request, response)) return

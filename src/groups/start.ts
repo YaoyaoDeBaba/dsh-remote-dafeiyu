@@ -10,6 +10,7 @@ import { createGroups, type Groups } from './service.js'
 import { buildGroupTools, type AgentBridge, type CodexBridge } from './tools.js'
 import { groupsHandlers, type GroupsRouteDeps } from './routes.js'
 import { readGroupsSkillBody } from './skill.js'
+import { browserRoute, type WebAuthPolicy } from '../platform/route-auth.js'
 
 interface LooseContext {
   get?<T>(name: string, optional: true): T | undefined
@@ -21,6 +22,7 @@ interface Registerable {
     kind: 'exact'
     path: string
     handler: (request: IncomingMessage, response: ServerResponse) => unknown
+    auth: WebAuthPolicy
   }): () => void
 }
 
@@ -157,7 +159,7 @@ export function startGroups(ctx: LooseContext, input: GroupsStartInput): GroupsH
     routesOn = true
     try {
       for (const route of groupsHandlers(routeDeps)) {
-        disposers.push(web.register({ kind: 'exact', path: route.path, handler: route.handler }))
+        disposers.push(web.register(browserRoute({ kind: 'exact', path: route.path, handler: route.handler })))
       }
       probe.routes = 'registered'
     } catch (error) {

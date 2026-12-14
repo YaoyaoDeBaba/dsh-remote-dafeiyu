@@ -37,6 +37,7 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createHash } from 'node:crypto'
+import { browserRoute, type WebAuthPolicy } from '../platform/route-auth.js'
 import { configRouteHandler, PLUGIN_CONFIG_ROUTE, type ConfigRouteDeps } from './config-routes.js'
 // 备份那条路由（2026-10-28）：与 /config 同前缀、同守卫，但**它是可选件**——
 // 没接线时（`deps.backup` 缺）这里一条都不挂，配对链路一个字不受影响。
@@ -523,6 +524,7 @@ export interface WebServerLike {
     kind: 'exact'
     path: string
     handler: (request: IncomingMessage, response: ServerResponse) => unknown
+    auth: WebAuthPolicy
   }): () => void
 }
 
@@ -625,7 +627,12 @@ export function registerPillRoutes(
     },
   }))
   try {
-    for (const definition of wrapped) off.push(webServer.register(definition))
+    /*
+     * 浏览器面（pill 自己、设置页、配对图 <img>）：0.3.0-rc.1 起 register 缺省
+     * required，必须显式匿名；匿名不等于裸奔——下面那层 CORS + 各 handler 的回环/头
+     * 守卫原样保留。
+     */
+    for (const definition of wrapped) off.push(webServer.register(browserRoute(definition)))
   } catch (error) {
     for (const unregister of off.splice(0)) {
       try {

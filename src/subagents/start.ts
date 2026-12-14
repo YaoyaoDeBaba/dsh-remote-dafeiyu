@@ -26,6 +26,7 @@ import { createGuidancePusher, type GuidancePushResult } from './pusher.js'
 import { resetSubagentBusGate, setSubagentBusGate, subagentBus } from './bus.js'
 import { buildSubagentTools } from './tools.js'
 import { readXyqFreedom, resolveXyqConfigFile, xyqGuidance } from './xyq-guidance.js'
+import { browserRoute, type WebAuthPolicy } from '../platform/route-auth.js'
 
 interface LooseContext {
   get?<T>(name: string, optional: true): T | undefined
@@ -40,6 +41,7 @@ interface Registerable {
     kind: 'exact'
     path: string
     handler: (request: IncomingMessage, response: ServerResponse) => unknown
+    auth: WebAuthPolicy
   }): () => void
 }
 
@@ -221,15 +223,25 @@ export function startSubagents(
     started = true
     const disposers: Array<() => void> = []
     try {
-      disposers.push(web.register({ kind: 'exact', path: SUBAGENTS_ROUTE, handler: subagentsHandler(deps) }))
       disposers.push(
-        web.register({ kind: 'exact', path: SUBAGENTS_ARCHIVE_ROUTE, handler: subagentsArchiveHandler(deps) }),
+        web.register(browserRoute({ kind: 'exact', path: SUBAGENTS_ROUTE, handler: subagentsHandler(deps) })),
       )
       disposers.push(
-        web.register({ kind: 'exact', path: SUBAGENTS_CONFIG_ROUTE, handler: subagentsConfigHandler(deps) }),
+        web.register(
+          browserRoute({ kind: 'exact', path: SUBAGENTS_ARCHIVE_ROUTE, handler: subagentsArchiveHandler(deps) }),
+        ),
       )
-      disposers.push(web.register({ kind: 'exact', path: GUIDANCE_PUSH_ROUTE, handler: guidancePushHandler(deps) }))
-      disposers.push(web.register({ kind: 'exact', path: SUBAGENTS_STREAM_ROUTE, handler: subagentsStreamHandler() }))
+      disposers.push(
+        web.register(
+          browserRoute({ kind: 'exact', path: SUBAGENTS_CONFIG_ROUTE, handler: subagentsConfigHandler(deps) }),
+        ),
+      )
+      disposers.push(
+        web.register(browserRoute({ kind: 'exact', path: GUIDANCE_PUSH_ROUTE, handler: guidancePushHandler(deps) })),
+      )
+      disposers.push(
+        web.register(browserRoute({ kind: 'exact', path: SUBAGENTS_STREAM_ROUTE, handler: subagentsStreamHandler() })),
+      )
       unregister = () => {
         for (const dispose of disposers) dispose()
       }

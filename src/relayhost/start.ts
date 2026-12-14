@@ -26,6 +26,7 @@ import {
 } from './routes.js'
 import { createRelayHost } from './service.js'
 import type { RelayHostService } from './types.js'
+import { browserRoute, type WebAuthPolicy } from '../platform/route-auth.js'
 
 interface LooseContext {
   get?<T>(name: string, optional: true): T | undefined
@@ -37,6 +38,7 @@ interface Registerable {
     kind: 'exact'
     path: string
     handler: (request: IncomingMessage, response: ServerResponse) => unknown
+    auth: WebAuthPolicy
   }): () => void
 }
 
@@ -166,9 +168,9 @@ export function startRelayHost(ctx: LooseContext, input: RelayHostStartInput): R
   const tryRoutes = (web: Registerable): boolean => {
     try {
       for (const one of relayhostHandlers(routeDeps)) {
-        disposers.push(web.register({ kind: 'exact', path: one.path, handler: one.handler }))
+        disposers.push(web.register(browserRoute({ kind: 'exact', path: one.path, handler: one.handler })))
       }
-      disposers.push(web.register({ kind: 'exact', path: AUTOSTART_ROUTE, handler: autostartHandler }))
+      disposers.push(web.register(browserRoute({ kind: 'exact', path: AUTOSTART_ROUTE, handler: autostartHandler })))
       probe.routes = 'registered'
       return true
     } catch (error) {
