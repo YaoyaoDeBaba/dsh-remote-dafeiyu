@@ -39,17 +39,23 @@
         pill:
           enabled: true
 
-# ── EE preset（energy-efficient，2026-11-30；转生/分身默认用它）──────────────────────────────────────
-# 来历：= 内置 `ptc` 的插件清单，去掉 tool-schedule / tool-jobs / tool-goal / command-goal / tool-office。
-# 为什么：这四个族的声明在 system prompt 里每步重发一遍，schedule_* 一家就 24,027 字符（当前 prompt 的 31.6%）。
+# ── EE preset（energy-efficient；转生/分身默认用它）────────────────────────────────────────────────
+# 来历：= 内置 `ptc` 的插件清单，去掉 jobs / schedule / command-goal / tool-goal / tool-document 五族。
+# 为什么：这些族的声明在 system prompt 里每步重发一遍（schedule_* 一家就 24,027 字符 = 当时的 31.6%）。
+# ⚠️ **别手改下面这段**：它由 scripts/gen-ee-preset.mjs 从安装包的 presets/ptc.patch.yml 生成。
+#    2026-12-14 DSH 0.3.0-rc.1 升级踩过一次：手抄副本还引用已改名的 dsh-tool-executor-ptc，
+#    症状是选 EE 的会话能显示、能输入，但发不出消息。升级后应重跑 scripts/Refresh-EE.ps1。
 # 影响面：**只影响选用它的新会话**；老会话保留原组合（宿主文档：现有 Agent 保留已经使用的组合）。
+# 校验：node scripts/gen-ee-preset.mjs --check（不一致 exit 1）；判据 tests/ee-preset.test.ts。
 # 回滚：删掉这一整行（到文件末尾）即可；或跑 ~/.dsh/dsh-recovery/restore-preset.ps1。
 - insert:
     - id: preset-EE
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: EE
-        order: 1
+        name: 'EE（省 token 档）'
+        description: '节能档：在 ptc 基础上省去 jobs / schedule / goal / document 工具族，压缩每步 system prompt 体积'
+        order: 3
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'
@@ -69,15 +75,15 @@
             disabled: !!js process.platform !== 'win32'
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
-            config:
-              # Set true to add the apply_patch tool beside edit.
-              applyPatch: false
           - id: tool-fs-search
             name: '@deepseek-ai/dsh-tool-fs-search'
             config:
               sampleOverCapGlobResults: false
           - id: skill-filesystem
             name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
           - id: planning
@@ -159,13 +165,13 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
-          - id: tool-executor-ptc
-            name: '@deepseek-ai/dsh-tool-executor-ptc'
+          - id: tool-registry-ptc
+            name: '@deepseek-ai/dsh-tool-registry-ptc'
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
-            disabled: true
+            disabled: !!js "!ctx.get('profileContext')"
           - id: tool-plugin-market
             name: '@deepseek-ai/dsh-plugin-market/tools'
             disabled: true
