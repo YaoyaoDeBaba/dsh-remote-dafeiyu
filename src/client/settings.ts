@@ -1885,6 +1885,8 @@ export function pickSlots(source: unknown): SlotRegistry | undefined {
  */
 /** 设置页那个分区的注册参数；缺省就是「远程控制」那份老配置。 */
 export interface SettingsSectionOptions {
+  /** 同 id 的影子层：**数值最小者渲染**（0.3.0 list 槽语义）。 */
+  priority?: number
   id: string
   order: number
   label: string
@@ -1941,6 +1943,8 @@ export function mountSettingsSection(
               name: SETTINGS_SLOT,
               id: options?.id ?? SETTINGS_ID,
               order: options?.order ?? SETTINGS_ORDER,
+              /* 0.3.0：list 槽按 (id, priority) 去重，同 id 不同 priority 才允许共存；最低者渲染。 */
+              ...(options?.priority === undefined ? {} : { priority: options.priority }),
               label: () => options?.label ?? SETTINGS_LABEL,
             },
             component,

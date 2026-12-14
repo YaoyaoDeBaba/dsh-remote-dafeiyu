@@ -477,6 +477,13 @@ export function mountDafeiyuSettings(deps: DafeiyuPageDeps): boolean {
   const result = mountSettingsSection(ctx, createElement, {
     id: 'dafeiyu',
     order: 18,
+    /*
+     * 0.3.0：人设插件自己的客户端由宿主独立加载，已经用同 id `dafeiyu` 在 priority 0 登记了一张卡。
+     * 0.2.x 允许同 id 重复登记、最低者渲染；0.3.0 改成**同 (id, priority) 才冲突**。
+     * 所以合页用 priority -1 登记 → 成为 id `dafeiyu` 的影子层并胜出渲染，
+     * 人设那张卡仍在（只被盖住），不会重复出现，也不需要再靠 catch 兜。
+     */
+    priority: -1,
     label: '大肥鱼',
     buildComponent: () => () => createElement(TabPage, {}),
   })
