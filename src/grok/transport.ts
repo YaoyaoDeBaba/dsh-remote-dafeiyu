@@ -91,6 +91,9 @@ interface GrokEvent {
   error?: unknown
   message?: unknown
   model?: unknown
+  /** 2026-12-14 真机实测（登录后）：成功形状是扁平对象 {text, stopReason, sessionId, ...}，不是 type:'result'。 */
+  text?: unknown
+  stopReason?: unknown
 }
 
 /** 从事件里认出 type==='result'（成功）与 type==='error'（失败）；都认不出来返回 undefined。 */
@@ -105,6 +108,11 @@ function pickEvent(stdout: string): GrokEvent | undefined {
   for (let i = rows.length - 1; i >= 0; i -= 1) {
     const row = rows[i]!
     if (row.type === 'result') return row
+  }
+  // 真机成功口径（216 联调）：{text, stopReason, sessionId}；stopReason 非 end_turn 视为异常停止。
+  for (let i = rows.length - 1; i >= 0; i -= 1) {
+    const row = rows[i]!
+    if (typeof row.text === 'string' && (row.sessionId !== undefined || row.stopReason !== undefined)) return row
   }
   for (let i = rows.length - 1; i >= 0; i -= 1) {
     const row = rows[i]!
@@ -131,10 +139,14 @@ export function parseGrokResult(stdout: string): CliParseResult | undefined {
     }
   }
   const subtype = String(event.subtype ?? '')
-  const failed = event.is_error === true || subtype.startsWith('error')
+  const stopReason = String(event.stopReason ?? '')
+  // 216：stopReason 不是 end_turn（aborted/max_turns 等）＝这一回合没正常收尾，按 failed 交失败分类，别当成功投给群。
+  const failed =
+    event.is_error === true || subtype.startsWith('error') || (stopReason !== '' && stopReason !== 'end_turn')
+  const isTextShape = typeof event.text === 'string'
   return {
     status: failed ? 'failed' : 'completed',
-    output: textOf(event.result ?? ''),
+    output: textOf(isTextShape ? event.text : event.result ?? ''),
     ...(sessionId === undefined ? {} : { sessionId }),
     ...(served === undefined ? {} : { servedModel: served }),
     ...(failed ? { error: textOf(event.result ?? subtype).slice(0, 300) } : {}),

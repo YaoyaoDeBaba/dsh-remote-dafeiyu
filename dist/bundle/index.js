@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.217" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.218" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -45446,11 +45446,13 @@ import { homedir as homedir2 } from "node:os";
 // src/grok/types.ts
 var GROK_AGENT = "grok";
 var GROK_LABEL = "Grok";
-var GROK_DEFAULT_MODEL = "grok-4.6";
+var GROK_DEFAULT_MODEL = "grok-4.7";
 var GROK_DEFAULT_EFFORT = "";
 var GROK_EFFORTS = [];
 var GROK_MODELS = [
-  { id: "grok-4.6", label: "Grok 4.6\uFF08CLI \u9ED8\u8BA4\uFF09" },
+  { id: "grok-4.7", label: "Grok 4.7\uFF08CLI \u9ED8\u8BA4\uFF09" },
+  { id: "grok-4.7-build-fast", label: "Grok 4.7 Build Fast" },
+  { id: "grok-4.6", label: "Grok 4.6" },
   { id: "grok-4.5", label: "Grok 4.5" }
 ];
 var GROK_INSTALL_HINT = "\u5B89\u88C5\uFF1Anpm i -g @xai-official/grok\uFF08\u547D\u4EE4 grok\uFF1B\u5B98\u65B9\u811A\u672C irm https://x.ai/cli/unified/install.ps1 | iex\uFF09\uFF1B\u767B\u5F55\uFF1Agrok login\uFF08SSH/\u65E0\u6D4F\u89C8\u5668\u7528 grok login --device-auth\uFF09\uFF0C\u6216\u8BBE XAI_API_KEY";
@@ -45535,6 +45537,10 @@ function pickEvent(stdout) {
   }
   for (let i = rows.length - 1; i >= 0; i -= 1) {
     const row = rows[i];
+    if (typeof row.text === "string" && (row.sessionId !== void 0 || row.stopReason !== void 0)) return row;
+  }
+  for (let i = rows.length - 1; i >= 0; i -= 1) {
+    const row = rows[i];
     if (row.type === "error" || row.message !== void 0 && row.result === void 0 && row.session_id === void 0) return row;
   }
   return void 0;
@@ -45557,10 +45563,12 @@ function parseGrokResult(stdout) {
     };
   }
   const subtype = String(event.subtype ?? "");
-  const failed = event.is_error === true || subtype.startsWith("error");
+  const stopReason = String(event.stopReason ?? "");
+  const failed = event.is_error === true || subtype.startsWith("error") || stopReason !== "" && stopReason !== "end_turn";
+  const isTextShape = typeof event.text === "string";
   return {
     status: failed ? "failed" : "completed",
-    output: textOf4(event.result ?? ""),
+    output: textOf4(isTextShape ? event.text : event.result ?? ""),
     ...sessionId === void 0 ? {} : { sessionId },
     ...served === void 0 ? {} : { servedModel: served },
     ...failed ? { error: textOf4(event.result ?? subtype).slice(0, 300) } : {},
