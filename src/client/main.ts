@@ -68,6 +68,14 @@ export const name = 'dsh-remote-dafeiyu'
  * 那条边指向的客户端包若不在 boot 图里，本条目就永远等不到）—— 那一格已删。
  * 服务名这条留着。
  */
+/*
+ * 0.3.0：设置卡的 shadow 不再自动去重 —— 同 id 不同 priority 会**两张都渲染**（我们实拍过）。
+ * 合页既然已经把人设嵌进来，人设插件自己的客户端就不该再单独登记一张卡。
+ * 这里在**模块求值期**（早于任何 apply、也早于 persona 客户端 apply）置标记，
+ * persona 客户端看到它就直接让位；合页会用 skipSettings 再调一次它，把 dock/悬浮那部分补回来。
+ */
+;(globalThis as { __dafeiyuHubSettings?: boolean }).__dafeiyuHubSettings = true
+
 export const inject = ['slots', 'locale']
 
 /**
