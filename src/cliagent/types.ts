@@ -43,6 +43,13 @@ export interface CliInvocation {
   argv: string[]
   /** 写进 stdin 的正文（通常就是 prompt）。 */
   input: string
+  /**
+   * 可选：跑完要删掉的临时文件（219+，Grok 的多行 prompt 走 --prompt-file）。
+   * 为什么需要：Windows 上 runner 用 shell:true 拼命令行，**多行文本在第一个换行处被 cmd 截断**，
+   * 群消息（头/正文/名单/公告多行）只能整段塞不进 argv，必须落文件。
+   * runner 在进程收场后无条件删除（成功、失败、超时都删）。
+   */
+  cleanupFiles?: string[]
 }
 
 /** 从 stdout 解析出来的一回合结果。 */

@@ -9,7 +9,7 @@
  * 找不到 JSON 不算成功（bad-json ⇒ 暂时失败，有界重试）。
  */
 import { spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, unlinkSync } from 'node:fs'
 import path from 'node:path'
 import type { CliAdapter, CliAuthState, CliKillTrace, CliProbeResult, CliRunInput, CliRunOutcome, CliRunner } from './types.js'
 
@@ -202,6 +202,14 @@ export class ProcessCliRunner implements CliRunner {
 
     const finish = (result: Omit<CliRunOutcome, 'durationMs'>): CliRunOutcome => {
       settled = true
+      // 219：临时文件（grok 的 --prompt-file）在**任何**收场路径都删掉，别在 temp 里堆垃圾。
+      for (const file of invocation.cleanupFiles ?? []) {
+        try {
+          unlinkSync(file)
+        } catch {
+          /* 已经不在了就算了 */
+        }
+      }
       return { ...result, durationMs: Date.now() - startedAt }
     }
 

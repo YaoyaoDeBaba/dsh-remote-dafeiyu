@@ -624,6 +624,48 @@ export class CodexService {
         void groups.post({ id: group.id, from: 'system', kind: 'system', text: 'Codex 连接已恢复，合并桶里保留的消息会自动补投。' })
       }
     }
+    /*
+     * F1（2026-12-14，缺陷：DSH 重启后已绑 codex 成员被永久停用）：
+     * 连接首次就绪 / 重连成功时，把每个已绑定成员线程补一次 thread/resume。
+     * 为什么放这里：重启后线程表是空的，而 resume 原来只在邀请路径调用过——不补这一发，
+     * 宿主那边就没有接入态，第一次 turn/start 必然失败并被误判永久停用。queue 成员由 transport 跳过。
+     */
+    if (state === 'connected') {
+      void this.resumeAllBoundThreads(prev)
+    }
+  }
+
+  /** 首次 connected（含重启后第一次）与重连成功都走这里：批量补 resume，失败只记日志 + 每群一条摘要。 */
+  private async resumeAllBoundThreads(prev: 'connected' | 'disconnected' | 'reconnecting' | 'unknown'): Promise<void> {
+    const groups = this.opts.getGroups()
+    if (groups === undefined) return
+    if (prev === 'connected') return
+    const bound: Array<{ threadId: string; cwd: string; mode?: 'live' | 'queue'; policy?: Partial<CodexPolicy>; groupId: string; sessionId: string }> = []
+    for (const group of groups.list()) {
+      if (group.dissolvedAt !== undefined) continue
+      for (const member of group.members) {
+        if (member.kind !== 'codex' || member.codex === undefined) continue
+        bound.push({
+          threadId: member.codex.threadId,
+          cwd: member.codex.cwd,
+          ...(member.codex.mode === undefined ? {} : { mode: member.codex.mode }),
+          policy: this.memberPolicy(member),
+          groupId: group.id,
+          sessionId: member.sessionId,
+        })
+      }
+    }
+    if (bound.length === 0) return
+    const result = await this.opts.transport.resumeBoundThreads(bound)
+    this.opts.log('Codex 已绑定线程补 resume', { ok: result.ok, failed: result.failed.length, skipped: result.skipped })
+    if (result.failed.length === 0) return
+    for (const group of groups.list()) {
+      if (group.dissolvedAt !== undefined) continue
+      const mine = bound.filter((row) => row.groupId === group.id && result.failed.some((f) => f.threadId === row.threadId))
+      if (mine.length === 0) continue
+      const lines = mine.map((row) => String(row.sessionId).slice(0, 12) + ' → ' + String(result.failed.find((f) => f.threadId === row.threadId)?.message ?? '').slice(0, 60))
+      void groups.post({ id: group.id, from: 'system', kind: 'system', text: 'Codex 补接入未成功 ' + mine.length + ' 个成员（下次重连会再试）：' + lines.join('；') })
+    }
   }
 
   /** 审批自动决策（修正③）：按预声明策略答 + 每次写 system 审计记录。 */

@@ -272,6 +272,62 @@ export class CodexTransport {
   }
 
   /**
+   * F1（2026-12-14，缺陷：DSH 重启后已绑 codex 成员被永久停用）：**重连后批量补 resume**。
+   *
+   * 为什么必须有它：`thread/resume` 原来只在邀请路径调用一次，重启后线程表是空的，
+   * 投递只登记表、不发 resume ⇒ 宿主那边没有接入态 ⇒ turn/start 报「线程不可用」⇒ 被误判永久停用。
+   * 这里在连接就绪时对每个 live 成员补一次 resume，把接入态恢复回来。queue 成员跳过（本就不 resume）。
+   *
+   * 不抛：单个失败只记下来（active writer 之类的桌面占用是合法情况，交给原来的 blocked 口径）。
+   */
+  async resumeBoundThreads(
+    members: Array<{ threadId: string; cwd: string; mode?: 'live' | 'queue'; policy?: Partial<CodexPolicy> }>,
+  ): Promise<{ ok: number; failed: Array<{ threadId: string; message: string }>; skipped: number }> {
+    let ok = 0
+    let skipped = 0
+    const failed: Array<{ threadId: string; message: string }> = []
+    for (const member of members) {
+      const threadId = String(member.threadId ?? '').trim()
+      if (threadId === '') continue
+      if (member.mode === 'queue') { skipped += 1; continue }
+      const result = await this.resumeThread({
+        threadId,
+        cwd: member.cwd,
+        transport: 'daemon',
+        mode: 'live',
+        ...(member.policy ?? {}),
+      })
+      if (result.ok) ok += 1
+      else failed.push({ threadId, message: result.message ?? '未接入' })
+    }
+    return { ok, failed, skipped }
+  }
+
+  /**
+   * F2（2026-12-14）：判定「线程是真没了，还是只是本连接没接入」。
+   *
+   * 缺陷单的教训：app-server 在**线程存在但不在本连接**时也可能回形似 thread-not-found 的串，
+   * 直接归永久会把可恢复情况写死（还留下误导文案）。所以命中永久档时先查 thread/list：
+   *   - 列表里有 ⇒ 是接入态问题，返回 'present'（调用方按可重试处理并触发 resume）；
+   *   - 列表里没有 ⇒ 真没了，返回 'absent'；
+   *   - 查不了（连接坏）⇒ 'unknown'，**宁可当可重试**，别把不确定当永久。
+   */
+  async threadLiveness(threadId: string): Promise<'present' | 'absent' | 'unknown'> {
+    try {
+      const result = (await this.conn.request('thread/list', {}, 30_000)) as {
+        data?: Array<{ id?: string; threadId?: string }>
+        threads?: Array<{ id?: string; threadId?: string }>
+      }
+      const rows = result?.data ?? result?.threads ?? []
+      if (!Array.isArray(rows)) return 'unknown'
+      const hit = rows.some((row) => String(row.id ?? row.threadId ?? '') === threadId)
+      return hit ? 'present' : 'absent'
+    } catch {
+      return 'unknown'
+    }
+  }
+
+  /**
    * 新建线程（205：策略可配）。返回 threadId。
    * config 覆写走 sandbox_workspace_write.writable_roots = [cwd, ...额外可写根]（默认只有 cwd）。
    */
@@ -455,7 +511,50 @@ export class CodexTransport {
       return { ok: true }
     } catch (error) {
       bucket.flushing = false
-      return this.failFlush(bucketKey, bucket, items, classifyDeliveryError(error), String((error as Error)?.message ?? error))
+      const cls = classifyDeliveryError(error)
+      const raw = String((error as Error)?.message ?? error)
+      /*
+       * F2（2026-12-14）：命中「线程不存在」这类永久档时，**先看线程在不在**再定罪。
+       * 缺陷单的教训：线程健在、只是本连接没接入，也会回形似 thread-not-found 的串；
+       * 那属于可恢复情况，判永久会把它写死（还得靠人重拉线程）。
+       * 判据：thread/list 里有 ⇒ 转可重试（并立刻补一次 resume）；没有 ⇒ 保持永久。
+       */
+      if (cls.kind === 'permanent' && (cls.code === 'thread-not-found' || cls.code === 'thread-deleted' || cls.code === 'thread-archived')) {
+        const liveness = await this.threadLiveness(bucket.threadId)
+        if (liveness !== 'absent') {
+          const state = this.threads.get(bucket.threadId)
+          const resumed = await this.resumeThread({
+            threadId: bucket.threadId,
+            cwd: state?.cwd ?? '',
+            transport: 'daemon',
+            mode: 'live',
+            ...(state?.policy ?? {}),
+          }).catch((e: unknown) => ({ ok: false, message: String((e as Error)?.message ?? e) }))
+          this.opts.log('Codex 投递报线程不存在，但 thread/list 里还在：按接入态丢失处理', {
+            threadId: bucket.threadId,
+            liveness,
+            resumed: resumed.ok ? 'ok' : String(resumed.message ?? '').slice(0, 80),
+            raw: raw.slice(0, 120),
+          })
+          bucket.items.unshift(...items)
+          bucket.attempts = 0
+          this.opts.onDeliveryState?.(bucketKey, {
+            state: 'retrying',
+            kind: 'transient',
+            reason: '线程在但本连接未接入（已自动 resume，重投一次）',
+            raw: raw.slice(0, 160),
+            attempts: 0,
+            retryMax: 1,
+          })
+          if (!this.stopped && bucket.timer === undefined) {
+            bucket.timer = this.schedule(() => { bucket.timer = undefined; void this.flush(bucketKey) }, Math.min(5_000, Math.max(500, this.retryBackoffMs)))
+          }
+          return { ok: true, queued: true, message: '线程在但未接入：已自动 resume，消息保留并重投' }
+        }
+        // 真不在：保住永久判定，但把文案改成有证据的说法
+        cls.reason = cls.reason + '（thread/list 未列出，确认为真不存在）'
+      }
+      return this.failFlush(bucketKey, bucket, items, cls, raw)
     }
   }
 

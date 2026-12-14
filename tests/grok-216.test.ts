@@ -30,16 +30,19 @@ const baseInput = {
   maxSteps: 60,
 }
 
-test('216#1 argv：冻结顺序 + 只有给了 sessionKey 才带 --session-id', () => {
+test('216#1 / 219 argv：prompt 走 --prompt-file 临时文件；冻结顺序；续接用 --resume', () => {
   const fresh = grokInvocation(baseInput)
-  assert.deepEqual(fresh.argv, [
-    '-p', '--output-format', 'json', '--permission-mode', 'bypassPermissions',
-    '--model', GROK_DEFAULT_MODEL, '--cwd', baseInput.cwd, baseInput.prompt,
-  ])
+  // 219：prompt 不再进 argv（Windows shell:true 会在第一个换行截断多行群消息）。
+  assert.equal(fresh.argv.includes(baseInput.prompt), false, 'prompt 不进 argv')
+  assert.equal(fresh.argv[0], '--prompt-file')
+  assert.equal(fresh.argv.includes('-p'), false, '-p/--single 与 --prompt-file 互斥，不能带')
+  assert.deepEqual(fresh.argv.slice(2, 6), ['--output-format', 'json', '--permission-mode', 'bypassPermissions'])
+  assert.deepEqual(fresh.argv.slice(6, 8), ['--model', GROK_DEFAULT_MODEL])
+  assert.deepEqual(fresh.argv.slice(8), ['--cwd', baseInput.cwd])
+  assert.equal(fresh.cleanupFiles?.length, 1, '要给 runner 一个待删的临时文件')
   const resumed = grokInvocation({ ...baseInput, sessionKey: 'sess-9' })
-  // 218 修正：续接是 --resume（--session-id 是「建新会话」语义，拿已有 id 去传会 Session ID is already in use）。
-  assert.deepEqual(resumed.argv.slice(7, 11), ['--resume', 'sess-9', '--cwd', baseInput.cwd], '续接用 --resume，且在 --cwd 之前')
-  assert.equal(fresh.input, '', 'prompt 走 argv（grok -p 是位置参数），不写 stdin')
+  assert.deepEqual(resumed.argv.slice(8, 10), ['--resume', 'sess-9'], '续接用 --resume，且在 --cwd 之前')
+  assert.equal(fresh.input, '', '不写 stdin')
   assert.equal(grokAdapter.id, 'grok')
   assert.equal(grokAdapter.exeNames.join(','), 'grok')
   assert.equal(grokAdapter.supportsEffort, false, '216 不开推理档位')

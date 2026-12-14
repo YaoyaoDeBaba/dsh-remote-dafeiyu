@@ -8,7 +8,11 @@
  * ⚠️ 218 踩坑（2026-12-14 真机）：`--session-id` 的语义是「用这个 UUID 建**新**会话」，不是续接。
  * 首回合把 CLI 分配的 id 写回成员，次回合拿它当 --session-id 传 ⇒ `Session ID … is already in use` 连续失败。
  * 续接唯一正确的旗标是 --resume。
- * PROMPT 走 argv 而非 stdin：grok -p 的正文是位置参数（`--prompt-file` 只要 JSON content blocks，太重）。
+ * ⚠️ 219 踩坑（2026-12-14 真机，Grok 亲测报出来的）：prompt 原来放 argv 位置参数，
+ * Windows 上 runner 用 shell:true 拼命令行 ⇒ **多行文本在第一个换行处被截断**，
+ * 群消息只剩头部一行（正文/名单/公告全丢）。现在改走 `--prompt-file`。
+ * 格式实测（grok 1.0.112）：{"type":"acp","content":[{"type":"text","text":"…"}]}；
+ * `-p/--single` 与 `--prompt-file` **互斥**，所以走 prompt-file 时不带 -p。
  * 结果取 stdout 里的 JSON（--output-format json，事件流形式）：逐行找 type==='result' 的那条。
  *
  * 输出形状（2026-12-14 实测 grok 1.0.112，未登录）：
@@ -16,7 +20,9 @@
  * 登录后的成功形状（同族 Cursor/Claude print 模式）：{type:'result', result:'…', session_id:'…', is_error?:false} ——
  * 新会话首回合是否满足这条形状，联调时要再跑一次真机确认（见交付遗留项）。
  */
-import { homedir } from 'node:os'
+import { writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
+import path from 'node:path'
 import type { CliAdapter, CliInvocationInput, CliParseResult } from '../cliagent/types.js'
 import { lastJsonObject, modelNameOf } from '../cliagent/types.js'
 import {
@@ -30,12 +36,19 @@ import {
   GROK_MODELS,
 } from './types.js'
 
-export function grokInvocation(input: CliInvocationInput): { argv: string[]; input: string } {
+export function grokInvocation(input: CliInvocationInput): { argv: string[]; input: string; cleanupFiles?: string[] } {
   const model = String(input.model ?? '').trim()
   const sessionKey = String(input.sessionKey ?? '').trim()
+  /*
+   * 219：prompt 落临时文件，走 --prompt-file —— 这是唯一能保住多行正文的写法。
+   * 文件名带 pid + 时间戳，避免并发回合互相覆盖；runner 负责删（成功/失败/超时都删）。
+   */
+  const promptFile = path.join(tmpdir(), 'grok-prompt-' + process.pid + '-' + Date.now() + '.json')
+  writeFileSync(promptFile, JSON.stringify({ type: 'acp', content: [{ type: 'text', text: input.prompt }] }), 'utf8')
   return {
     argv: [
-      '-p',
+      '--prompt-file',
+      promptFile,
       '--output-format',
       'json',
       '--permission-mode',
@@ -44,9 +57,9 @@ export function grokInvocation(input: CliInvocationInput): { argv: string[]; inp
       ...(sessionKey === '' ? [] : ['--resume', sessionKey]),
       '--cwd',
       input.cwd,
-      input.prompt,
     ],
     input: '',
+    cleanupFiles: [promptFile],
   }
 }
 
