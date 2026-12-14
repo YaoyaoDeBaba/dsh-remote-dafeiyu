@@ -70,6 +70,42 @@ export const name = 'dsh-remote-dafeiyu'
  */
 export const inject = ['slots', 'locale']
 
+/**
+ * 0.3.0 把「重复注册」从容忍改成抛错：人设插件自己的客户端由宿主加载一份，
+ * 我们这半为了合页又会 `personaClient.apply(ctx)` 再打一遍同样的 locale/slot，
+ * 于是 locale.register 撞 "already has locale" 直接抛，整个人设那半挂不上、
+ * 连合页一起被判定失败（用户看到的就是「设置里只剩人设」）。
+ *
+ * 这里给一个**幂等外壳**：只对「已经存在」这类错误放行并返回空 disposer，其余照抛。
+ * 不改人设包本身，也不吞真错误。
+ */
+function idempotentCtx(ctx: unknown): unknown {
+  const anyCtx = ctx as {
+    locale?: { register?: (ns: string, dict: unknown) => unknown }
+    slots?: { register?: (...args: unknown[]) => unknown; inject?: (...args: unknown[]) => unknown }
+  }
+  if (anyCtx === null || typeof anyCtx !== 'object') return ctx
+  const already = (error: unknown): boolean => /already has (locale|an entry)/i.test(String((error as { message?: string })?.message ?? error))
+  const wrapFn = (fn: (...args: never[]) => unknown) => (...args: never[]) => {
+    try {
+      return fn(...args)
+    } catch (error) {
+      if (already(error)) return () => undefined
+      throw error
+    }
+  }
+  const patched: Record<string, unknown> = { ...(anyCtx as Record<string, unknown>) }
+  if (anyCtx.locale && typeof anyCtx.locale.register === 'function') {
+    patched.locale = { ...anyCtx.locale, register: wrapFn(anyCtx.locale.register.bind(anyCtx.locale)) }
+  }
+  if (anyCtx.slots) {
+    const nextSlots: Record<string, unknown> = { ...(anyCtx.slots as Record<string, unknown>) }
+    if (typeof anyCtx.slots.register === 'function') nextSlots.register = wrapFn(anyCtx.slots.register.bind(anyCtx.slots))
+    if (typeof anyCtx.slots.inject === 'function') nextSlots.inject = wrapFn(anyCtx.slots.inject.bind(anyCtx.slots))
+    patched.slots = nextSlots
+  }
+  return patched
+}
 export function apply(ctx: ClientContext): (() => void) | void {
   const createElement = findCreateElement()
 
@@ -301,7 +337,7 @@ export function apply(ctx: ClientContext): (() => void) | void {
     // 诊断里 settingsMounted 要算真：合页就是设置页那一格，只是换了个长相。
     settingsMounted = true
     try {
-      personaClient?.apply?.(ctx, { skipSettings: true })
+      personaClient?.apply?.(idempotentCtx(ctx), { skipSettings: true })
       personaMounted = true
     } catch (error) {
       warnPersona('人设界面挂载抛错（已吞掉，合页与远控不受影响）', error)
@@ -315,7 +351,7 @@ export function apply(ctx: ClientContext): (() => void) | void {
     }
     if (personaClient) {
       try {
-        personaClient?.apply?.(ctx)
+        personaClient?.apply?.(idempotentCtx(ctx))
         personaMounted = true
       } catch (error) {
         warnPersona('人设界面挂载抛错（已吞掉，远控设置页不受影响）', error)
