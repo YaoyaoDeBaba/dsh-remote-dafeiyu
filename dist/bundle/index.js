@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.216" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.217" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -41220,7 +41220,7 @@ function buildCodexGroupTools(codex, log) {
           label: { type: "string", description: "\u663E\u793A\u540D\uFF08\u9ED8\u8BA4\u300CCodex \u5916\u63F4\u300D\uFF1Bname \u4F18\u5148\uFF0C\u4E24\u5904\u53EA\u4F20\u4E00\u4E2A\uFF09\u3002" },
           role: { type: "string", description: "\u8EAB\u4EFD\u5907\u6CE8\uFF08\u226420 \u5B57\uFF09\u3002" },
           mode: { type: "string", enum: ["live", "queue"], description: "\u63A7\u5236\u6A21\u5F0F\uFF0C\u7F3A\u7701 live\uFF08\u5DE5\u4F5C\u6D41 C\uFF0C\u63A8\u8350\u76F4\u63A5\u65B0\u5EFA\u7EBF\u7A0B\uFF09\u3002queue\uFF1D\u684C\u9762\u6301\u9501\u65E7\u7EBF\u7A0B\u53EA\u9012\u8BDD\uFF08\u5FC5\u987B\u7ED9 threadId\uFF1B\u53EB\u505C/\u76F4\u64AD/\u5BA1\u6279\u6865\u4E0D\u53EF\u7528\uFF09\u3002" },
-          model: { type: "string", description: "\u6A21\u578B\uFF08\u7F3A\u7701 gpt-6.2-sol\uFF1B\u4E5F\u6536\u522B\u540D sol / astra \u2192 gpt-6.2-sol / gpt-6.2-astra\uFF09\u3002\u7ECF model/list \u6821\u9A8C\uFF0C\u4E0D\u5728\u5217\u8868\uFF1D\u4E2D\u6587\u9519\u5E76\u5217\u51FA\u53EF\u7528\u6A21\u578B\u3002" },
+          model: { type: "string", description: "\u6A21\u578B\uFF08\u7F3A\u7701 gpt-6.2-sol\uFF1B\u4E5F\u6536\u522B\u540D sol / astra / astra63 \u2192 gpt-6.2-sol / gpt-6.2-astra / gpt-6.3-astra\uFF0C216 \u8D77\u652F\u6301 Astra 6.3\uFF09\u3002\u7ECF model/list \u6821\u9A8C\uFF0C\u4E0D\u5728\u5217\u8868\uFF1D\u4E2D\u6587\u9519\u5E76\u5217\u51FA\u53EF\u7528\u6A21\u578B\uFF1B6.3 \u5C1A\u672A\u8FDB\u5217\u8868\u65F6\u7167\u62C9\u4F46\u56DE\u6267\u5E26\u8B66\u544A\u3002" },
           effort: { type: "string", description: "\u63A8\u7406\u6863\u4F4D\uFF08\u7F3A\u7701 medium\uFF1D\u4E2D\u6863\uFF1Bstart \u4E0E\u6BCF turn \u90FD\u5E26\uFF09\u3002" },
           sandbox: { type: "string", enum: ["read-only", "workspace-write", "danger-full-access"], description: "\u6C99\u7BB1\uFF08\u7F3A\u7701 danger-full-access\uFF1D\u5168\u5F00\uFF0C\u7528\u6237 2026-12-09 standing \u6388\u6743\uFF1B\u9650\u5236\u6863\u53EA\u5728\u663E\u5F0F\u6307\u5B9A\u65F6\u751F\u6548\uFF09\u3002" },
           approvalPolicy: { type: "string", enum: ["untrusted", "on-request", "never"], description: "\u5BA1\u6279\u7B56\u7565\uFF08\u7F3A\u7701 never\uFF0C\u4FDD\u6301 199 \u53E3\u5F84\uFF09\u3002" },
@@ -41459,13 +41459,13 @@ function buildCodexGroupTools(codex, log) {
     },
     {
       name: "group_codex_policy",
-      description: "\u6539\u5916\u90E8 Codex \u6210\u5458\u7684\u7B56\u7565\uFF08\u6A21\u578B/\u63A8\u7406\u6863\u4F4D/\u6C99\u7BB1/\u5BA1\u6279/\u53EF\u5199\u6839\uFF09\uFF1A**\u4E0B\u4E00 turn \u751F\u6548**\uFF0C\u6B63\u5728\u8DD1\u7684 turn \u4E0D\u53D7\u5F71\u54CD\uFF1B\u6BCF\u6B21\u5B9E\u9645\u53D8\u66F4\u5199\u4E00\u6761 system \u5BA1\u8BA1\uFF08old\u2192new\uFF0B\u6765\u6E90\uFF09\u3002\u7F3A\u7701 model=gpt-6.2-sol\uFF08\u53EF\u4F20\u522B\u540D sol/astra\uFF0C\u7ECF model/list \u6821\u9A8C\uFF09\u3001effort=medium\u3001sandbox=danger-full-access\uFF08\u7528\u6237 2026-12-09 standing \u6388\u6743\uFF1A\u9ED8\u8BA4\u5168\u5F00\uFF0C\u53EA\u6709\u663E\u5F0F\u6307\u5B9A read-only/workspace-write \u624D\u6536\u7D27\uFF09\u3001approvalPolicy=never\u3002\u53EA\u4F20\u90E8\u5206\u5B57\u6BB5\uFF1A\u5176\u4F59\u4FDD\u6301\u5F53\u524D\u503C\u3002\u53EF\u5199\u6839\u5FC5\u987B\u662F\u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u4EC5 workspace-write \u6709\u610F\u4E49\u3002",
+      description: "\u6539\u5916\u90E8 Codex \u6210\u5458\u7684\u7B56\u7565\uFF08\u6A21\u578B/\u63A8\u7406\u6863\u4F4D/\u6C99\u7BB1/\u5BA1\u6279/\u53EF\u5199\u6839\uFF09\uFF1A**\u4E0B\u4E00 turn \u751F\u6548**\uFF0C\u6B63\u5728\u8DD1\u7684 turn \u4E0D\u53D7\u5F71\u54CD\uFF1B\u6BCF\u6B21\u5B9E\u9645\u53D8\u66F4\u5199\u4E00\u6761 system \u5BA1\u8BA1\uFF08old\u2192new\uFF0B\u6765\u6E90\uFF09\u3002\u7F3A\u7701 model=gpt-6.2-sol\uFF08\u53EF\u4F20\u522B\u540D sol/astra/astra63\uFF0C\u7ECF model/list \u6821\u9A8C\uFF1Bastra63 = GPT-6.3 Astra\uFF09\u3001effort=medium\u3001sandbox=danger-full-access\uFF08\u7528\u6237 2026-12-09 standing \u6388\u6743\uFF1A\u9ED8\u8BA4\u5168\u5F00\uFF0C\u53EA\u6709\u663E\u5F0F\u6307\u5B9A read-only/workspace-write \u624D\u6536\u7D27\uFF09\u3001approvalPolicy=never\u3002\u53EA\u4F20\u90E8\u5206\u5B57\u6BB5\uFF1A\u5176\u4F59\u4FDD\u6301\u5F53\u524D\u503C\u3002\u53EF\u5199\u6839\u5FC5\u987B\u662F\u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u4EC5 workspace-write \u6709\u610F\u4E49\u3002",
       parameters: {
         type: "object",
         properties: {
           groupId: { type: "string", description: "\u7FA4 id\u3002" },
           memberId: { type: "string", description: "\u5916\u90E8\u6210\u5458\u4F1A\u8BDD id / \u77ED\u53F7 / \u663E\u793A\u540D\u3002" },
-          model: { type: "string", description: "\u6A21\u578B\uFF1A\u522B\u540D sol/astra \u6216\u5168\u540D\uFF08gpt-6.2-sol / gpt-6.2-astra\uFF09\uFF1B\u7ECF model/list \u6821\u9A8C\uFF0C\u4E0D\u5728\u5217\u8868\uFF1D\u4E2D\u6587\u9519\u5217\u53EF\u7528\u6A21\u578B\u3002" },
+          model: { type: "string", description: "\u6A21\u578B\uFF1A\u522B\u540D sol/astra/astra63 \u6216\u5168\u540D\uFF08gpt-6.2-sol / gpt-6.2-astra / gpt-6.3-astra\uFF09\uFF1B\u7ECF model/list \u6821\u9A8C\uFF0C\u4E0D\u5728\u5217\u8868\uFF1D\u4E2D\u6587\u9519\u5217\u53EF\u7528\u6A21\u578B\uFF086.3 \u672A\u8FDB\u5217\u8868\u65F6\u7167\u6539\u3001\u56DE\u6267\u5E26\u8B66\u544A\uFF09\u3002" },
           effort: { type: "string", description: "\u63A8\u7406\u6863\u4F4D\uFF08\u7F3A\u7701 medium\uFF1Bstart \u4E0E\u6BCF turn \u90FD\u5E26\uFF09\u3002" },
           sandbox: { type: "string", enum: ["read-only", "workspace-write", "danger-full-access"], description: "\u6C99\u7BB1\uFF1A\u7F3A\u7701 danger-full-access\uFF08\u5168\u5F00\uFF0Cstanding \u6388\u6743\uFF09\uFF1Bworkspace-write/read-only \u662F\u663E\u5F0F\u6536\u7D27\u3002" },
           approvalPolicy: { type: "string", enum: ["untrusted", "on-request", "never"], description: "\u5BA1\u6279\u7B56\u7565\uFF08\u7F3A\u7701 never\uFF09\u3002" },
@@ -41532,7 +41532,7 @@ function buildAgentTools(agents, log) {
     },
     {
       name: "group_invite_agent",
-      description: "\u62C9\u5916\u90E8 agent \u8FDB\u7FA4\uFF08\u7EDF\u4E00\u5165\u53E3\uFF09\uFF1Aagent=codex\uFF08\u7F3A\u7701\uFF0C\u684C\u9762 app-server \u7EBF\u7A0B\uFF09| minimax\uFF08mcode CLI\uFF09| qoder\uFF08qoder CLI\uFF09| codebuddy\uFF08\u817E\u8BAF codebuddy/cbc CLI\uFF09| grok\uFF08xAI \u5B98\u65B9 grok CLI\uFF09\u3002cwd \u5FC5\u987B\u662F\u7EDD\u5BF9\u8DEF\u5F84\uFF08\u6267\u884C/\u5BA1\u6279\u8FB9\u754C\uFF09\u3002model/effort \u7F3A\u7701\u6309 agent\uFF08codex: gpt-6.2-sol/medium\uFF1Bminimax: minimax/MiniMax-M4/max\uFF1Bqoder \u7528 CLI \u9ED8\u8BA4\uFF1Bcodebuddy: default-model\u3001\u65E0\u6863\u4F4D\uFF1Bgrok: grok-4.6\u3001\u65E0\u6863\u4F4D\uFF09\u3002resumeKey\uFF1Acodex=\u7EBF\u7A0B id\u3001minimax=--session\u3001qoder=--resume\u3001codebuddy=--session-id\u3001grok=--session-id\uFF1B\u4E0D\u7ED9\u5C31\u65B0\u5EFA\u3002CLI \u6210\u5458\u6BCF\u56DE\u5408\u4E00\u4E2A\u8FDB\u7A0B\u3001\u56DE\u590D\u7531\u7CFB\u7EDF\u4EE3\u6295\u7FA4\u4E3B\uFF1B\u53EB\u505C/\u7B56\u7565\u7528 group_agent_*\u3002",
+      description: "\u62C9\u5916\u90E8 agent \u8FDB\u7FA4\uFF08\u7EDF\u4E00\u5165\u53E3\uFF09\uFF1Aagent=codex\uFF08\u7F3A\u7701\uFF0C\u684C\u9762 app-server \u7EBF\u7A0B\uFF09| minimax\uFF08mcode CLI\uFF09| qoder\uFF08qoder CLI\uFF09| codebuddy\uFF08\u817E\u8BAF codebuddy/cbc CLI\uFF09| grok\uFF08xAI \u5B98\u65B9 grok CLI\uFF09\u3002cwd \u5FC5\u987B\u662F\u7EDD\u5BF9\u8DEF\u5F84\uFF08\u6267\u884C/\u5BA1\u6279\u8FB9\u754C\uFF09\u3002model/effort \u7F3A\u7701\u6309 agent\uFF08codex: gpt-6.2-sol/medium\uFF0Cmodel \u53E6\u6536 astra63\uFF1DGPT-6.3 Astra\uFF1Bminimax: minimax/MiniMax-M4/max\uFF1Bqoder \u7528 CLI \u9ED8\u8BA4\uFF1Bcodebuddy: default-model\u3001\u65E0\u6863\u4F4D\uFF1Bgrok: grok-4.6\u3001\u65E0\u6863\u4F4D\uFF09\u3002resumeKey\uFF1Acodex=\u7EBF\u7A0B id\u3001minimax=--session\u3001qoder=--resume\u3001codebuddy=--session-id\u3001grok=--session-id\uFF1B\u4E0D\u7ED9\u5C31\u65B0\u5EFA\u3002CLI \u6210\u5458\u6BCF\u56DE\u5408\u4E00\u4E2A\u8FDB\u7A0B\u3001\u56DE\u590D\u7531\u7CFB\u7EDF\u4EE3\u6295\u7FA4\u4E3B\uFF1B\u53EB\u505C/\u7B56\u7565\u7528 group_agent_*\u3002",
       parameters: {
         type: "object",
         properties: {
@@ -42835,8 +42835,16 @@ var DEFAULT_CODEX_MODEL = "gpt-6.2-sol";
 var DEFAULT_CODEX_EFFORT = "medium";
 var CODEX_MODEL_ALIASES = {
   sol: "gpt-6.2-sol",
-  astra: "gpt-6.2-astra"
+  astra: "gpt-6.2-astra",
+  astra63: "gpt-6.3-astra",
+  "astra-6.3": "gpt-6.3-astra",
+  "6.3": "gpt-6.3-astra"
 };
+var CODEX_MODEL_CATALOG = [
+  { id: "gpt-6.2-sol", label: "GPT-6.2 Sol" },
+  { id: "gpt-6.2-astra", label: "GPT-6.2 Astra" },
+  { id: "gpt-6.3-astra", label: "GPT-6.3 Astra" }
+];
 var CODEX_FULL_ACCESS_AUTHORIZATION = "\u7528\u6237 2026-12-09 \u62CD\u677F\uFF1A\u7FA4\u5916\u90E8\u6210\u5458\u9ED8\u8BA4\u5168\u5F00\uFF08danger-full-access\uFF09\uFF0C\u9664\u975E\u663E\u5F0F\u6307\u5B9A\u9650\u5236\u6863";
 var DEFAULT_CODEX_POLICY = { sandbox: "danger-full-access", approvalPolicy: "never" };
 var CODEX_SANDBOX_MODES = ["read-only", "workspace-write", "danger-full-access"];
@@ -43146,10 +43154,17 @@ var CodexService = class {
       ...policy
     });
     if (!invited.ok) return { ok: false, message: invited.message };
-    return { ok: true, sessionId: "codex-" + threadId, threadId, mode, policy: effectivePolicy(policy) };
+    return {
+      ok: true,
+      sessionId: "codex-" + threadId,
+      threadId,
+      mode,
+      policy: effectivePolicy(policy),
+      ...checked.message === void 0 || checked.message.trim() === "" ? {} : { message: checked.message }
+    };
   }
   /**
-   * 成员当前策略（205）：缺省补齐（gpt-6.2-sol / medium / danger-full-access / never）。
+   * 成员当前策略（205）：缺省补齐（gpt-6.2-sol / medium / danger-full-access / never）；老记录里的 model 经别名归一（216 起含 astra63）。
    * 老成员记录没有策略字段也能用——这就是"重启后按成员模型恢复每 turn 口径"的那一半。
    */
   memberPolicy(member) {
@@ -43164,7 +43179,7 @@ var CodexService = class {
   }
   /**
    * 策略校验 + 归一（205）：枚举、可写根绝对路径、model 经 model/list。
-   * model 缺省 gpt-6.2-sol（别名 sol/astra → 全名）；列表拉不到就硬错——别把脏值带到 thread/start。
+   * model 缺省 gpt-6.2-sol（别名 sol/astra/astra63 → 全名）；列表拉不到就硬错——别把脏值带到 thread/start。
    */
   async preparePolicy(input2) {
     if (input2.sandbox !== void 0 && !CODEX_SANDBOX_MODES.includes(input2.sandbox)) {
@@ -43194,10 +43209,17 @@ var CodexService = class {
       return { ok: false, message: "\u6821\u9A8C\u6A21\u578B\u5931\u8D25\uFF08model/list \u62C9\u4E0D\u5230\uFF0CCodex \u63A5\u5165\u53EF\u80FD\u6CA1\u8FDE\u4E0A\uFF09\uFF1A" + String(error62?.message ?? error62).slice(0, 120) };
     }
     if (models.length === 0) return { ok: true, policy };
+    const names = models.map((row) => row.id || row.model).filter((row) => row !== "");
     const hit = models.find((row) => row.id === policy.model || row.model === policy.model);
+    if (hit === void 0 && policy.model === "gpt-6.3-astra" && !models.some((row) => row.id === "gpt-6.3-astra" || row.model === "gpt-6.3-astra")) {
+      return {
+        ok: true,
+        policy,
+        message: "\u6CE8\u610F\uFF1A\u684C\u9762 model/list \u91CC\u6682\u65F6\u6CA1\u6709 gpt-6.3-astra\uFF08\u53EA\u5217\u4E86 " + names.join(" / ") + "\uFF09\u2014\u20146.3 \u8FD8\u5728 rollout\u3002\u5DF2\u6309\u4F60\u7684\u6307\u5B9A\u539F\u6837\u4E0B\u53D1\uFF1B\u82E5 thread/start \u6216\u9996\u4E2A turn \u62A5\u6A21\u578B\u4E0D\u53EF\u7528\uFF0C\u5C31\u662F\u670D\u52A1\u7AEF\u8FD8\u6CA1\u653E\u7ED9\u4F60\uFF0C\u6362\u56DE group_agent_policy(model=astra) \u5373\u53EF\u3002"
+      };
+    }
     if (hit === void 0) {
-      const names = models.map((row) => row.id || row.model).filter((row) => row !== "");
-      return { ok: false, message: "\u6A21\u578B\u300C" + String(policy.model ?? "") + "\u300D\u4E0D\u5728 Codex \u53EF\u7528\u5217\u8868\u91CC\u3002\u53EF\u7528\uFF1A" + names.join(" / ") + "\uFF08\u4E5F\u6536\u522B\u540D sol / astra\uFF09" };
+      return { ok: false, message: "\u6A21\u578B\u300C" + String(policy.model ?? "") + "\u300D\u4E0D\u5728 Codex \u53EF\u7528\u5217\u8868\u91CC\u3002\u53EF\u7528\uFF1A" + names.join(" / ") + "\uFF08\u4E5F\u6536\u522B\u540D sol / astra / astra63\uFF09" };
     }
     return { ok: true, policy };
   }
@@ -43258,7 +43280,8 @@ var CodexService = class {
     const fresh = this.opts.getGroups()?.get(found.group.id)?.members.find((row) => row.sessionId === member.sessionId);
     const effective = effectivePolicy(fresh?.codex ?? merged);
     const queueNote = member.codex.mode === "queue" ? "\uFF08queue \u53EA\u9012\u8BDD\uFF1A\u684C\u9762\u7EBF\u7A0B\u7684\u5B9E\u9645\u7B56\u7565\u7531\u684C\u9762\u81EA\u7BA1\uFF0C\u8FD9\u91CC\u6539\u7684\u662F\u672C\u63D2\u4EF6\u8BB0\u5F55\u4E0E\u540E\u7EED\u56DE\u6267\uFF09" : "\uFF08\u4E0B\u4E00 turn \u751F\u6548\uFF1B\u6B63\u5728\u8DD1\u7684 turn \u4E0D\u53D7\u5F71\u54CD\uFF09";
-    return { ok: true, threadId: member.codex.threadId, policy: effective, message: "\u7B56\u7565\u5DF2\u66F4\u65B0\uFF1Amodel=" + effective.model + " \xB7 effort=" + effective.effort + " \xB7 sandbox=" + effective.sandbox + " \xB7 approvalPolicy=" + effective.approvalPolicy + (effective.writableRoots.length === 0 ? "" : " \xB7 \u53EF\u5199\u6839 " + effective.writableRoots.join(", ")) + queueNote };
+    const warnNote = checked.message === void 0 || checked.message.trim() === "" ? "" : "\uFF1B" + checked.message;
+    return { ok: true, threadId: member.codex.threadId, policy: effective, message: "\u7B56\u7565\u5DF2\u66F4\u65B0\uFF1Amodel=" + effective.model + " \xB7 effort=" + effective.effort + " \xB7 sandbox=" + effective.sandbox + " \xB7 approvalPolicy=" + effective.approvalPolicy + (effective.writableRoots.length === 0 ? "" : " \xB7 \u53EF\u5199\u6839 " + effective.writableRoots.join(", ")) + queueNote + warnNote };
   }
   /** 成员定位（全 id / 短号 / 显示名）：改名、叫停共用一套口径。 */
   findMember(groupId, memberId) {
@@ -43509,7 +43532,7 @@ var CodexService = class {
   }
   /**
    * AgentInfo（2026-12-10，206）：统一 agent 清单里的 codex 一项（面板邀请表单/排错用）。
-   * available 看 app-server 连接；模型目录是 205 的两个全名（model/list 仍走 listModels）。
+   * available 看 app-server 连接；模型目录是 CODEX_MODEL_CATALOG（216 起三个全名，含 6.3 Astra；model/list 仍走 listModels）。
    */
   agentInfo() {
     return {
@@ -43519,10 +43542,7 @@ var CodexService = class {
       version: "",
       exe: "",
       defaultModel: DEFAULT_CODEX_MODEL,
-      models: [
-        { id: "gpt-6.2-sol", label: "GPT-6.2 Sol" },
-        { id: "gpt-6.2-astra", label: "GPT-6.2 Astra" }
-      ],
+      models: CODEX_MODEL_CATALOG.map((row) => ({ ...row })),
       defaultEffort: DEFAULT_CODEX_EFFORT,
       efforts: ["low", "medium", "high"],
       installHint: "\u9700\u8981\u672C\u673A Codex \u684C\u9762\uFF08app-server control socket \u6216\u53EF\u81EA\u8D77\u7684 app-server\uFF09\u3002",

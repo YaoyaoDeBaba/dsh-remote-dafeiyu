@@ -23,6 +23,7 @@ import {
   CODEX_QUEUE_LOCKED_TEXT,
   CODEX_FULL_ACCESS_AUTHORIZATION,
   CODEX_APPROVAL_POLICIES,
+  CODEX_MODEL_CATALOG,
   CODEX_SANDBOX_MODES,
   DEFAULT_CODEX_EFFORT,
   DEFAULT_CODEX_MODEL,
@@ -187,11 +188,19 @@ export class CodexService {
       ...policy,
     })
     if (!invited.ok) return { ok: false, message: invited.message }
-    return { ok: true, sessionId: 'codex-' + threadId, threadId, mode, policy: effectivePolicy(policy) }
+    // 216：checkModel 的警告（例如 6.3 还没进服务端 model/list）原样带回给调用方，不静默。
+    return {
+      ok: true,
+      sessionId: 'codex-' + threadId,
+      threadId,
+      mode,
+      policy: effectivePolicy(policy),
+      ...(checked.message === undefined || checked.message.trim() === '' ? {} : { message: checked.message }),
+    }
   }
 
   /**
-   * 成员当前策略（205）：缺省补齐（gpt-6.2-sol / medium / danger-full-access / never）。
+   * 成员当前策略（205）：缺省补齐（gpt-6.2-sol / medium / danger-full-access / never）；老记录里的 model 经别名归一（216 起含 astra63）。
    * 老成员记录没有策略字段也能用——这就是"重启后按成员模型恢复每 turn 口径"的那一半。
    */
   private memberPolicy(member: GroupMember): CodexPolicy {
@@ -207,7 +216,7 @@ export class CodexService {
 
   /**
    * 策略校验 + 归一（205）：枚举、可写根绝对路径、model 经 model/list。
-   * model 缺省 gpt-6.2-sol（别名 sol/astra → 全名）；列表拉不到就硬错——别把脏值带到 thread/start。
+   * model 缺省 gpt-6.2-sol（别名 sol/astra/astra63 → 全名）；列表拉不到就硬错——别把脏值带到 thread/start。
    */
   private async preparePolicy(input: {
     model?: string
@@ -244,10 +253,21 @@ export class CodexService {
       return { ok: false, message: '校验模型失败（model/list 拉不到，Codex 接入可能没连上）：' + String((error as Error)?.message ?? error).slice(0, 120) }
     }
     if (models.length === 0) return { ok: true, policy }
+    const names = models.map((row) => row.id || row.model).filter((row) => row !== '')
     const hit = models.find((row) => row.id === policy.model || row.model === policy.model)
+    // 216：6.3 还在 rollout，桌面 model/list 没列出时也要能拉（用户点名要 Astra 6.3）——先于硬错判断。
+    if (hit === undefined && policy.model === 'gpt-6.3-astra' && !models.some((row) => row.id === 'gpt-6.3-astra' || row.model === 'gpt-6.3-astra')) {
+      return {
+        ok: true,
+        policy,
+        message:
+          '注意：桌面 model/list 里暂时没有 gpt-6.3-astra（只列了 ' + names.join(' / ') + '）——6.3 还在 rollout。' +
+          '已按你的指定原样下发；若 thread/start 或首个 turn 报模型不可用，就是服务端还没放给你，' +
+          '换回 group_agent_policy(model=astra) 即可。',
+      }
+    }
     if (hit === undefined) {
-      const names = models.map((row) => row.id || row.model).filter((row) => row !== '')
-      return { ok: false, message: '模型「' + String(policy.model ?? '') + '」不在 Codex 可用列表里。可用：' + names.join(' / ') + '（也收别名 sol / astra）' }
+      return { ok: false, message: '模型「' + String(policy.model ?? '') + '」不在 Codex 可用列表里。可用：' + names.join(' / ') + '（也收别名 sol / astra / astra63）' }
     }
     return { ok: true, policy }
   }
@@ -329,7 +349,8 @@ export class CodexService {
     const queueNote = member.codex.mode === 'queue'
       ? '（queue 只递话：桌面线程的实际策略由桌面自管，这里改的是本插件记录与后续回执）'
       : '（下一 turn 生效；正在跑的 turn 不受影响）'
-    return { ok: true, threadId: member.codex.threadId, policy: effective, message: '策略已更新：model=' + effective.model + ' · effort=' + effective.effort + ' · sandbox=' + effective.sandbox + ' · approvalPolicy=' + effective.approvalPolicy + (effective.writableRoots.length === 0 ? '' : ' · 可写根 ' + effective.writableRoots.join(', ')) + queueNote }
+    const warnNote = checked.message === undefined || checked.message.trim() === '' ? '' : '；' + checked.message
+    return { ok: true, threadId: member.codex.threadId, policy: effective, message: '策略已更新：model=' + effective.model + ' · effort=' + effective.effort + ' · sandbox=' + effective.sandbox + ' · approvalPolicy=' + effective.approvalPolicy + (effective.writableRoots.length === 0 ? '' : ' · 可写根 ' + effective.writableRoots.join(', ')) + queueNote + warnNote }
   }
 
   /** 成员定位（全 id / 短号 / 显示名）：改名、叫停共用一套口径。 */
@@ -637,7 +658,7 @@ export class CodexService {
 
   /**
    * AgentInfo（2026-12-10，206）：统一 agent 清单里的 codex 一项（面板邀请表单/排错用）。
-   * available 看 app-server 连接；模型目录是 205 的两个全名（model/list 仍走 listModels）。
+   * available 看 app-server 连接；模型目录是 CODEX_MODEL_CATALOG（216 起三个全名，含 6.3 Astra；model/list 仍走 listModels）。
    */
   agentInfo(): AgentInfo {
     return {
@@ -647,10 +668,7 @@ export class CodexService {
       version: '',
       exe: '',
       defaultModel: DEFAULT_CODEX_MODEL,
-      models: [
-        { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' },
-        { id: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' },
-      ],
+      models: CODEX_MODEL_CATALOG.map((row) => ({ ...row })),
       defaultEffort: DEFAULT_CODEX_EFFORT,
       efforts: ['low', 'medium', 'high'],
       installHint: '需要本机 Codex 桌面（app-server control socket 或可自起的 app-server）。',

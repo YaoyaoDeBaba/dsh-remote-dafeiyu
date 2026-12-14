@@ -3,7 +3,7 @@
  *
  * 治「群线程比桌面更紧 ⇒ 经常被沙箱挡住」：原实现把 sandbox 写死 workspace-write、不传 model。
  * 205 默认值按**用户 2026-12-09 11:2x 拍板**：
- * - model = gpt-6.2-sol（别名 sol / astra → gpt-6.2-sol / gpt-6.2-astra）；
+ * - model = gpt-6.2-sol（别名 sol / astra / astra63 → gpt-6.2-sol / gpt-6.2-astra / gpt-6.3-astra）；
  * - effort = medium（中档；start 与每 turn 都带，允许显式覆盖）；
  * - sandbox = danger-full-access（standing 授权：「默认全开，除非要求限制」）；
  *   限制档 read-only / workspace-write 只在显式指定时生效，可写根仅限制档有意义；

@@ -67,7 +67,7 @@ export interface CodexBridge {
     label?: string
     role?: string
     mode?: 'live' | 'queue'
-    /** 205：策略（model 收别名 sol/astra；sandbox/approval 枚举；writableRoots 绝对路径）。 */
+    /** 205：策略（model 收别名 sol/astra/astra63；sandbox/approval 枚举；writableRoots 绝对路径）。 */
     model?: string
     effort?: string
     sandbox?: 'read-only' | 'workspace-write' | 'danger-full-access'
@@ -537,7 +537,7 @@ function buildCodexGroupTools(codex: CodexBridge, log: (message: string, fields?
           label: { type: 'string', description: '显示名（默认「Codex 外援」；name 优先，两处只传一个）。' },
           role: { type: 'string', description: '身份备注（≤20 字）。' },
           mode: { type: 'string', enum: ['live', 'queue'], description: '控制模式，缺省 live（工作流 C，推荐直接新建线程）。queue＝桌面持锁旧线程只递话（必须给 threadId；叫停/直播/审批桥不可用）。' },
-          model: { type: 'string', description: '模型（缺省 gpt-6.2-sol；也收别名 sol / astra → gpt-6.2-sol / gpt-6.2-astra）。经 model/list 校验，不在列表＝中文错并列出可用模型。' },
+          model: { type: 'string', description: '模型（缺省 gpt-6.2-sol；也收别名 sol / astra / astra63 → gpt-6.2-sol / gpt-6.2-astra / gpt-6.3-astra，216 起支持 Astra 6.3）。经 model/list 校验，不在列表＝中文错并列出可用模型；6.3 尚未进列表时照拉但回执带警告。' },
           effort: { type: 'string', description: '推理档位（缺省 medium＝中档；start 与每 turn 都带）。' },
           sandbox: { type: 'string', enum: ['read-only', 'workspace-write', 'danger-full-access'], description: '沙箱（缺省 danger-full-access＝全开，用户 2026-12-09 standing 授权；限制档只在显式指定时生效）。' },
           approvalPolicy: { type: 'string', enum: ['untrusted', 'on-request', 'never'], description: '审批策略（缺省 never，保持 199 口径）。' },
@@ -796,13 +796,13 @@ function buildCodexGroupTools(codex: CodexBridge, log: (message: string, fields?
     },
     {
       name: 'group_codex_policy',
-      description: '改外部 Codex 成员的策略（模型/推理档位/沙箱/审批/可写根）：**下一 turn 生效**，正在跑的 turn 不受影响；每次实际变更写一条 system 审计（old→new＋来源）。缺省 model=gpt-6.2-sol（可传别名 sol/astra，经 model/list 校验）、effort=medium、sandbox=danger-full-access（用户 2026-12-09 standing 授权：默认全开，只有显式指定 read-only/workspace-write 才收紧）、approvalPolicy=never。只传部分字段：其余保持当前值。可写根必须是绝对路径，仅 workspace-write 有意义。',
+      description: '改外部 Codex 成员的策略（模型/推理档位/沙箱/审批/可写根）：**下一 turn 生效**，正在跑的 turn 不受影响；每次实际变更写一条 system 审计（old→new＋来源）。缺省 model=gpt-6.2-sol（可传别名 sol/astra/astra63，经 model/list 校验；astra63 = GPT-6.3 Astra）、effort=medium、sandbox=danger-full-access（用户 2026-12-09 standing 授权：默认全开，只有显式指定 read-only/workspace-write 才收紧）、approvalPolicy=never。只传部分字段：其余保持当前值。可写根必须是绝对路径，仅 workspace-write 有意义。',
       parameters: {
         type: 'object',
         properties: {
           groupId: { type: 'string', description: '群 id。' },
           memberId: { type: 'string', description: '外部成员会话 id / 短号 / 显示名。' },
-          model: { type: 'string', description: '模型：别名 sol/astra 或全名（gpt-6.2-sol / gpt-6.2-astra）；经 model/list 校验，不在列表＝中文错列可用模型。' },
+          model: { type: 'string', description: '模型：别名 sol/astra/astra63 或全名（gpt-6.2-sol / gpt-6.2-astra / gpt-6.3-astra）；经 model/list 校验，不在列表＝中文错列可用模型（6.3 未进列表时照改、回执带警告）。' },
           effort: { type: 'string', description: '推理档位（缺省 medium；start 与每 turn 都带）。' },
           sandbox: { type: 'string', enum: ['read-only', 'workspace-write', 'danger-full-access'], description: '沙箱：缺省 danger-full-access（全开，standing 授权）；workspace-write/read-only 是显式收紧。' },
           approvalPolicy: { type: 'string', enum: ['untrusted', 'on-request', 'never'], description: '审批策略（缺省 never）。' },
@@ -883,7 +883,7 @@ function buildAgentTools(agents: AgentBridge, log: (message: string, fields?: Re
     },
     {
       name: 'group_invite_agent',
-      description: '拉外部 agent 进群（统一入口）：agent=codex（缺省，桌面 app-server 线程）| minimax（mcode CLI）| qoder（qoder CLI）| codebuddy（腾讯 codebuddy/cbc CLI）| grok（xAI 官方 grok CLI）。cwd 必须是绝对路径（执行/审批边界）。model/effort 缺省按 agent（codex: gpt-6.2-sol/medium；minimax: minimax/MiniMax-M4/max；qoder 用 CLI 默认；codebuddy: default-model、无档位；grok: grok-4.6、无档位）。resumeKey：codex=线程 id、minimax=--session、qoder=--resume、codebuddy=--session-id、grok=--session-id；不给就新建。CLI 成员每回合一个进程、回复由系统代投群主；叫停/策略用 group_agent_*。',
+      description: '拉外部 agent 进群（统一入口）：agent=codex（缺省，桌面 app-server 线程）| minimax（mcode CLI）| qoder（qoder CLI）| codebuddy（腾讯 codebuddy/cbc CLI）| grok（xAI 官方 grok CLI）。cwd 必须是绝对路径（执行/审批边界）。model/effort 缺省按 agent（codex: gpt-6.2-sol/medium，model 另收 astra63＝GPT-6.3 Astra；minimax: minimax/MiniMax-M4/max；qoder 用 CLI 默认；codebuddy: default-model、无档位；grok: grok-4.6、无档位）。resumeKey：codex=线程 id、minimax=--session、qoder=--resume、codebuddy=--session-id、grok=--session-id；不给就新建。CLI 成员每回合一个进程、回复由系统代投群主；叫停/策略用 group_agent_*。',
       parameters: {
         type: 'object',
         properties: {

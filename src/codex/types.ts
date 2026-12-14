@@ -37,7 +37,7 @@ export const CODEX_QUEUE_LOCKED_TEXT = '桌面持有线程，外部不可控（q
  * 运行中**不交互式问用户**（用户在手机远程指挥，够不到确认面）——审批仍按边界自动答。
  *
  * 默认值（205，**用户 2026-12-09 11:2x 拍板覆盖旧口径**）：
- * - model = gpt-6.2-sol（别名 sol/astra → gpt-6.2-sol / gpt-6.2-astra）；
+ * - model = gpt-6.2-sol（别名 sol/astra → gpt-6.2-sol / gpt-6.2-astra；astra63 → gpt-6.3-astra，2026-12-14 用户加收）；
  * - effort = medium（中档；start 与每 turn 都带，允许显式覆盖）；
  * - sandbox = danger-full-access（standing 授权：用户拍板「默认全开，除非要求限制」；
  *   限制档 read-only / workspace-write 只在用户显式指定时生效）；
@@ -62,11 +62,25 @@ export interface CodexPolicy {
 /** 默认模型（用户 2026-12-09 拍板：默认 6.2sol，指定时选 6.2astra）。 */
 export const DEFAULT_CODEX_MODEL = 'gpt-6.2-sol'
 export const DEFAULT_CODEX_EFFORT = 'medium'
-/** 用户手填短名 → 全名（invite/policy 都收；model/list 校验按全名）。 */
+/**
+ * 用户手填短名 → 全名（invite/policy 都收；model/list 校验按全名；大小写在 resolveModelAlias 里归一）。
+ *
+ * 216（2026-12-14，用户点名「拉 codex 会话支持 Astra 6.3」）：新增 astra63 → gpt-6.3-astra。
+ * 注意 `astra` 仍指 6.2 —— 6.3 是独立条目，不改老别名（历史判据与已落库成员的 model 值都不许被改写）。
+ */
 export const CODEX_MODEL_ALIASES: Record<string, string> = {
   sol: 'gpt-6.2-sol',
   astra: 'gpt-6.2-astra',
+  astra63: 'gpt-6.3-astra',
+  'astra-6.3': 'gpt-6.3-astra',
+  '6.3': 'gpt-6.3-astra',
 }
+/** 面板/文档用的模型目录（InviteInfo.models 与 codex AgentInfo 同源，别处不许另写一套）。 */
+export const CODEX_MODEL_CATALOG: Array<{ id: string; label: string }> = [
+  { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' },
+  { id: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' },
+  { id: 'gpt-6.3-astra', label: 'GPT-6.3 Astra' },
+]
 /** 全开的授权来源（审计/回执/注释同源，别处不许另写一套）。 */
 export const CODEX_FULL_ACCESS_AUTHORIZATION = '用户 2026-12-09 拍板：群外部成员默认全开（danger-full-access），除非显式指定限制档'
 

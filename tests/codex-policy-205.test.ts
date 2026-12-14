@@ -137,6 +137,49 @@ test('别名：sol / astra（大小写不敏感）→ 全名；全名原样', ()
   assert.equal(resolveCodexPolicy({ model: ' gpt-6.2-astra ' }).model, 'gpt-6.2-astra')
 })
 
+test('216：别名 astra63 / astra-6.3 / 6.3（大小写不敏感）→ gpt-6.3-astra；astra 仍是 6.2，不被改写', () => {
+  assert.equal(resolveCodexPolicy({ model: 'astra63' }).model, 'gpt-6.3-astra')
+  assert.equal(resolveCodexPolicy({ model: 'Astra63' }).model, 'gpt-6.3-astra', '大小写不敏感')
+  assert.equal(resolveCodexPolicy({ model: 'astra-6.3' }).model, 'gpt-6.3-astra')
+  assert.equal(resolveCodexPolicy({ model: '6.3' }).model, 'gpt-6.3-astra')
+  assert.equal(resolveCodexPolicy({ model: ' gpt-6.3-astra ' }).model, 'gpt-6.3-astra', '全名原样')
+  assert.equal(resolveCodexPolicy({ model: 'astra' }).model, 'gpt-6.2-astra', '老别名不变（历史成员记录不受影响）')
+  assert.equal(resolveCodexPolicy({}).model, DEFAULT_CODEX_MODEL, '缺省仍是 6.2-sol')
+})
+
+test('216：邀请 Astra 6.3——model/list 已列出就照拉；没列出则照拉但回执带警告（用户点名要 6.3）', async () => {
+  const with63 = setup({ models: [...MODELS, { id: 'gpt-6.3-astra', model: 'gpt-6.3-astra', displayName: '6.3 Astra' }], startThreadId: 'th-63' })
+  try {
+    const r = await with63.service.inviteExternal({ groupId: with63.id, cwd: 'D:/proj', model: 'astra63' })
+    assert.equal(r.ok, true)
+    assert.equal(r.policy?.model, 'gpt-6.3-astra')
+    assert.equal(with63.fc.of('thread/start')[0]!.params.model, 'gpt-6.3-astra')
+    assert.equal(r.message, undefined, '列表里有 6.3 就不该有警告')
+  } finally { rmSync(with63.dir, { recursive: true, force: true }) }
+  const pending = setup({ startThreadId: 'th-63b' })
+  try {
+    const r = await pending.service.inviteExternal({ groupId: pending.id, cwd: 'D:/proj', model: 'astra63' })
+    assert.equal(r.ok, true, '没列出也照拉（rollout 期间）')
+    assert.ok(String(r.message ?? '').includes('gpt-6.3-astra'), '回执要写明 6.3 没进列表：' + String(r.message ?? ''))
+    assert.ok(String(r.message ?? '').includes('rollout'))
+    assert.equal(pending.fc.of('thread/start')[0]!.params.model, 'gpt-6.3-astra')
+  } finally { rmSync(pending.dir, { recursive: true, force: true }) }
+})
+
+test('216：group_agent_policy 改 astra63 → 成员落盘 gpt-6.3-astra（没列出也照改并带警告）', async () => {
+  const s = setup({ startThreadId: 'th-p63' })
+  try {
+    const inv = await s.service.inviteExternal({ groupId: s.id, cwd: 'D:/proj', model: 'sol' })
+    assert.equal(inv.ok, true)
+    const changed = await s.service.setPolicy({ groupId: s.id, memberId: 'codex-th-p63', model: 'astra63' })
+    assert.equal(changed.ok, true)
+    assert.equal(changed.policy?.model, 'gpt-6.3-astra')
+    assert.ok(String(changed.message ?? '').includes('gpt-6.3-astra'))
+    const member = s.groups.get(s.id)!.members.find((row) => row.sessionId === 'codex-th-p63')!
+    assert.equal(member.codex?.model, 'gpt-6.3-astra')
+  } finally { rmSync(s.dir, { recursive: true, force: true }) }
+})
+
 test('枚举 parity：groups 的镜像常量与 codex 域一字不差（groups 不 import codex 域）', () => {
   assert.deepEqual([...GROUP_CODEX_SANDBOX_MODES], [...CODEX_SANDBOX_MODES])
   assert.deepEqual([...GROUP_CODEX_APPROVAL_POLICIES], [...CODEX_APPROVAL_POLICIES])
