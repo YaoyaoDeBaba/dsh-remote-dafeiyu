@@ -1946,6 +1946,12 @@ export function mountSettingsSection(
             component,
           )
         } catch (error) {
+          /*
+           * 0.3.0：同 id 重复注册会抛 "already has an entry with id ..."。
+           * 合页可能已经登记过同一张卡（我们这半的账号/人设合页与老卡 id 撞车），
+           * 那种情况页面其实已经在，不该按失败处理、更不该把它当成"没有这一页"。
+           */
+          if (/already has an entry with id/i.test(String((error as { message?: string })?.message ?? error))) return
           warnSection('设置分区注册失败（这一页不出现）', error)
         }
       })
