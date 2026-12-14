@@ -37,4 +37,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm format:check
+      # EE 预设门禁：需要本机 DSH 安装包，GitHub runner 上没有。有就严格跑（exit 1 = 漂了），
+      # 没有就明确跳过 —— 真正的升级门禁在维护者本机：pnpm check:preset → 红了跑 Refresh-EE.ps1。
+      - name: check:preset（有 DSH 安装包才跑，没有就跳过）
+        shell: bash
+        run: |
+          if [ -z "${DSH_INSTALL_DIR:-}" ]; then
+            echo "::notice::没有 DSH_INSTALL_DIR，跳过 check:preset（本机升级 DSH 后要跑）"
+            exit 0
+          fi
+          pnpm check:preset
       - run: pnpm test

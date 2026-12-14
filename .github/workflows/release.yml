@@ -83,6 +83,16 @@ jobs:
           pnpm format:check
           pnpm test
 
+      # 同 CI：只有带 DSH 安装包的环境（维护者本机跑 workflow）才真正校验 EE 预设，否则跳过。
+      - name: check:preset（有 DSH 安装包才跑，没有就跳过）
+        shell: bash
+        run: |
+          if [ -z "${DSH_INSTALL_DIR:-}" ]; then
+            echo "::notice::没有 DSH_INSTALL_DIR，跳过 check:preset"
+            exit 0
+          fi
+          pnpm check:preset
+
       - name: 标签必须与 package.json 的版本逐字一致
         env:
           TAG_NAME: ${{ github.ref_name }}

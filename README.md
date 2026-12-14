@@ -203,6 +203,25 @@ DSH 里派出去的 subagent 现在有地方看了：
 - `src/memory/*`：长期记忆（服务/路由/工具）；人设宿主的 `dafeiyu:memory` 段在 `src/persona/host.ts`。
 - 协议侧在 [`dsh-remote-protocol`](https://github.com/YaoyaoDeBaba/dsh-remote-protocol)（同一份命令的 payload/schema 登记）。
 
+## EE 预设：每次 DSH 升级后的门禁（维护者看）
+
+EE 是转生/分身默认用的省 token 档，它**不是手抄的**：由 `scripts/gen-ee-preset.mjs` 从安装包的
+`presets/ptc.patch.yml` 生成（以 ptc 为底，只裁 `--omit` 里的 jobs / schedule / goal / document 几族）。
+手抄过一次就出过事：0.3.0-rc.1 把 `dsh-tool-executor-ptc` 改名成 `dsh-tool-registry-ptc`，
+手抄副本还引用旧名，表现是选了 EE 的会话能显示、能输入，但发不出消息。
+
+升级 DSH 之后：
+
+1. 先跑门禁：`pnpm check:preset`（= `node scripts/gen-ee-preset.mjs --check`）。
+2. **exit 1 就跑** `pwsh -NoProfile -File ~\.dsh\dsh-recovery\Refresh-EE.ps1`
+   （先把现有 patch 备份到 `~/.dsh/dsh-recovery/preset-<时间戳>-ee-backup.yml` 再替换；
+   profile 自己的那份也要跑一次，它是按 id 覆盖、优先生效的那一层）。
+3. 再跑 `pnpm check:preset`，绿了再继续。
+
+`--check` 不一致时会单列插件清单的 **added / removed**：`+` 是新版新增（刷新后自动带上），
+`-` 是文件里还有、新版已经没有（刷新后去掉）。新版 ptc 里出现**没见过的插件默认带上**，
+所以升级只会多能力、不会静默漏掉；缺包则是硬错误（exit 2），不会生成一个起不来的预设。
+
 ## 构建
 
 ```bash

@@ -46,7 +46,7 @@
 #    2026-12-14 DSH 0.3.0-rc.1 升级踩过一次：手抄副本还引用已改名的 dsh-tool-executor-ptc，
 #    症状是选 EE 的会话能显示、能输入，但发不出消息。升级后应重跑 scripts/Refresh-EE.ps1。
 # 影响面：**只影响选用它的新会话**；老会话保留原组合（宿主文档：现有 Agent 保留已经使用的组合）。
-# 校验：node scripts/gen-ee-preset.mjs --check（不一致 exit 1）；判据 tests/ee-preset.test.ts。
+# 校验：pnpm check:preset（不一致 exit 1，并单列插件清单的 added / removed）；判据 tests/ee-preset.test.ts。
 # 回滚：删掉这一整行（到文件末尾）即可；或跑 ~/.dsh/dsh-recovery/restore-preset.ps1。
 - insert:
     - id: preset-EE

@@ -12,6 +12,14 @@
  * 现在改成每次从安装包生成：以 ptc 为底，去掉 EE 有意省略的族，再改 id/name/description。
  * 升级后跑一次 scripts/Refresh-EE.ps1（它会把备份落到 ~/.dsh/dsh-recovery/ 再替换）。
  *
+ * ## 未来友好（别让下一次小升级又坏）
+ *
+ * - 新版 ptc 里出现**没见过的插件**：默认**带上它**（跟着新版走）。裁剪只认 --omit 列表，
+ *   所以升级后 EE 会自动长出新能力，而不是静默漏掉。
+ * - --check 除了逐行 diff，还会单独列插件清单的 added / removed（生成才有 / 文件才有），
+ *   一眼看出是"新版新增了插件"还是"文件里还留着已删除/改名的"。
+ * - 缺包仍是硬错误（exit 2）：把一个安装包里不存在的名字带进 EE，等于造一个起不来的预设。
+ *
  * ## 用法
  *
  *   node scripts/gen-ee-preset.mjs                     # 打印 insert 片段
@@ -54,7 +62,7 @@ const HELP = [
   '      [--name <名>] [--description <说明>] [--order <n>] [--omit a,b] [--add-omit c]',
   '      [--no-verify] [--json] [--check [--file <patch>]]',
   '',
-  '  --check  与现有 patch 里的 EE 段比对；不一致 exit 1（缺包/源无效 exit 2）。',
+  '  --check  与现有 patch 里的 EE 段比对；不一致 exit 1，并单列插件清单的 added / removed。',
 ].join(NL)
 
 function fail(message) {
@@ -278,6 +286,8 @@ function transform(sourceText, options) {
     }
   }
 
+  // 不在省略表里的条目**原样保留**：新版 ptc 加了没见过的插件也照样带上（跟着新版走），
+  // 升级只会多能力，不会静默漏掉。
   const omit = new Set(options.omit)
   const kept = []
   const removed = []
@@ -370,6 +380,28 @@ function extractPresetRow(text) {
     }
   }
   return { rowIndent, lines: lines.slice(start, end) }
+}
+
+/** 从一个 preset 行里取顶层插件 id（group 内部的条目不算）。 */
+function pluginIdsOfRow(rowLines) {
+  if (rowLines.length === 0) return []
+  const rowIndent = indentOf(rowLines[0])
+  const configIdx = rowLines.findIndex(
+    (line, index) => index > 0 && /^ *config: *$/.test(line) && indentOf(line) > rowIndent,
+  )
+  if (configIdx < 0) return []
+  const configIndent = indentOf(rowLines[configIdx])
+  const pluginsIdx = rowLines.findIndex(
+    (line, index) => index > configIdx && /^ *plugins: *$/.test(line) && indentOf(line) === configIndent + 2,
+  )
+  if (pluginsIdx < 0) return []
+  const entryIndent = indentOf(rowLines[pluginsIdx]) + 2
+  const ids = []
+  for (let index = pluginsIdx + 1; index < rowLines.length; index += 1) {
+    const match = /^( *)- id: ([A-Za-z0-9_.-]+) *$/.exec(rowLines[index])
+    if (match && match[1].length === entryIndent) ids.push(match[2])
+  }
+  return ids
 }
 
 function normalizeLines(lines) {
@@ -571,16 +603,31 @@ function runCheck(options, result) {
     expected.length === actual.length &&
     expected.every((line, index) => line === actual[index])
   const diff = same ? [] : diffLines(actual, expected)
+  // 插件清单的漂移单独列：新版新增的（生成才有）与已删/改名的（文件才有）。
+  // 这两行是"未来友好"的观测口 —— 升级后插件名单变了，先看这里再看逐行 diff。
+  const generatedIds = result.plugins.map((plugin) => plugin.id)
+  const fileIds = current ? pluginIdsOfRow(current.lines) : []
+  const added = generatedIds.filter((id) => fileIds.indexOf(id) < 0)
+  const removed = fileIds.filter((id) => generatedIds.indexOf(id) < 0)
   if (options.json) {
-    process.stdout.write(JSON.stringify({ ok: same, file, diff }, null, 2) + NL)
+    process.stdout.write(JSON.stringify({ ok: same, file, added, removed, diff }, null, 2) + NL)
     return same ? 0 : 1
   }
   if (same) {
-    process.stdout.write('✔ ' + file + ' 里的 EE 段与生成结果一致（' + actual.length + ' 行）' + NL)
+    process.stdout.write(
+      '✔ ' + file + ' 里的 EE 段与生成结果一致（' + actual.length + ' 行，' + generatedIds.length + ' 个插件）' + NL,
+    )
     return 0
   }
   process.stdout.write('✗ ' + file + ' 里的 EE 段与生成结果不一致：' + NL)
   if (!current) process.stdout.write('  目标文件里没有 "- id: preset-EE"，还没装 EE？' + NL)
+  process.stdout.write('  插件清单（生成 ' + generatedIds.length + ' 个 / 文件 ' + fileIds.length + ' 个）：' + NL)
+  process.stdout.write(
+    '    + 生成有、文件没有（刷新后会带上）：' + (added.length > 0 ? added.join(', ') : '（无）') + NL,
+  )
+  process.stdout.write(
+    '    - 文件有、生成没有（刷新后会去掉）：' + (removed.length > 0 ? removed.join(', ') : '（无）') + NL,
+  )
   for (const line of diff.slice(0, 80)) process.stdout.write('  ' + line + NL)
   if (diff.length > 80) process.stdout.write('  …（还有 ' + (diff.length - 80) + ' 行差异）' + NL)
   process.stdout.write('  修复：跑 scripts/Refresh-EE.ps1（会先备份到 ~/.dsh/dsh-recovery/）' + NL)

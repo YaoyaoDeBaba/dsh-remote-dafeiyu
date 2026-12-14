@@ -206,3 +206,81 @@ test('输出形式：默认 insert（bundle patch 用），--form override 出�
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('未来友好：新版 ptc 出现没见过的插件时默认带上（只裁 --omit 列表）', () => {
+  const dir = makeFixture(
+    [
+      { id: 'persona', name: '@deepseek-ai/dsh-persona' },
+      { id: 'tool-brand-new', name: '@deepseek-ai/dsh-tool-brand-new' },
+    ],
+    ['dsh-persona', 'dsh-tool-brand-new'],
+  )
+  try {
+    const summary = generate(['--source', dir])
+    const ids = pluginIds(summary)
+    assert.ok(ids.includes('tool-brand-new'), '没见过的插件必须默认带上（跟着新版走）：' + ids.join(','))
+    assert.ok(summary.snippet.includes("name: '@deepseek-ai/dsh-tool-brand-new'"), '片段里要带它的包名')
+    assert.ok(!summary.removed.includes('tool-brand-new'), '默认省略表里没有它，不该被裁')
+
+    const trimmed = generate(['--source', dir, '--add-omit', 'tool-brand-new'])
+    assert.ok(!pluginIds(trimmed).includes('tool-brand-new'), '只有 --add-omit 之后才允许被裁')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('--check 单列漂移：added（新版新增、文件里还没有）', () => {
+  const dir = makeFixture(
+    [
+      { id: 'persona', name: '@deepseek-ai/dsh-persona' },
+      { id: 'tool-brand-new', name: '@deepseek-ai/dsh-tool-brand-new' },
+    ],
+    ['dsh-persona', 'dsh-tool-brand-new'],
+  )
+  try {
+    const summary = generate(['--source', dir, '--form', 'override'])
+    const stale = summary.snippet
+      .split(NL)
+      .filter((line) => !line.includes('tool-brand-new'))
+      .join(NL)
+    const staleFile = path.join(dir, 'stale.patch.yml')
+    writeFileSync(staleFile, stale, 'utf8')
+
+    const result = run(['--source', dir, '--check', '--file', staleFile])
+    assert.equal(result.status, 1, '文件少一个新插件也必须 exit 1：' + result.stdout)
+    assert.ok(result.stdout.includes('tool-brand-new'), '输出要点名新增的插件：' + result.stdout.slice(0, 400))
+    assert.ok(result.stdout.includes('生成有、文件没有'), '要有 added 那一行')
+
+    const json = run(['--source', dir, '--check', '--file', staleFile, '--json'])
+    const parsed = JSON.parse(json.stdout) as { ok: boolean; added: string[]; removed: string[] }
+    assert.deepEqual(parsed.added, ['tool-brand-new'])
+    assert.deepEqual(parsed.removed, [])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('--check 反向：文件里还留着新版没有的插件 ⇒ 出现在 removed 里', () => {
+  const dir = makeFixture([{ id: 'persona', name: '@deepseek-ai/dsh-persona' }], ['dsh-persona'])
+  try {
+    const summary = generate(['--source', dir, '--form', 'override'])
+    const withGone = summary.snippet.replace(
+      '    plugins:' + NL,
+      '    plugins:' + NL + '      - id: tool-gone' + NL + "        name: '@deepseek-ai/dsh-tool-gone'" + NL,
+    )
+    assert.ok(withGone !== summary.snippet, '夹具没改到（plugins: 行没找到）')
+    const file = path.join(dir, 'with-gone.patch.yml')
+    writeFileSync(file, withGone, 'utf8')
+
+    const result = run(['--source', dir, '--check', '--file', file])
+    assert.equal(result.status, 1, '多一个已消失的插件也必须 exit 1：' + result.stdout)
+    assert.ok(result.stdout.includes('文件有、生成没有'), '要有 removed 那一行')
+
+    const json = run(['--source', dir, '--check', '--file', file, '--json'])
+    const parsed = JSON.parse(json.stdout) as { added: string[]; removed: string[] }
+    assert.deepEqual(parsed.added, [])
+    assert.deepEqual(parsed.removed, ['tool-gone'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
