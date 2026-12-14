@@ -15,7 +15,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { AgentInfo, Groups, GroupMember, GroupRecord } from '../groups/service.js'
-import { shortId } from '../groups/service.js'
+import { externalAgentOf, shortId } from '../groups/service.js'
 import { commandFailureSummary, commandSummary, fileChangeSummary, isWorthyItem, turnSummary } from './aggregate.js'
 import { autoApproval } from './policy.js'
 import type { CodexItemEntry, CodexTransport, DeliveryStateEvent } from './transport.js'
@@ -645,6 +645,13 @@ export class CodexService {
       if (group.dissolvedAt !== undefined) continue
       for (const member of group.members) {
         if (member.kind !== 'codex' || member.codex === undefined) continue
+        /*
+         * 220 补丁（2026-12-14 真机抓到）：CLI 外部成员（grok/minimax/qoder/codebuddy）的 kind 也是 'codex'，
+         * 但它们的 codex.threadId 是 `<agent>-<随机串>`，不是真正的 codex 线程 id ——
+         * 一起补 resume 会报 `invalid session id: invalid character` 并写一条吓人的群记录。
+         * 只补真正的 codex 线程（没有 agent 键，或 agent==='codex'）。
+         */
+        if (externalAgentOf(member) !== 'codex') continue
         bound.push({
           threadId: member.codex.threadId,
           cwd: member.codex.cwd,

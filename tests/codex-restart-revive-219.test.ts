@@ -70,6 +70,16 @@ test('F1：单个 resume 失败不中断其余（active writer 是合法占用�
   assert.ok(result.failed[0]!.message.includes('active writer'))
 })
 
+test('F1 回归（220）：CLI 外部成员（grok 等）的 kind 也是 codex，但不许被当线程补 resume', async () => {
+  // 真机教训：把 grok-xxxx 当线程 id 传 thread/resume ⇒ invalid session id，还写一条吓人的群记录。
+  const { externalAgentOf } = await import('../src/groups/service.js')
+  const cliMember = { kind: 'codex' as const, codex: { agent: 'grok' as const, threadId: 'grok-b0c032322b', cwd: 'D:/p' } }
+  const realMember = { kind: 'codex' as const, codex: undefined }
+  assert.equal(externalAgentOf(cliMember), 'grok')
+  assert.equal(externalAgentOf(realMember), 'codex', '没有 codex 记录 ⇒ 真 codex')
+  // service 的筛选条件等价于这个断言：只有 externalAgentOf === 'codex' 才进 bound
+})
+
 test('F2：threadLiveness 三态——在/不在/查不了', async () => {
   const present = makeTransport(fakeConn({ onRequest: () => ({ data: [{ id: 'th-a' }] }) }).conn)
   assert.equal(await present.threadLiveness('th-a'), 'present')

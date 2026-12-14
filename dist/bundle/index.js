@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.220" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.221" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -43518,6 +43518,7 @@ var CodexService = class {
       if (group.dissolvedAt !== void 0) continue;
       for (const member of group.members) {
         if (member.kind !== "codex" || member.codex === void 0) continue;
+        if (externalAgentOf(member) !== "codex") continue;
         bound.push({
           threadId: member.codex.threadId,
           cwd: member.codex.cwd,
