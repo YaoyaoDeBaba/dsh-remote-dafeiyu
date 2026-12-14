@@ -1333,6 +1333,8 @@ export function apply(ctx, config, extra) {
       scope.effect(
         () => scope.webServer.register({
           kind: 'exact',
+          // 浏览器面（设置页「形象/人设」分栏）：0.3.0-rc.1 起 register 缺省 required，必须显式匿名。
+          auth: 'anonymous',
           path: BRIDGE_STATUS_PATH,
           handler: (request, response) => {
             if (!isLoopbackRequest(request)) {
@@ -1363,6 +1365,7 @@ export function apply(ctx, config, extra) {
       scope.effect(
         () => scope.webServer.register({
           kind: 'exact',
+          auth: 'anonymous',
           path: BRIDGE_MUTATE_PATH,
           handler: async (request, response) => {
             if (!isLoopbackRequest(request)) {
@@ -1401,6 +1404,7 @@ export function apply(ctx, config, extra) {
       scope.effect(
         () => scope.webServer.register({
           kind: 'exact',
+          auth: 'anonymous',
           path: BRIDGE_PERSONA_PATH,
           handler: (request, response) => {
             if (!isLoopbackRequest(request)) {
@@ -1444,6 +1448,7 @@ export function apply(ctx, config, extra) {
       scope.effect(
         () => scope.webServer.register({
           kind: 'exact',
+          auth: 'anonymous',
           path: BRIDGE_PREVIEW_PATH,
           handler: (request, response) => {
             if (!isLoopbackRequest(request)) {

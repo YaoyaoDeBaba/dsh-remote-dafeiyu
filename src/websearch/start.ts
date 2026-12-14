@@ -45,6 +45,7 @@ import {
   type WebsearchConfigView,
   type WebsearchRouteDeps,
 } from './routes.js'
+import { browserRoute, type WebAuthPolicy } from '../platform/route-auth.js'
 
 interface LooseContext {
   get?<T>(name: string, optional: true): T | undefined
@@ -56,6 +57,7 @@ interface Registerable {
     kind: 'exact'
     path: string
     handler: (request: IncomingMessage, response: ServerResponse) => unknown
+    auth: WebAuthPolicy
   }): () => void
 }
 
@@ -270,7 +272,7 @@ export function startWebsearch(ctx: LooseContext, input: WebsearchStartInput): W
     routesOn = true
     try {
       for (const route of websearchHandlers(routeDeps)) {
-        disposers.push(web.register({ kind: 'exact', path: route.path, handler: route.handler }))
+        disposers.push(web.register(browserRoute({ kind: 'exact', path: route.path, handler: route.handler })))
       }
       probe.routes = 'registered'
     } catch (error) {

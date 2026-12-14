@@ -17,6 +17,7 @@ import {
 import { buildHandoffTools } from './tools.js'
 import { createHandoffService, type HandoffDeps, type HandoffService } from './service.js'
 import { createInbox } from './inbox.js'
+import { browserRoute, type WebAuthPolicy } from '../platform/route-auth.js'
 
 interface LooseContext {
   get?<T>(name: string, optional: true): T | undefined
@@ -28,6 +29,7 @@ interface Registerable {
     kind: 'exact'
     path: string
     handler: (request: IncomingMessage, response: ServerResponse) => unknown
+    auth: WebAuthPolicy
   }): () => void
 }
 
@@ -107,9 +109,15 @@ export function startHandoff(
     started = true
     const disposers: Array<() => void> = []
     try {
-      disposers.push(web.register({ kind: 'exact', path: HANDOFF_SELF_ROUTE, handler: handoffSelfHandler(deps) }))
-      disposers.push(web.register({ kind: 'exact', path: HANDOFF_START_ROUTE, handler: handoffStartHandler(deps) }))
-      disposers.push(web.register({ kind: 'exact', path: HANDOFF_STATUS_ROUTE, handler: handoffStatusHandler(deps) }))
+      disposers.push(
+        web.register(browserRoute({ kind: 'exact', path: HANDOFF_SELF_ROUTE, handler: handoffSelfHandler(deps) })),
+      )
+      disposers.push(
+        web.register(browserRoute({ kind: 'exact', path: HANDOFF_START_ROUTE, handler: handoffStartHandler(deps) })),
+      )
+      disposers.push(
+        web.register(browserRoute({ kind: 'exact', path: HANDOFF_STATUS_ROUTE, handler: handoffStatusHandler(deps) })),
+      )
       unregister = () => {
         for (const dispose of disposers) dispose()
       }
