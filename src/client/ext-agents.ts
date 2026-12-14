@@ -1,5 +1,5 @@
 /**
- * client/ext-agents —— 「外部成员」的分页模型：Codex / MiniMax / Qoder / CodeBuddy（2026-12-10，206/207）。
+ * client/ext-agents —— 「外部成员」的分页模型：Codex / MiniMax / Qoder / CodeBuddy / Grok（2026-12-10，206/207；2026-12-14，216 加 Grok）。
  *
  * ## 为什么单独成文件
  *
@@ -10,14 +10,14 @@
  *
  * ## 冻结契约（2026-12-10，两个 agent 共用，谁都不许改）
  *
- * - 成员仍是 kind:'codex'（=「外部成员」语义），codex.agent:'codex'|'minimax'|'qoder'|'codebuddy'（缺省 codex）；
+ * - 成员仍是 kind:'codex'（=「外部成员」语义），codex.agent:'codex'|'minimax'|'qoder'|'codebuddy'|'grok'（缺省 codex）；
  * - 新路由见下面四条常量（与 src/groups/routes.ts 同值，判据钉 parity）；
- * - 观测行统一【<label> 观测·回合】…，label = Codex / MiniMax / Qoder / CodeBuddy；
- * - 徽标统一 ⚡外部 · <模型短名> · <sandbox 短名>，四 agent 同格式。
+ * - 观测行统一【<label> 观测·回合】…，label = Codex / MiniMax / Qoder / CodeBuddy / Grok；
+ * - 徽标统一 ⚡外部 · <模型短名> · <sandbox 短名>，五 agent 同格式。
  */
 
-/** 四个外部 agent 的固定顺序（tab 顺序、缺省补位都按它）。 */
-export const EXT_AGENT_ORDER = ['codex', 'minimax', 'qoder', 'codebuddy'] as const
+/** 五个外部 agent 的固定顺序（tab 顺序、缺省补位都按它）。 */
+export const EXT_AGENT_ORDER = ['codex', 'minimax', 'qoder', 'codebuddy', 'grok'] as const
 export type ExtAgent = (typeof EXT_AGENT_ORDER)[number]
 
 export const AGENTS_ROUTE = '/api/dsh-remote-dafeiyu/groups/agents'
@@ -25,12 +25,13 @@ export const AGENT_INVITE_ROUTE = '/api/dsh-remote-dafeiyu/groups/agent/invite'
 export const AGENT_INTERRUPT_ROUTE = '/api/dsh-remote-dafeiyu/groups/agent/interrupt'
 export const AGENT_POLICY_ROUTE = '/api/dsh-remote-dafeiyu/groups/agent/policy'
 
-/** 观测行标签（2026-12-10 契约 4）：四 agent 同一种句式，只有 label 不同。 */
+/** 观测行标签（2026-12-10 契约 4）：五 agent 同一种句式，只有 label 不同。 */
 export const AGENT_LABELS: Record<ExtAgent, string> = {
   codex: 'Codex',
   minimax: 'MiniMax',
   qoder: 'Qoder',
   codebuddy: 'CodeBuddy',
+  grok: 'Grok',
 }
 
 /** 观测行的统一句式；label 由 AGENT_LABELS 取（Codex / MiniMax / Qoder）。 */
@@ -46,10 +47,12 @@ export const SANDBOX_LABELS: Record<string, string> = {
 }
 
 /** 未给 model 时的短名（成员记录里老数据可能没有 model）。 */
-const DEFAULT_MODEL_SHORT: Record<ExtAgent, string> = { codex: 'sol', minimax: 'minimax', qoder: 'qoder', codebuddy: 'default' }
+const DEFAULT_MODEL_SHORT: Record<ExtAgent, string> = { codex: 'sol', minimax: 'minimax', qoder: 'qoder', codebuddy: 'default', grok: 'grok' }
 
 export function asAgent(value: unknown): ExtAgent | undefined {
-  return value === 'codex' || value === 'minimax' || value === 'qoder' || value === 'codebuddy' ? value : undefined
+  return value === 'codex' || value === 'minimax' || value === 'qoder' || value === 'codebuddy' || value === 'grok'
+    ? value
+    : undefined
 }
 
 export function agentLabelOf(agent: ExtAgent): string {
@@ -83,7 +86,7 @@ export interface AgentInfo {
   transport?: string
   capabilities?: { policy?: boolean; interrupt?: boolean; observe?: boolean }
   /**
-   * 登录态（207，可选）：服务端只对**有探针**的 agent 出这个字段（目前是 codebuddy）。
+   * 登录态（207，可选）：服务端只对**有探针**的 agent 出这个字段（目前是 codebuddy 与 grok）。
    * 缺字段 = unknown：老后端/老 agent 一律当「不提示」处理，不许据此拦人。
    */
   auth?: string
@@ -313,5 +316,5 @@ export function interruptBodyOf(groupId: string, memberId: string): Record<strin
   return { groupId, memberId }
 }
 
-/** 历史观测折叠用的正则（201 降噪）：四 agent 的 label 都认。 */
-export const EXT_OBSERVE_HEAD = /^【(?:Codex|MiniMax|Qoder|CodeBuddy) 观测·(?:命令|文件)/
+/** 历史观测折叠用的正则（201 降噪）：五 agent 的 label 都认。 */
+export const EXT_OBSERVE_HEAD = /^【(?:Codex|MiniMax|Qoder|CodeBuddy|Grok) 观测·(?:命令|文件)/

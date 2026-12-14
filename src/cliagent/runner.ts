@@ -112,7 +112,7 @@ export function resolveExecutable(
  * 覆盖 codebuddy 的 'Authentication required. Please use /login command to sign in'。
  */
 const AUTH_RE =
-  /authentication\s+(?:required|failed|needed)|not\s+(?:logged|signed)\s+in|please\s+(?:log|sign)\s*in|please\s+use\s+\/login|\/login\s+command|unauthori[sz]ed|invalid\s+api\s*key|api\s*key[^\n]{0,24}(?:missing|required|invalid)/i
+  /authentication\s+(?:required|failed|needed)|not\s+(?:logged|signed)\s+in|you(?:\s+are|'re)\s+not\s+(?:authenticated|logged|signed)|not\s+authenticated|please\s+(?:log|sign)\s*in|please\s+use\s+\/login|\/login\s+command|unauthori[sz]ed|invalid\s+api\s*key|api\s*key[^\n]{0,24}(?:missing|required|invalid)/i
 
 /** 永久失败口径：CLI 不存在 / 未登录 / 鉴权失败——重试没有意义，别烧额度。 */
 const PERMANENT_RE =
@@ -191,6 +191,8 @@ export class ProcessCliRunner implements CliRunner {
       }
     }
     const invocation = adapter.buildInvocation(input)
+    // 216：adapter 可定制子进程环境（Grok 补 HOME/USERPROFILE）；不给就沿用运行器自己的 env。
+    const childEnv = adapter.execEnv === undefined ? this.env : adapter.execEnv(this.env)
     let stdout = ''
     let stderr = ''
     let timedOut = false
@@ -251,14 +253,14 @@ export class ProcessCliRunner implements CliRunner {
               windowsHide: true,
               shell: true,
               stdio: ['pipe', 'pipe', 'pipe'],
-              env: this.env,
+              env: childEnv,
             })
           : this.spawnFn(exe, invocation.argv, {
               cwd: input.cwd,
               windowsHide: true,
               detached: true,
               stdio: ['pipe', 'pipe', 'pipe'],
-              env: this.env,
+              env: childEnv,
             })
       } catch (error) {
         clearTimeout(timer)
@@ -408,7 +410,7 @@ export class ProcessCliRunner implements CliRunner {
     if (exe === undefined) return 'unknown'
     let outcome: { code: number | null; stdout: string; stderr: string }
     try {
-      outcome = await this.exec(exe, argv, { timeoutMs })
+      outcome = await this.exec(exe, argv, { timeoutMs, ...(adapter.execEnv === undefined ? {} : { env: adapter.execEnv(this.env) }) })
     } catch {
       return 'unknown'
     }
@@ -450,8 +452,9 @@ export class ProcessCliRunner implements CliRunner {
   private async exec(
     exe: string,
     argv: string[],
-    options: { timeoutMs: number },
+    options: { timeoutMs: number; env?: NodeJS.ProcessEnv },
   ): Promise<{ code: number | null; stdout: string; stderr: string }> {
+    const env = options.env ?? this.env
     return await new Promise((resolve) => {
       let stdout = ''
       let stderr = ''
@@ -462,9 +465,9 @@ export class ProcessCliRunner implements CliRunner {
               windowsHide: true,
               shell: true,
               stdio: ['ignore', 'pipe', 'pipe'],
-              env: this.env,
+              env,
             })
-          : this.spawnFn(exe, argv, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: this.env })
+          : this.spawnFn(exe, argv, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env })
       } catch {
         resolve({ code: null, stdout: '', stderr: '' })
         return

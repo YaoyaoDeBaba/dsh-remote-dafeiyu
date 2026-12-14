@@ -11,6 +11,7 @@ import { CliAgentsService } from './service.js'
 import { minimaxAdapter } from '../minimax/transport.js'
 import { qoderAdapter } from '../qoder/transport.js'
 import { codebuddyAdapter } from '../codebuddy/transport.js'
+import { grokAdapter } from '../grok/transport.js'
 
 export interface CliAgentsHandle {
   stop(): void
@@ -22,7 +23,7 @@ export interface CliAgentsStartInput {
   dshHome: string
   log: (message: string, fields?: Record<string, string | number | boolean | undefined>) => void
   getGroups: () => Groups | undefined
-  /** 缺省 = [minimaxAdapter, qoderAdapter, codebuddyAdapter]。 */
+  /** 缺省 = [minimaxAdapter, qoderAdapter, codebuddyAdapter, grokAdapter]。 */
   adapters?: ReadonlyArray<CliAdapter>
   /** 测试注入假运行器（零真实外部 turn）。 */
   runner?: CliRunner
@@ -34,7 +35,7 @@ export interface CliAgentsStartInput {
 }
 
 export function startCliAgents(input: CliAgentsStartInput): CliAgentsHandle {
-  const adapters = input.adapters ?? [minimaxAdapter, qoderAdapter, codebuddyAdapter]
+  const adapters = input.adapters ?? [minimaxAdapter, qoderAdapter, codebuddyAdapter, grokAdapter]
   const runner = input.runner ?? createCliRunner()
   const service = new CliAgentsService({
     getGroups: input.getGroups,

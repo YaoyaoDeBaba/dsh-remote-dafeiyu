@@ -60,7 +60,7 @@ export interface GroupMember {
      * 外部成员种类（2026-12-10，206）：缺省/不写 = 'codex'（桌面 app-server，行为与 205 一字不变）；
      * 'minimax'/'qoder'/'codebuddy' = CLI 进程成员（复用同一份成员配置，投递走 src/cliagent）。
      */
-    agent?: 'minimax' | 'qoder' | 'codebuddy'
+    agent?: 'minimax' | 'qoder' | 'codebuddy' | 'grok'
     /** codex 线程 id；CLI 成员用成员自己的 sessionId（threadId 字段保留以兼容类型）。 */
     threadId: string
     /** CLI 会话续接键（minimax --session / qoder --resume）；首回合后由 CLI service 写回。 */
@@ -161,34 +161,35 @@ export interface GroupRecord {
  * 外部成员种类（2026-12-10，206 冻结契约 #1；207 加 codebuddy）：沿用 kind:'codex' 作为「外部成员」语义，
  * 新增 codex.agent 区分 codex / minimax / qoder / codebuddy；**老记录没有 agent 键 ⇒ 'codex'**。
  */
-export type ExternalAgentId = 'codex' | 'minimax' | 'qoder' | 'codebuddy'
-export const EXTERNAL_AGENT_IDS: ExternalAgentId[] = ['codex', 'minimax', 'qoder', 'codebuddy']
+export type ExternalAgentId = 'codex' | 'minimax' | 'qoder' | 'codebuddy' | 'grok'
+export const EXTERNAL_AGENT_IDS: ExternalAgentId[] = ['codex', 'minimax', 'qoder', 'codebuddy', 'grok']
 export const EXTERNAL_AGENT_LABELS: Record<ExternalAgentId, string> = {
   codex: 'Codex',
   minimax: 'MiniMax',
   qoder: 'Qoder',
   codebuddy: 'CodeBuddy',
+  grok: 'Grok',
 }
 /**
  * CLI 成员（每回合一个进程）的 agent 集合（207）：groups/bridge/panel 都按它分流。
  * 与 cliagent/types 的 CLI_AGENT_IDS 是同一组值（判据 tests/ext-agents-codebuddy-207 钉 parity），
  * 两边各自声明是因为依赖方向只能 agent → groups（groups 不许 import CLI 域）。
  */
-export const CLI_EXTERNAL_AGENT_IDS: ExternalAgentId[] = ['minimax', 'qoder', 'codebuddy']
+export const CLI_EXTERNAL_AGENT_IDS: ExternalAgentId[] = ['minimax', 'qoder', 'codebuddy', 'grok']
 export function isCliExternalAgent(agent: ExternalAgentId): boolean {
   return agent !== 'codex'
 }
 
 /** 成员属于哪个外部 agent（DSH 会话成员返回 'codex'，调用方先判 kind）。 */
 export function externalAgentOf(
-  member: { kind?: 'codex'; codex?: { agent?: 'minimax' | 'qoder' | 'codebuddy' } } | undefined | null,
+  member: { kind?: 'codex'; codex?: { agent?: 'minimax' | 'qoder' | 'codebuddy' | 'grok' } } | undefined | null,
 ): ExternalAgentId {
   const agent = member?.codex?.agent
-  return agent === 'minimax' || agent === 'qoder' || agent === 'codebuddy' ? agent : 'codex'
+  return agent === 'minimax' || agent === 'qoder' || agent === 'codebuddy' || agent === 'grok' ? agent : 'codex'
 }
 
 /** 外部成员显示名（Codex / MiniMax / Qoder / CodeBuddy）。 */
-export function externalAgentLabel(member: { kind?: 'codex'; codex?: { agent?: 'minimax' | 'qoder' | 'codebuddy' } } | undefined | null): string {
+export function externalAgentLabel(member: { kind?: 'codex'; codex?: { agent?: 'minimax' | 'qoder' | 'codebuddy' | 'grok' } } | undefined | null): string {
   return EXTERNAL_AGENT_LABELS[externalAgentOf(member)]
 }
 
@@ -384,7 +385,9 @@ export const MINIMAX_ROSTER_TAG = '〔外部minimax〕'
 export const QODER_ROSTER_TAG = '〔外部qoder〕'
 /** 207：CodeBuddy 的名单标记（前三条一字不动）。 */
 export const CODEBUDDY_ROSTER_TAG = '〔外部codebuddy〕'
-export function externalRosterTag(member: { kind?: 'codex'; codex?: { agent?: 'minimax' | 'qoder' | 'codebuddy' } }): string {
+/** 216：Grok（xAI 官方 CLI）的名单标记（前四条一字不动）。 */
+export const GROK_ROSTER_TAG = '〔外部grok〕'
+export function externalRosterTag(member: { kind?: 'codex'; codex?: { agent?: 'minimax' | 'qoder' | 'codebuddy' | 'grok' } }): string {
   const agent = externalAgentOf(member)
   return agent === 'minimax'
     ? MINIMAX_ROSTER_TAG
@@ -392,7 +395,9 @@ export function externalRosterTag(member: { kind?: 'codex'; codex?: { agent?: 'm
       ? QODER_ROSTER_TAG
       : agent === 'codebuddy'
         ? CODEBUDDY_ROSTER_TAG
-        : CODEX_ROSTER_TAG
+        : agent === 'grok'
+          ? GROK_ROSTER_TAG
+          : CODEX_ROSTER_TAG
 }
 
 /**
@@ -798,7 +803,7 @@ export function codexJoinNotice(group: GroupRecord, titleOf?: (sessionId: string
  */
 export function cliAgentJoinNotice(
   group: GroupRecord,
-  agent: 'minimax' | 'qoder' | 'codebuddy',
+  agent: 'minimax' | 'qoder' | 'codebuddy' | 'grok',
   titleOf?: (sessionId: string) => string | undefined,
   cwd?: string,
   sessionKey?: string,
@@ -1641,7 +1646,7 @@ export function createGroups(deps: GroupsDeps) {
      */
     async inviteCliAgent(input: {
       id: string
-      agent: 'minimax' | 'qoder' | 'codebuddy'
+      agent: 'minimax' | 'qoder' | 'codebuddy' | 'grok'
       /** 成员 id（调用方生成；threadId 字段同样落成它，类型兼容 codex 成员）。 */
       sessionId?: string
       sessionKey?: string
@@ -1666,8 +1671,11 @@ export function createGroups(deps: GroupsDeps) {
       const group = alive.group
       const cwd = String(input.cwd ?? '').trim()
       if (cwd === '') return { ok: false, message: '外部成员需要 cwd（工作目录，执行边界）。' }
-      const agent: 'minimax' | 'qoder' | 'codebuddy' =
-        input.agent === 'qoder' ? 'qoder' : input.agent === 'codebuddy' ? 'codebuddy' : 'minimax'
+      const agent: 'minimax' | 'qoder' | 'codebuddy' | 'grok' =
+        input.agent === 'qoder' ? 'qoder'
+          : input.agent === 'codebuddy' ? 'codebuddy'
+            : input.agent === 'grok' ? 'grok'
+              : 'minimax'
       const sessionId = String(input.sessionId ?? '').trim() || agent + '-' + Math.random().toString(36).slice(2, 10)
       if (group.members.some((member) => member.sessionId === sessionId)) {
         return { ok: true, group, added: [], sessionId, message: '这个 CLI 成员已经在群里了。' }

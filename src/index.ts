@@ -2046,7 +2046,7 @@ if (!hasImages && agent && typeof agent.inject === 'function' && agent.status ==
   softProbe.codex = codexHandle?.probe
 
   /**
-   * CLI 外部成员域（2026-12-10，206；207 加 codebuddy）：minimax（mcode）/ qoder（qoder|qoderclicn）/ codebuddy（codebuddy|cbc）。
+   * CLI 外部成员域（2026-12-10，206；207 加 codebuddy；216 加 grok）：minimax（mcode）/ qoder（qoder|qoderclicn）/ codebuddy（codebuddy|cbc）/ grok（xAI 官方 @xai-official/grok）。
    *
    * 每回合一个 CLI 进程（stdin 写任务、stdout 末行 JSON 取结果），没有 app-server 互斥概念。
    * 起不来只影响 group_invite_agent 的 CLI 分支与 group_agents，codex/群聊/远控一行不受影响。

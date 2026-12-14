@@ -533,7 +533,7 @@ const msgs = doc.createElement('div')
       paintSection(node, on && !disabled, disabled, role === 'group-add-section-dsh' ? '#1d4ed8' : CODEX_NAME_COLOR)
     }
   }
-  /** 分区条（206；207 四 tab）：DSH 会话 + Codex / MiniMax / Qoder / CodeBuddy；数据源缺位时退回旧单页 Codex。 */
+  /** 分区条（206；207 四 tab；216 五 tab）：DSH 会话 + Codex / MiniMax / Qoder / CodeBuddy / Grok；数据源缺位时退回旧单页 Codex。 */
   const renderSectionBar = (): void => {
     sectionBar.replaceChildren()
     sectionBar.appendChild(dshSectionBtn)
@@ -1688,7 +1688,7 @@ const msgs = doc.createElement('div')
     ovOk.textContent = mode === 'create' ? '创建群' : '加入本群'
     ovTip.textContent = mode === 'create'
       ? '默认把你算进群；第一个勾选的会话当群主（负责分工）。'
-      : '左栏分页：DSH 会话（普通群成员）/ 外部成员四 tab（Codex · MiniMax · Qoder · CodeBuddy，没检测到的 tab 跳过、未登录的标「需登录」）。切换分页不丢已填内容；旧后端没有成员清单时自动回落单页 Codex。'
+      : '左栏分页：DSH 会话（普通群成员）/ 外部成员五 tab（Codex · MiniMax · Qoder · CodeBuddy · Grok，没检测到的 tab 跳过、未登录的标「需登录」）。切换分页不丢已填内容；旧后端没有成员清单时自动回落单页 Codex。'
     overlay.style.display = 'flex'
     void (async () => {
       await loadAgents()

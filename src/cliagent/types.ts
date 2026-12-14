@@ -9,8 +9,8 @@
  */
 
 /** CLI 外部成员种类（codex 不在这里：它走 app-server，有自己的 transport）。 */
-export type CliAgentId = 'minimax' | 'qoder' | 'codebuddy'
-export const CLI_AGENT_IDS: CliAgentId[] = ['minimax', 'qoder', 'codebuddy']
+export type CliAgentId = 'minimax' | 'qoder' | 'codebuddy' | 'grok'
+export const CLI_AGENT_IDS: CliAgentId[] = ['minimax', 'qoder', 'codebuddy', 'grok']
 
 /**
  * 登录态（207）：AgentInfo.auth 的取值。
@@ -89,6 +89,11 @@ export interface CliAdapter {
   transport: 'cli'
   capabilities: { policy: boolean; interrupt: boolean; observe: boolean }
   buildInvocation(input: CliInvocationInput): CliInvocation
+  /**
+   * 可选：给这个 CLI 定制子进程环境（216，Grok）。不给就用 runner 自己的 env。
+   * 用它的只有"登录态/状态目录依赖 HOME"这一类 CLI；其余 adapter 一字不动。
+   */
+  execEnv?(base: NodeJS.ProcessEnv): NodeJS.ProcessEnv
   /** 解析 stdout 末行 JSON；拿不到合法 JSON 返回 undefined（交给失败分类）。 */
   parseResult(stdout: string): CliParseResult | undefined
 }

@@ -93,7 +93,7 @@ export function createExternalAgentBridge(input: ExternalAgentBridgeInput): Exte
   const cli = (): CliAgentsService | undefined => input.getCli()
   const codex = (): CodexAgentSource | undefined => input.getCodex()
 
-  const agentOf = (groupId: string, memberId: string): 'codex' | 'minimax' | 'qoder' | 'codebuddy' | undefined => {
+  const agentOf = (groupId: string, memberId: string): 'codex' | 'minimax' | 'qoder' | 'codebuddy' | 'grok' | undefined => {
     const found = locate(input.getGroups(), groupId, memberId)
     return found === undefined ? undefined : externalAgentOf(found.member)
   }
