@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.221" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.222" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -34839,7 +34839,13 @@ function backupRouteHandler(deps) {
       }
       try {
         const status = deps.status();
-        json3(response, 200, { state: "ok", status, config: publicConfig(deps.config()) });
+        const cos = deps.cosStatus?.();
+        json3(response, 200, {
+          state: "ok",
+          status,
+          config: publicConfig(deps.config()),
+          ...cos === void 0 ? {} : { cos }
+        });
       } catch (error62) {
         json3(response, 500, { state: "failed", error: String(error62?.message ?? error62).slice(0, 200) });
       }
@@ -52683,6 +52689,19 @@ function credentialFile(dshHome) {
 function statusFile(dshHome) {
   return path42.join(backupDir(dshHome), "status.json");
 }
+function cosStatusFile(dshHome) {
+  return path42.join(dshHome, "cos-backup", "status.json");
+}
+function readCosStatus(dshHome) {
+  try {
+    const text2 = readFileSync18(cosStatusFile(dshHome), "utf8");
+    const parsed = JSON.parse(text2);
+    if (parsed === null || typeof parsed !== "object") return void 0;
+    return parsed;
+  } catch {
+    return void 0;
+  }
+}
 function workDir(dshHome) {
   return path42.join(backupDir(dshHome), "work");
 }
@@ -55290,6 +55309,10 @@ function applyInner(ctx, injected, clock) {
         setToken: (token) => backup.setToken(token),
         runNow: (reason) => backup.runOnce(reason),
         restore: () => backup.restore(),
+        // 2026-12-15：COS 备份只读展示。真正干活的是计划任务 `dafeiyu-cos-backup`
+        // （每天 03:30 跑 `~/.dsh/cos-backup/backup.ps1`）；这里只读它写出的 status.json，
+        // 供设置页那张卡做日常巡检，不发起任何备份动作。
+        cosStatus: () => readCosStatus(dshHome),
         log
       } : void 0,
       log

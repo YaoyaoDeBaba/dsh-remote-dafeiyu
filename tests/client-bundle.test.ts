@@ -3060,11 +3060,15 @@ test('④⑤ 两个折叠区：默认收起、标题正确、危险区红字、�
   assert.ok(settingsFold.find('drc-fold-summary')?.find('drc-fold-chev'), '折叠标题右端要有一个开合箭头')
   assert.equal(dangerFold.find('drc-fold-summary')?.textContent, '危险操作')
   /**
-   * 六个输入框全在「本机设置」这一棵子树里（中继地址 / 口令 / 仓库 / PAT / 间隔 / 冷却）——
-   * 它们住在**永不重画**的折叠区里，所以打字不会丢焦点（另一条判据按对象身份钉这件事）。
+   * 2026-12-15：输入框从 6 个变 4 个。
+   *
+   * 「会话备份」那张卡从 **git 控制面板**改成 **COS 巡检（只读）**：撤掉了仓库地址 / PAT /
+   * 间隔 / 冷却 四个输入框，换成「存储桶 / 计划」两个只读框。剩下的两个是中继地址 + 口令。
+   *
+   * 它们仍住在**永不重画**的折叠区里，所以打字不会丢焦点（另一条判据按对象身份钉这件事）。
    */
-  assert.equal(settingsFold.findAll('drc-adv-input').length, 6, `六个输入框：实得 ${settingsFold.findAll('drc-adv-input').length}`)
-  assert.equal(root.findAll('drc-adv-input').length, 6, '页面上只有这六个输入框（没有第二个表单区）')
+  assert.equal(settingsFold.findAll('drc-adv-input').length, 4, `四个输入框（中继 2 + COS 只读 2）：实得 ${settingsFold.findAll('drc-adv-input').length}`)
+  assert.equal(root.findAll('drc-adv-input').length, 4, '页面上只有这四个输入框（没有第二个表单区）')
   const cols = settingsFold.findAll('drc-col')
   assert.equal(cols.length, 2, '展开之后是两列：中继 / 会话备份')
   assert.deepEqual(

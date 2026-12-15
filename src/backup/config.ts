@@ -65,6 +65,28 @@ export function statusFile(dshHome: string): string {
   return path.join(backupDir(dshHome), 'status.json')
 }
 
+/**
+ * COS 备份的状态文件（2026-12-15）：`~/.dsh/cos-backup/status.json`。
+ *
+ * 这个文件由**计划任务** `dafeiyu-cos-backup` 每天 03:30 跑 `~/.dsh/cos-backup/backup.ps1` 写出，
+ * 本插件只**读**不写 —— 设置页那张卡现在纯展示，用来日常巡检。
+ */
+export function cosStatusFile(dshHome: string): string {
+  return path.join(dshHome, 'cos-backup', 'status.json')
+}
+
+/** 读 COS 备份状态；文件不存在或读不动就返回 undefined（卡片显示「尚未跑过」）。 */
+export function readCosStatus(dshHome: string): Record<string, unknown> | undefined {
+  try {
+    const text = readFileSync(cosStatusFile(dshHome), 'utf8')
+    const parsed: unknown = JSON.parse(text)
+    if (parsed === null || typeof parsed !== 'object') return undefined
+    return parsed as Record<string, unknown>
+  } catch {
+    return undefined
+  }
+}
+
 export function workDir(dshHome: string): string {
   return path.join(backupDir(dshHome), 'work')
 }

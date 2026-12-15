@@ -1181,12 +1181,9 @@ export function buildSettingsSection(root: Element, deps: PillDeps): () => void 
    */
   let bkNote: HTMLElement | undefined
   let bkStatusLine: HTMLElement | undefined
-  let bkUrlInput: HTMLInputElement | undefined
-  let bkTokenInput: HTMLInputElement | undefined
-  let bkIntervalInput: HTMLInputElement | undefined
-  let bkIdleInput: HTMLInputElement | undefined
-  let bkToggleBtn: HTMLElement | undefined
-  let bkEnabled = false
+  /** 2026-12-15：COS 巡检那两个只读框（git 那套输入框已撤）。 */
+  let bkBucketInput: HTMLInputElement | undefined
+  let bkScheduleInput: HTMLInputElement | undefined
 
   const bkSetNote = (message: string, kind?: 'ok' | 'failed'): void => {
     if (!bkNote) return
@@ -1198,49 +1195,40 @@ export function buildSettingsSection(root: Element, deps: PillDeps): () => void 
   const strOf = (raw: unknown, fallback = ''): string => (typeof raw === 'string' ? raw : fallback)
 
   /** 状态那一行：把宿主那份 status 的要点压成几句人话。 */
-  const paintBackupStatus = (body: Record<string, unknown>): void => {
-    const status = body.status && typeof body.status === 'object' ? (body.status as Record<string, unknown>) : {}
-    const config = body.config && typeof body.config === 'object' ? (body.config as Record<string, unknown>) : {}
-    bkEnabled = config.enabled === true
-    if (bkToggleBtn) bkToggleBtn.textContent = bkEnabled ? '停用备份' : '启用备份'
-    if (bkUrlInput && doc.activeElement !== bkUrlInput) bkUrlInput.value = strOf(config.repoUrl)
-    if (bkIntervalInput && doc.activeElement !== bkIntervalInput) {
-      bkIntervalInput.value = String(numOf(config.intervalHours, 8))
-    }
-    if (bkIdleInput && doc.activeElement !== bkIdleInput) {
-      bkIdleInput.value = String(numOf(config.idleDays, 15))
-    }
-    if (bkTokenInput && doc.activeElement !== bkTokenInput) {
-      bkTokenInput.value = ''
-      bkTokenInput.setAttribute('placeholder', status.tokenSet === true ? '已设置，留空不改动' : '未设置：填你的 PAT')
+  /**
+   * 2026-12-15：渲染 COS 备份巡检状态（只读）。
+   *
+   * 数据来自后端读的 `~/.dsh/cos-backup/status.json`，由计划任务 `dafeiyu-cos-backup`
+   * 每天 03:30 写出。这个函数**不发任何请求**，只把已有字段翻成人话。
+   */
+  const paintCosStatus = (body: Record<string, unknown>): void => {
+    const cos = body.cos && typeof body.cos === 'object' ? (body.cos as Record<string, unknown>) : undefined
+    if (bkBucketInput) bkBucketInput.value = cos !== undefined ? strOf(cos.bucket) : ''
+    if (bkScheduleInput) {
+      bkScheduleInput.value = cos !== undefined && typeof cos.nextRunAt === 'string' && cos.nextRunAt !== ''
+        ? `下次 ${cos.nextRunAt.replace('T', ' ').replace(/\..*$/, '')}`
+        : '每天 03:30（计划任务 dafeiyu-cos-backup）'
     }
     if (!bkStatusLine) return
+    if (cos === undefined) {
+      bkStatusLine.textContent = '没读到 COS 备份状态（~/.dsh/cos-backup/status.json 不存在）——计划任务可能还没跑过。'
+      return
+    }
     const parts: string[] = []
-    if (status.gitAvailable !== true) parts.push('本机没装 git：先装 Git for Windows')
-    parts.push(bkEnabled ? '已启用' : '未启用')
-    const interval = numOf(config.intervalHours, 8)
-    parts.push(interval > 0 ? `每 ${interval} 小时` : '只手动')
-    parts.push(`冷却 ${numOf(config.idleDays, 15)} 天归档`)
-    if (status.running === true) {
-      parts.push('正在跑…')
-    } else if (typeof status.lastRunAt === 'string' && status.lastRunAt !== '') {
-      const when = status.lastRunAt.replace('T', ' ').replace(/\..*$/, '')
-      const result = status.lastResult === 'ok' ? '成功' : status.lastResult === 'skipped' ? '跳过' : '失败'
-      parts.push(`上次 ${when} ${result}`)
-      if (result === '成功') {
-        const mb = (numOf(status.lastHotBytes, 0) / (1024 * 1024)).toFixed(1)
-        parts.push(`${numOf(status.lastHotCount, 0)} 个会话 / ${mb} MB`)
-        if (numOf(status.lastArchivedCount, 0) > 0) parts.push(`归档 ${numOf(status.lastArchivedCount, 0)} 个`)
-      } else if (typeof status.lastError === 'string' && status.lastError !== '') {
-        parts.push(status.lastError.slice(0, 120))
-      }
-    } else {
-      parts.push('还没跑过')
+    const ok = cos.lastResult === 'ok'
+    parts.push(ok ? '上次成功' : `上次失败（${strOf(cos.lastResult, '未知')}）`)
+    if (typeof cos.lastRunAt === 'string' && cos.lastRunAt !== '') {
+      parts.push(cos.lastRunAt.replace('T', ' ').replace(/\..*$/, ''))
     }
-    const restore = status.restore && typeof status.restore === 'object' ? (status.restore as Record<string, unknown>) : {}
-    if (typeof restore.lastMessage === 'string' && restore.lastMessage !== '') {
-      parts.push(`恢复：${restore.lastMessage.slice(0, 120)}`)
+    const ms = numOf(cos.durationMs, 0)
+    if (ms > 0) parts.push(`耗时 ${(ms / 1000).toFixed(1)}s`)
+    // 每个 job 的退出码：非 0 就是那一段传失败了。
+    const jobs = Array.isArray(cos.jobs) ? (cos.jobs as Array<Record<string, unknown>>) : []
+    if (jobs.length > 0) {
+      const bad = jobs.filter((job) => numOf(job.exit, 0) !== 0)
+      parts.push(bad.length === 0 ? `${jobs.length} 项全部成功` : `${bad.length}/${jobs.length} 项失败`)
     }
+    if (typeof cos.dryRun === 'boolean' && cos.dryRun) parts.push('（演练模式，未真传）')
     bkStatusLine.textContent = parts.join('　')
   }
 
@@ -1252,7 +1240,7 @@ export function buildSettingsSection(root: Element, deps: PillDeps): () => void 
       if (bkStatusLine) bkStatusLine.textContent = `读不到备份状态（HTTP ${answer.status}）`
       return
     }
-    paintBackupStatus(answer.body as Record<string, unknown>)
+    paintCosStatus(answer.body as Record<string, unknown>)
   }
 
   /** 提交配置；`token` 不在 payload 里表示"不动它"。 */
@@ -1273,18 +1261,6 @@ export function buildSettingsSection(root: Element, deps: PillDeps): () => void 
     await loadBackup()
   }
 
-  const saveBackup = async (): Promise<void> => {
-    const config: Record<string, unknown> = {
-      repoUrl: bkUrlInput?.value.trim() ?? '',
-      intervalHours: Number(bkIntervalInput?.value.trim() ?? '8'),
-      idleDays: Number(bkIdleInput?.value.trim() ?? '15'),
-      enabled: bkEnabled,
-    }
-    const token = bkTokenInput?.value.trim() ?? ''
-    const payload: Record<string, unknown> = { action: 'save', config }
-    if (token !== '') payload.token = token
-    await postBackup(payload, '已保存。改了节奏立刻生效，不用重启。')
-  }
 
   /**
    * ④「本机设置」的**右列**：会话备份（git，2026-10-28 加，2026-11-16 并进折叠区）。
@@ -1301,80 +1277,47 @@ export function buildSettingsSection(root: Element, deps: PillDeps): () => void 
     const section = doc.createElement('div')
     section.className = 'drc-col'
     section.setAttribute('data-role', 'backup')
-    section.appendChild(text('h4', 'drc-col-title', '会话备份（git）'))
+    section.appendChild(text('h4', 'drc-col-title', '会话备份（COS）'))
     section.appendChild(
       text(
         'p',
         'drc-sec-note',
-        '把本机的会话记录定时传到你的私有仓库：活跃的每 8 小时一份（只留最新），15 天没聊的转存到归档分支。换电脑后在这里一键拉回来。',
+        '本机会话记录每天自动同步到腾讯云 COS（计划任务 dafeiyu-cos-backup，03:30）。这张卡只做巡检显示，备份由计划任务执行，不在这里发起。',
       ),
     )
 
-    const grid = doc.createElement('div')
-    grid.className = 'drc-adv-grid'
-
-    const urlLabel = text('label', 'drc-adv-label', '仓库地址')
-    const urlInput = doc.createElement('input')
-    urlInput.className = 'drc-adv-input'
-    urlInput.setAttribute('type', 'text')
-    urlInput.setAttribute('spellcheck', 'false')
-    urlInput.setAttribute('autocomplete', 'off')
-    urlInput.setAttribute('placeholder', 'https://github.com/你的账号/dsh-backup-主机名.git')
-    bkUrlInput = urlInput
-
-    const tokenLabel = text('label', 'drc-adv-label', '访问令牌（PAT）')
-    const tokenInput = doc.createElement('input')
-    tokenInput.className = 'drc-adv-input'
-    tokenInput.setAttribute('type', 'password')
-    tokenInput.setAttribute('autocomplete', 'off')
-    tokenInput.setAttribute('placeholder', '未设置：填你的 PAT')
-    bkTokenInput = tokenInput
-
-    const intervalLabel = text('label', 'drc-adv-label', '间隔（小时，0 = 只手动）')
-    const intervalInput = doc.createElement('input')
-    intervalInput.className = 'drc-adv-input'
-    intervalInput.setAttribute('type', 'number')
-    intervalInput.setAttribute('min', '0')
-    intervalInput.setAttribute('max', '168')
-    intervalInput.setAttribute('value', '8')
-    bkIntervalInput = intervalInput
-
-    const idleLabel = text('label', 'drc-adv-label', '冷却天数（多久没聊转归档）')
-    const idleInput = doc.createElement('input')
-    idleInput.className = 'drc-adv-input'
-    idleInput.setAttribute('type', 'number')
-    idleInput.setAttribute('min', '1')
-    idleInput.setAttribute('max', '3650')
-    idleInput.setAttribute('value', '15')
-    bkIdleInput = idleInput
-
-    for (const node of [urlLabel, urlInput, tokenLabel, tokenInput, intervalLabel, intervalInput, idleLabel, idleInput]) {
-      grid.appendChild(node)
-    }
-    section.appendChild(grid)
-
-    const toggle = button('启用备份', () => {
-      bkEnabled = !bkEnabled
-      void saveBackup()
-    }, 'primary')
-    bkToggleBtn = toggle
+    /*
+     * 2026-12-15：这张卡从「git 备份控制面板」改成「COS 备份巡检」——纯只读。
+     *
+     * 备份本身由计划任务 `dafeiyu-cos-backup` 每天 03:30 跑 `~/.dsh/cos-backup/backup.ps1`
+     * （rclone sync 到 cos:dafeiyu-backup-*），与插件无关；这张卡只把 status.json 显示出来，
+     * 供日常巡检。原来的 git 控件（地址/token/间隔/推送/恢复）全部撤掉：
+     *   · git 那条链路早已停用（enabled=false，最后失败于 2026-11-22）
+     *   · COS 不是 git 仓库，填不进 repoUrl（config.ts 有格式校验）
+     * 如果以后要恢复「从备份拉回来」，那是另一件事，别在这张卡上找。
+     */
+    const cosGrid = doc.createElement('div')
+    cosGrid.className = 'drc-adv-grid'
+    const cosBucket = document.createElement('input')
+    cosBucket.className = 'drc-adv-input'
+    cosBucket.setAttribute('type', 'text')
+    cosBucket.setAttribute('readonly', 'readonly')
+    cosBucket.setAttribute('placeholder', '（未读到）')
+    bkBucketInput = cosBucket
+    cosGrid.appendChild(text('label', 'drc-adv-label', '存储桶'))
+    cosGrid.appendChild(cosBucket)
+    const cosSchedule = document.createElement('input')
+    cosSchedule.className = 'drc-adv-input'
+    cosSchedule.setAttribute('type', 'text')
+    cosSchedule.setAttribute('readonly', 'readonly')
+    cosSchedule.setAttribute('placeholder', '每天 03:30（计划任务）')
+    bkScheduleInput = cosSchedule
+    cosGrid.appendChild(text('label', 'drc-adv-label', '计划'))
+    cosGrid.appendChild(cosSchedule)
+    section.appendChild(cosGrid)
     section.appendChild(
       actionRow(
-        button('保存', () => void saveBackup(), 'primary'),
-        toggle,
-        button('立即推送', () => {
-          bkSetNote('已开始，跑完这一行会自己更新（几分钟）', 'ok')
-          void postBackup({ action: 'run' }, '已开始推送…')
-        }),
-        button('从备份恢复', () => {
-          // 恢复会覆盖本机 `~/.dsh/sessions`（旧的改名留底），所以问一次。
-          const view = doc.defaultView as { confirm?: (message: string) => boolean } | null
-          const sure = typeof view?.confirm === 'function'
-            ? view.confirm('要用仓库里的备份覆盖本机会话吗？现有会话会被改名留底，不会删除。')
-            : true
-          if (!sure) return
-          void postBackup({ action: 'restore' }, '已开始恢复，完成后重启飞鱼')
-        }),
+        button('刷新状态', () => void loadBackup(), 'primary'),
       ),
     )
 

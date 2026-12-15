@@ -92,6 +92,7 @@ import { resolveDshHome } from './memory/service.js'
 // 会话备份（2026-10-28）：一个包两件事。备份**永远不许**影响远控主链路，
 // 所以它下面每一处调用都自带 try/catch，起不来也只是少一张卡片。
 import { BackupService } from './backup/service.js'
+import { readCosStatus } from './backup/config.js'
 import type { ConfigSource, EffectivePluginConfig } from './pill/config-routes.js'
 import { claimHostToken, readStoredHostToken, resolveHostTokenFile, writeStoredHostToken } from './shell/claim-token.js'
 import { readUserConfig, resolveUserConfigFile, saveUserOverrides as persistUserOverrides, type UserOverrides } from './shell/user-config.js'
@@ -2247,6 +2248,10 @@ if (!hasImages && agent && typeof agent.inject === 'function' && agent.status ==
             setToken: (token) => backup!.setToken(token),
             runNow: (reason) => backup!.runOnce(reason),
             restore: () => backup!.restore(),
+            // 2026-12-15：COS 备份只读展示。真正干活的是计划任务 `dafeiyu-cos-backup`
+            // （每天 03:30 跑 `~/.dsh/cos-backup/backup.ps1`）；这里只读它写出的 status.json，
+            // 供设置页那张卡做日常巡检，不发起任何备份动作。
+            cosStatus: () => readCosStatus(dshHome),
             log,
           }
         : undefined,

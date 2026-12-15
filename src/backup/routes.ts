@@ -38,6 +38,12 @@ export interface BackupRouteDeps {
   runNow(reason: string): Promise<RunResult>
   /** 从备份恢复（同样异步）。 */
   restore(): Promise<{ ok: boolean; message: string }>
+  /**
+   * COS 备份状态（2026-12-15，只读）：读 `~/.dsh/cos-backup/status.json`。
+   * 那个文件由计划任务 `dafeiyu-cos-backup` 每天 03:30 写；本插件只展示，不发起。
+   * 返回 undefined = 没跑过 / 文件读不动。
+   */
+  cosStatus?(): Record<string, unknown> | undefined
   log(message: string, fields?: Record<string, string | number | boolean | undefined>): void
 }
 
@@ -101,7 +107,14 @@ export function backupRouteHandler(deps: BackupRouteDeps) {
       }
       try {
         const status = deps.status()
-        json(response, 200, { state: 'ok', status, config: publicConfig(deps.config()) })
+        // cos 只读展示；没接就整个字段不出现，前端按「未配置」渲染。
+        const cos = deps.cosStatus?.()
+        json(response, 200, {
+          state: 'ok',
+          status,
+          config: publicConfig(deps.config()),
+          ...(cos === undefined ? {} : { cos }),
+        })
       } catch (error) {
         json(response, 500, { state: 'failed', error: String((error as Error)?.message ?? error).slice(0, 200) })
       }
