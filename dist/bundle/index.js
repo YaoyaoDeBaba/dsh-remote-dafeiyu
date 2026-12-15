@@ -43504,6 +43504,7 @@ var CodexService = class {
         void groups.post({ id: group.id, from: "system", kind: "system", text: "Codex \u8FDE\u63A5\u5DF2\u6062\u590D\uFF0C\u5408\u5E76\u6876\u91CC\u4FDD\u7559\u7684\u6D88\u606F\u4F1A\u81EA\u52A8\u8865\u6295\u3002" });
       }
     }
+    this.opts.log("Codex \u8FDE\u63A5\u72B6\u6001\u53D8\u5316", { state, prev });
     if (state === "connected") {
       void this.resumeAllBoundThreads(prev);
     }
@@ -43529,6 +43530,7 @@ var CodexService = class {
         });
       }
     }
+    this.opts.log("Codex \u8865 resume \u5019\u9009", { count: bound.length, prev, threads: bound.map((row) => row.threadId.slice(0, 8)).join(",") });
     if (bound.length === 0) return;
     const result2 = await this.opts.transport.resumeBoundThreads(bound);
     this.opts.log("Codex \u5DF2\u7ED1\u5B9A\u7EBF\u7A0B\u8865 resume", { ok: result2.ok, failed: result2.failed.length, skipped: result2.skipped });
@@ -43868,6 +43870,57 @@ var CodexTransport = class {
     return this.conn.connected ? { ok: true, queued: true, message: running ? "Codex \u56DE\u5408\u8FD0\u884C\u4E2D\uFF0C\u6D88\u606F\u5DF2\u5165\u5408\u5E76\u6876\uFF08\u56DE\u5408\u7ED3\u675F\u6216\u6700\u957F " + Math.round(maxWaitMs / 1e3) + "s \u540E\u4E00\u6761 steer \u6295\u51FA\uFF09" : "\u5DF2\u5165\u5408\u5E76\u6876\uFF08" + this.idleBatchMs + "ms \u7A97\u53E3\uFF09" } : { ok: true, queued: true, message: "Codex \u8FDE\u63A5\u65AD\u5F00\uFF0C\u6D88\u606F\u5DF2\u4FDD\u7559\u5728\u5408\u5E76\u6876\uFF0C\u91CD\u8FDE\u540E\u81EA\u52A8\u8865\u6295\uFF08\u4E0D\u4E22\u5F03\uFF09" };
   }
   /**
+   * 2026-12-15（用户缺陷：DSH 重启后连不上 codex 成员）：
+   * 重启后线程表是空的、宿主那边没有接入态，`turn/start` 会**长时间不返回也不报错**
+   * （现场实测：消息投进去了，7~8 分钟没有 turn/started，界面上看起来像连不上）。
+   *
+   * 这里改成：
+   *   1. 先补一次 `thread/resume` 把接入态要回来（失败不阻断，交给 turn/start 自己报）；
+   *   2. `turn/start` 用**较短超时**（20s）：超时说明服务端没接话，按「接入态丢了」处理，
+   *      再 resume 一次、再开始一次；
+   *   3. 两次都超时才算真失败，走原来的错误分类。
+   *
+   * 为什么不是简单加大超时：慢不等于坏，但**用户看不到进度**才是真问题。短超时 + 自动重连
+   * 让它在重启后自愈，而不是干等。
+   */
+  async startTurnWithResume(bucketKey, bucket, state, text2) {
+    const turnTimeoutMs = 2e4;
+    const resumeOnce = async (why) => {
+      const current = this.threads.get(bucket.threadId);
+      const resumed = await this.resumeThread({
+        threadId: bucket.threadId,
+        cwd: current?.cwd ?? "",
+        transport: "daemon",
+        mode: "live",
+        ...current?.policy ?? {}
+      }).catch((e) => ({ ok: false, message: String(e?.message ?? e) }));
+      this.opts.log("Codex \u6295\u9012\u524D\u8865 resume", { threadId: bucket.threadId, why, ok: resumed.ok, message: String(resumed.message ?? "").slice(0, 100) });
+      return resumed.ok;
+    };
+    const start = async () => {
+      await this.conn.request("turn/start", this.turnStartParams(this.threads.get(bucket.threadId) ?? state, bucket.threadId, text2), turnTimeoutMs);
+    };
+    try {
+      await start();
+      return;
+    } catch (first) {
+      const message = String(first?.message ?? first);
+      const looksStale = /timeout|timed out|ETIMEDOUT|超时|no response|未响应/i.test(message);
+      if (!looksStale) throw first;
+      this.opts.log("Codex turn/start \u672A\u5C31\u7EEA\uFF0C\u8865 resume \u540E\u91CD\u8BD5", { threadId: bucket.threadId, message: message.slice(0, 120) });
+      this.opts.onDeliveryState?.(bucketKey, {
+        state: "retrying",
+        kind: "transient",
+        reason: "\u91CD\u542F\u540E\u63A5\u5165\u6001\u4E22\u5931\uFF0C\u6B63\u5728\u91CD\u65B0\u63A5\u5165\uFF08\u81EA\u52A8\u6062\u590D\u4E2D\uFF09",
+        attempts: (bucket.attempts ?? 0) + 1,
+        retryMax: 1
+      });
+      const ok = await resumeOnce("turn \u672A\u5C31\u7EEA");
+      if (!ok) throw first;
+      await start();
+    }
+  }
+  /**
    * turn/start 的每 turn 策略载荷（205）：model + sandboxPolicy + approvalPolicy 全带上。
    * 取自 ThreadState.policy —— 改策略后**下一 turn 生效**；正在跑的 turn 不会被改写。
    */
@@ -43921,7 +43974,7 @@ var CodexTransport = class {
           } else throw error62;
         }
       } else {
-        await this.conn.request("turn/start", this.turnStartParams(state, bucket.threadId, text2), 6e4);
+        await this.startTurnWithResume(bucketKey, bucket, state, text2);
       }
       const recovered = bucket.blocked === true;
       bucket.blocked = false;

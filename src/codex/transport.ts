@@ -447,6 +447,66 @@ export class CodexTransport {
   }
 
   /**
+   * 2026-12-15（用户缺陷：DSH 重启后连不上 codex 成员）：
+   * 重启后线程表是空的、宿主那边没有接入态，`turn/start` 会**长时间不返回也不报错**
+   * （现场实测：消息投进去了，7~8 分钟没有 turn/started，界面上看起来像连不上）。
+   *
+   * 这里改成：
+   *   1. 先补一次 `thread/resume` 把接入态要回来（失败不阻断，交给 turn/start 自己报）；
+   *   2. `turn/start` 用**较短超时**（20s）：超时说明服务端没接话，按「接入态丢了」处理，
+   *      再 resume 一次、再开始一次；
+   *   3. 两次都超时才算真失败，走原来的错误分类。
+   *
+   * 为什么不是简单加大超时：慢不等于坏，但**用户看不到进度**才是真问题。短超时 + 自动重连
+   * 让它在重启后自愈，而不是干等。
+   */
+  private async startTurnWithResume(bucketKey: string, bucket: Bucket, state: ThreadState | undefined, text: string): Promise<void> {
+    const turnTimeoutMs = 20_000
+    const resumeOnce = async (why: string): Promise<boolean> => {
+      const current = this.threads.get(bucket.threadId)
+      const resumed = await this.resumeThread({
+        threadId: bucket.threadId,
+        cwd: current?.cwd ?? '',
+        transport: 'daemon',
+        mode: 'live',
+        ...(current?.policy ?? {}),
+      }).catch((e: unknown) => ({ ok: false, message: String((e as Error)?.message ?? e) }))
+      this.opts.log('Codex 投递前补 resume', { threadId: bucket.threadId, why, ok: resumed.ok, message: String(resumed.message ?? '').slice(0, 100) })
+      return resumed.ok
+    }
+    const start = async (): Promise<void> => {
+      await this.conn.request('turn/start', this.turnStartParams(this.threads.get(bucket.threadId) ?? state, bucket.threadId, text), turnTimeoutMs)
+    }
+    try {
+      await start()
+      return
+    } catch (first) {
+      const message = String((first as Error)?.message ?? first)
+      /*
+       * 只有「**超时/没应答**」才在这里自愈重试。
+       * thread-not-found 这类**明确报错**交给外层 F2 的分类逻辑（它已经会查 thread/list 再决定
+       * resume 还是判永久），我在这里再 resume 一次会和 F2 重复，把「一次就停」的判据顶掉
+       * （2026-12-15 现场：这条改法让 F2 判据的 resume 次数从 1 变 2）。
+       */
+      const looksStale = /timeout|timed out|ETIMEDOUT|超时|no response|未响应/i.test(message)
+      if (!looksStale) throw first
+      this.opts.log('Codex turn/start 未就绪，补 resume 后重试', { threadId: bucket.threadId, message: message.slice(0, 120) })
+      // 2026-12-15：等待期间**要让群记录里看得见进度**。原来这里一声不响，
+      // 重启后用户只能干等 7~8 分钟，体感就是断连。
+      this.opts.onDeliveryState?.(bucketKey, {
+        state: 'retrying',
+        kind: 'transient',
+        reason: '重启后接入态丢失，正在重新接入（自动恢复中）',
+        attempts: (bucket.attempts ?? 0) + 1,
+        retryMax: 1,
+      } as never)
+      const ok = await resumeOnce('turn 未就绪')
+      if (!ok) throw first
+      await start()
+    }
+  }
+
+  /**
    * turn/start 的每 turn 策略载荷（205）：model + sandboxPolicy + approvalPolicy 全带上。
    * 取自 ThreadState.policy —— 改策略后**下一 turn 生效**；正在跑的 turn 不会被改写。
    */
@@ -497,7 +557,7 @@ export class CodexTransport {
           } else throw error
         }
       } else {
-        await this.conn.request('turn/start', this.turnStartParams(state, bucket.threadId, text), 60_000)
+        await this.startTurnWithResume(bucketKey, bucket, state, text)
       }
       const recovered = bucket.blocked === true
       bucket.blocked = false

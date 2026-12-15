@@ -630,6 +630,8 @@ export class CodexService {
      * 为什么放这里：重启后线程表是空的，而 resume 原来只在邀请路径调用过——不补这一发，
      * 宿主那边就没有接入态，第一次 turn/start 必然失败并被误判永久停用。queue 成员由 transport 跳过。
      */
+    // 2026-12-15：加一条入口日志——重启后 first connected 到底有没有触发补 resume，靠它判。
+    this.opts.log('Codex 连接状态变化', { state, prev })
     if (state === 'connected') {
       void this.resumeAllBoundThreads(prev)
     }
@@ -662,6 +664,9 @@ export class CodexService {
         })
       }
     }
+    // 2026-12-15：原来 bound 为空时静默 return，现场根本看不出「没调」还是「调了失败」。
+    // 这条日志是排障的唯一入口：重启后如果没看到它，说明 onConnection 没走到这里。
+    this.opts.log('Codex 补 resume 候选', { count: bound.length, prev, threads: bound.map((row) => row.threadId.slice(0, 8)).join(',') })
     if (bound.length === 0) return
     const result = await this.opts.transport.resumeBoundThreads(bound)
     this.opts.log('Codex 已绑定线程补 resume', { ok: result.ok, failed: result.failed.length, skipped: result.skipped })
