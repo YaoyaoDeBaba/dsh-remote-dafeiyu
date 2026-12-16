@@ -33,6 +33,7 @@ import { mountHandoffPanel } from './handoff-panel.js'
 import { mountGroupsPanel } from './groups-panel.js'
 import { mountGroupEnvelopeRule } from './group-envelope.js'
 import { mountRequestDock } from './request-dock.js'
+import { mountBurn } from './burn-dock.js'
 // 人设那一半的界面（0.8.0 起合包）。它是**生成物**：人设仓库里那份 client.js 已裹好
 // loader 外壳，`scripts/unwrap-persona-client.mjs` 把外壳剥成这个工厂函数。
 import personaClientFactory from '../persona/client-factory.js'
@@ -142,6 +143,15 @@ export function apply(ctx: ClientContext): (() => void) | void {
     pillMounted = mountPill(ctx, createElement)
   } catch (error) {
     swallow('pill 挂载抛错（已吞掉）', error)
+  }
+
+  // ①a 燃烧模式（2026-12-16 并入，原独立插件 dsh-closed-loop）：
+  // 聊天框下方的「燃烧模式」开关 + 右下角 selfloop 进度悬浮窗，按会话隔离。
+  let burnCleanup: (() => void) | undefined
+  try {
+    burnCleanup = mountBurn(ctx, createElement, resolveCurrentSession(ctx))
+  } catch (error) {
+    swallow('燃烧模式入口挂载抛错（已吞掉）', error)
   }
 
   /*
@@ -404,6 +414,12 @@ export function apply(ctx: ClientContext): (() => void) | void {
     try {
       // 写需求入口：摘掉那颗按钮、面板与它注入的样式（槽位服务支持注销时一起退）
       requestDockCleanup?.()
+    } catch {
+      /* 卸载动作不许拖住卸载 */
+    }
+    try {
+      // 燃烧模式入口与进度悬浮窗：摘掉两颗按钮、轮询定时器与它注入的样式
+      burnCleanup?.()
     } catch {
       /* 卸载动作不许拖住卸载 */
     }

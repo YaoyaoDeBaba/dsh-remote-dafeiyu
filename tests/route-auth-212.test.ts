@@ -81,6 +81,12 @@ import { AUTOSTART_ROUTE } from '../src/relayhost/start.js'
 import { RELAYHOST_DEPLOY_ROUTE, RELAYHOST_STATUS_ROUTE, RELAYHOST_STOP_ROUTE } from '../src/relayhost/routes.js'
 import { REQUEST_CONFIG_ROUTE, REQUEST_LAUNCH_ROUTE } from '../src/request/routes.js'
 import {
+  BURN_RUNS_ROUTE,
+  BURN_STATE_ROUTE,
+  BURN_STATUS_ROUTE,
+  BURN_TOGGLE_ROUTE,
+} from '../src/burn/routes.js'
+import {
   GUIDANCE_PUSH_ROUTE,
   SUBAGENTS_ARCHIVE_ROUTE,
   SUBAGENTS_CONFIG_ROUTE,
@@ -150,6 +156,11 @@ const BROWSER_ROUTES: readonly string[] = [
   // 肥鱼写需求
   REQUEST_CONFIG_ROUTE,
   REQUEST_LAUNCH_ROUTE,
+  // 燃烧模式（2026-12-16 并入，原 dsh-closed-loop）
+  BURN_STATE_ROUTE,
+  BURN_TOGGLE_ROUTE,
+  BURN_STATUS_ROUTE,
+  BURN_RUNS_ROUTE,
   // 本机中继（设置页）
   RELAYHOST_STATUS_ROUTE,
   RELAYHOST_DEPLOY_ROUTE,

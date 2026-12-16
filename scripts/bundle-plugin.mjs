@@ -269,7 +269,9 @@ if (factoryBodyAt >= 0) {
 // src/client/ext-agents.ts 后 ~383KB，上限提到 400KB。这次 +16KB 是三份表单与回落分支的结构性开销，
 // 不是内联依赖；react 内联仍会到 400KB+ 从而被这条线拦住（若真到 400KB 附近须人工确认不是 react）。
 // 这条闸的真实用途是抓「把 react 打进浏览器面」——那一次会多 100KB 以上；线性长几十 KB 属正常生长。
-const CLIENT_BUDGET = 400 * 1024
+// 2026-12-16（225）：燃烧模式并入（聊天框开关 + 进度悬浮窗 + 设置页「燃烧吧肥鱼」栏）后 ~401KB，
+// 上限提到 430KB。这次 +18KB 是三块 DOM 面板与 CSS 字符串的开销，不是内联依赖。
+const CLIENT_BUDGET = 430 * 1024
 if (clientBytes > CLIENT_BUDGET) {
   console.error(
     `[bundle-plugin] client.cjs ${(clientBytes / 1024).toFixed(0)} KB，超过 ${CLIENT_BUDGET / 1024} KB 上限：` +

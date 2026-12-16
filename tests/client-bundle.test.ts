@@ -3988,14 +3988,25 @@ function findElement(
  * 位置单独断言，所以"它插到别的栏中间"照样红。
  */
 function withoutRequestTab(labels: string[]): string[] {
-  const at = labels.indexOf('肥鱼写需求')
-  if (at < 0) return labels
+  // 2026-12-16（225）再加「燃烧吧肥鱼」（燃烧模式并入，紧贴「肥鱼写需求」之后）
+  let next = labels
+  const atBurn = next.indexOf('燃烧吧肥鱼')
+  if (atBurn >= 0) {
+    assert.equal(
+      atBurn,
+      next.indexOf('肥鱼写需求') + 1,
+      '「燃烧吧肥鱼」必须紧贴「肥鱼写需求」之后（本体分栏顺序固定）：' + labels.join(' / '),
+    )
+    next = [...next.slice(0, atBurn), ...next.slice(atBurn + 1)]
+  }
+  const at = next.indexOf('肥鱼写需求')
+  if (at < 0) return next
   assert.equal(
     at,
-    labels.indexOf('搜索') + 1,
+    next.indexOf('搜索') + 1,
     '「肥鱼写需求」必须紧贴「搜索」之后（本体分栏顺序固定）：' + labels.join(' / '),
   )
-  return [...labels.slice(0, at), ...labels.slice(at + 1)]
+  return [...next.slice(0, at), ...next.slice(at + 1)]
 }
 
 /**

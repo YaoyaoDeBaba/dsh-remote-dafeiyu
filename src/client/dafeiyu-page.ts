@@ -51,6 +51,7 @@ import { buildAgentTeamTab, type AgentTeamHandoffKind } from './agent-team-tab.j
 import { buildGroupsTab } from './groups-tab.js'
 import { buildWebsearchTab } from './websearch-tab.js'
 import { buildRequestTab } from './request-tab.js'
+import { buildBurnTab } from './burn-tab.js'
 import { card, columnStyle, hintStyle } from './panel-kit.js'
 import { listRooms, onRoomsChange, type DafeiyuRoom } from './rooms.js'
 
@@ -82,6 +83,11 @@ export const DAFEIYU_TAB_SEARCH = 'search'
  * 不是住客房间。入口二（对话框下方那颗「肥鱼写需求」）读的也是这一栏存下的配置。
  */
 export const DAFEIYU_TAB_REQUEST = 'request'
+/**
+ * 「燃烧吧肥鱼」那一栏（2026-12-16）：selfloop 自循环引擎（原独立插件 dsh-closed-loop 并入）。
+ * 只展示当前 run 进度与最近运行；开关在会话输入框下方（按会话）。
+ */
+export const DAFEIYU_TAB_BURN = 'burn'
 
 const TAB_LABELS: Record<string, string> = {
   [DAFEIYU_TAB_REMOTE]: '远程控制',
@@ -90,6 +96,7 @@ const TAB_LABELS: Record<string, string> = {
   [DAFEIYU_TAB_GROUPS]: '群',
   [DAFEIYU_TAB_SEARCH]: '搜索',
   [DAFEIYU_TAB_REQUEST]: '肥鱼写需求',
+  [DAFEIYU_TAB_BURN]: '燃烧吧肥鱼',
   // ⚠️ 2026-11-16 起这个表里**只剩本体自带的三栏**，其余全是住客：
   //   · 「形象」→ `dsh-avatar-dafeiyu`（order10）
   //   · 「肥鱼识图」→ `dsh-vision-dafeiyu` 的 `vision` 房间（order40）
@@ -153,6 +160,8 @@ export function mountDafeiyuSettings(deps: DafeiyuPageDeps): boolean {
   const websearchTab = buildWebsearchTab({ createElement, hooks: reactHooks })
   // 「肥鱼写需求」那一栏（2026-12-01）：执行预算（`request-tab.ts`）。
   const requestTab = buildRequestTab({ createElement, hooks: reactHooks })
+  // 「燃烧吧肥鱼」那一栏（2026-12-16）：selfloop 进度与最近运行（burn-tab.ts）
+  const burnTab = buildBurnTab({ createElement, hooks: reactHooks })
   // 扩展列表（2026-11-16）：「远程控制」分栏里、配对码那块**下面**。
   const extensionsPanel = buildExtensionsPanel({ createElement, hooks: reactHooks })
 
@@ -441,6 +450,10 @@ export function mountDafeiyuSettings(deps: DafeiyuPageDeps): boolean {
       body = requestTab
         ? createElement(requestTab, {})
         : fallbackLine(createElement, '肥鱼写需求面板起不来（宿主没给 react hooks）。')
+    } else if (activeTab === DAFEIYU_TAB_BURN) {
+      body = burnTab
+        ? createElement(burnTab, {})
+        : fallbackLine(createElement, '燃烧吧肥鱼面板起不来（宿主没给 react hooks）。')
     } else if (activeTab === DAFEIYU_TAB_TEAM) {
       body = agentTeamTab
         ? createElement(agentTeamTab, {})
