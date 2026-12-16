@@ -1,3 +1,7 @@
+## 0.9.0-dafeiyu.226 —— 悬浮窗标题改「燃烧冲程」+ 进度条改黄→橙→红渐变
+
+- 右下角进度悬浮窗标题「selfloop 进度」→「燃烧冲程」；设置页「燃烧吧肥鱼」栏内卡片同步改名「当前燃烧冲程」。
+- 进度条 `.dafeiyu-burn-prog-fill` 渐变从蓝（#3a7bd5→#5fb3f5）改为黄→橙→红（#ffd54f→#ff9d00→#ff4d2d）。
 ## 0.9.0-dafeiyu.225 —— 燃烧模式并入（原独立插件 dsh-closed-loop）+ 设置页「燃烧吧肥鱼」
 
 2026-12-16 用户拍板：selfloop 已验证有实质收益，并入大肥鱼插件。
@@ -681,25 +685,3 @@ compose 里原来是 `collectCitations([])`——四段调研白跑，文末「�
 - **协议**：`@dsh-remote/protocol` 升到 `67149a6`，新增 `cmd.avatar_manifest` / `cmd.avatar_sheet`
   （手机端可按需拉 webp；PC 走回环 HTTP）；
 - **手机端**：悬浮鲸鱼升级为 8 动作素材里的 idle/think/talk 三态（新 webp 替换旧的占位图），
-  消息到达自动切讲话、跑任务切动脑、其余待机；ui-test 增加 talk 窗口判据；
-- 判据：avatar 单测 4 条（含协议能力 manifest/sheet/非法 id/缺目录）+ 全量 813 项（796 通过 / 17 跳过）。
-
-## 0.9.0-dafeiyu.13 —— 虚拟形象（8 动作 sprite）
-
-- 「大肥鱼 → 形象」不再占位：播放 8 个动作的 sprite 动画（待机/讲话/动脑/蹭得累/吃饭/打盹/跳舞/偷吃），
-  动作按钮切换、24fps 循环、可暂停；
-- 素材管线：原始 8×6 序列帧 PNG（每张 ~40MB）转成 `manifest.json` + 8 张 webp（~1.5–2.6MB），
-  落在 `storages/dsh-remote-dafeiyu/avatar/`；
-- 宿主新路由：`GET /api/dsh-remote-dafeiyu/avatar/manifest` 与 `/avatar/sheet?id=<动作>`（只读、回环、
-  id 白名单 + 路径穿越防护、长缓存）；
-- 客户端只改 `background-position`（800%×600% 背景网格），不重建 DOM；
-- 判据：avatar 单测 3 条（正常解析/非法动作与路径过滤/缺文件降级），全量 812 项（795 通过 / 17 跳过）。
-
-## 0.9.0-dafeiyu.12 —— 提示词推送按钮
-
-- 设置页「派活助手」「小云雀」两个分栏各加一颗 **「推送到所有在线会话」**：把对应提示段用
-  `ctx.agents.list()` + `agent.inject()` 注入每个在线会话（不唤醒、下一轮可见），解决“常驻会话
-  拿不到后注册的系统提示段”的问题；
-- 推送文本带「【系统推送·大肥鱼插件】」前缀，避免被当成用户发言；返回“已推送 N/M，失败 K”；
-- 新路由 `POST /api/dsh-remote-dafeiyu/guidance/push`（`which: subagent|xyq|both`，要 `x-drc-pair`）；
-- 提示文本单一来源：`src/subagents/guidance.ts` / `src/xyq/guidance.ts`；

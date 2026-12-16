@@ -70,7 +70,7 @@ const CSS = [
   '  text-overflow: ellipsis; white-space: nowrap; }',
   '.dafeiyu-burn-prog-bar { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12);',
   '  overflow: hidden; margin-bottom: 5px; }',
-  '.dafeiyu-burn-prog-fill { height: 100%; background: linear-gradient(90deg, #3a7bd5, #5fb3f5); transition: width 0.3s; }',
+  '.dafeiyu-burn-prog-fill { height: 100%; background: linear-gradient(90deg, #ffd54f, #ff9d00, #ff4d2d); transition: width 0.3s; }',
   '.dafeiyu-burn-prog-num { font-size: 10.5px; color: #8a9bb0; margin-bottom: 7px; }',
   '.dafeiyu-burn-prog-stages { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 11px; }',
   '.dafeiyu-burn-prog-stage { color: #6d7d8d; white-space: nowrap; }',
@@ -251,7 +251,7 @@ export function buildProgressOverlay(el: HTMLElement, resolveSession?: () => str
     box.textContent = ''
 
     const head = doc.createElement('div'); head.className = 'dafeiyu-burn-prog-head'
-    const title = doc.createElement('span'); title.className = 'dafeiyu-burn-prog-title'; title.textContent = 'selfloop 进度'
+    const title = doc.createElement('span'); title.className = 'dafeiyu-burn-prog-title'; title.textContent = '燃烧冲程'
     const closer = doc.createElement('button'); closer.type = 'button'; closer.className = 'dafeiyu-burn-prog-close'
     closer.textContent = '×'; closer.title = '收起（换新 run 会自动再弹；点「燃烧模式」可再打开）'
     closer.addEventListener('click', (): void => { dismissedDir = runKey; box.style.display = 'none' })

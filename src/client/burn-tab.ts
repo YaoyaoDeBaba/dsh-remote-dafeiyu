@@ -133,7 +133,7 @@ export function buildBurnTab(options: { createElement: CreateElement; hooks?: Ho
         h('p', { style: hintStyle, children: 'selfloop 自循环引擎（原闭环模式）。开法：在会话输入框下方点「燃烧模式」；开启后该会话发出的每条消息，agent 会先跑 selfloop 流水线（五段调查 → 豆包顾问方案 → 施工 → 验收），再交付。开关按会话隔离，只影响当前会话。' }),
         h('p', { style: hintStyle, children: '五段调查永远全跑（现实 / 领域 / 前沿 / 环境 / 豆包顾问），不再按档位筛段。进度会显示在右下角的悬浮窗里。' }),
       ]),
-      card(h, '当前 selfloop 进度', statusChildren),
+      card(h, '当前燃烧冲程', statusChildren),
       card(h, '最近运行', runsChildren),
     ] })
   }
