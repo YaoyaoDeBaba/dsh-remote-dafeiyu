@@ -50366,12 +50366,12 @@ function startBurn(ctx, input2) {
       }
     }
     if (!sp) sp = rec;
-    const section = sp ? sp.section : void 0;
-    if (typeof section !== "function") {
+    if (!sp || typeof sp.section !== "function") {
       probe.prompt = "systemPrompt \u6CA1\u6709 section()";
       return false;
     }
-    const apply3 = () => section({
+    const target = sp;
+    const apply3 = () => target.section({
       name: BURN_PROMPT_SECTION,
       // 放在靠后（人设后缀 10200、时钟段 10350 之间）：越靠近请求末尾的指令越不容易被忽略。
       order: 10250,

@@ -110,13 +110,14 @@ export function startBurn(ctx: LooseContext, input: BurnStartInput): BurnHandle 
       try { sp = rec.get('systemPrompt', true) as { section?: (def: Record<string, unknown>) => unknown } | undefined } catch { sp = undefined }
     }
     if (!sp) sp = rec as unknown as { section?: (def: Record<string, unknown>) => unknown }
-    const section = sp ? sp.section : undefined
-    if (typeof section !== 'function') {
+    if (!sp || typeof sp.section !== 'function') {
       probe.prompt = 'systemPrompt 没有 section()'
       return false
     }
+    // 保留 this：sp.section(...) 必须是方法调用（拿 section 函数本身脱离 sp 调用可能丢 this）。
+    const target = sp as { section: (def: Record<string, unknown>) => unknown }
     const apply = (): unknown =>
-      section({
+      target.section({
         name: BURN_PROMPT_SECTION,
         // 放在靠后（人设后缀 10200、时钟段 10350 之间）：越靠近请求末尾的指令越不容易被忽略。
         order: 10250,
