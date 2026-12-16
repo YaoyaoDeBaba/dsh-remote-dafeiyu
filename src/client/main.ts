@@ -154,12 +154,17 @@ export function apply(ctx: ClientContext): (() => void) | void {
    *
    * 失败也不许影响任何东西：入口少一颗，远控与设置页照常。
    */
+  /*
+   * 2026-12-16 停用：用户要求「聊天框下方的『肥鱼写需求』去掉，这个工具也卸掉」。
+   *
+   * 只摘掉**对话框下方那颗入口**；工具本身（draft_requirement）与设置页那一栏
+   * 都还在——用户说的是「外面不显示」，不是「功能删掉」。
+   *
+   * 恢复办法：把下面三行注释放开即可（requestDockCleanup 的类型声明跟着一起放）。
+   */
   let requestDockCleanup: (() => void) | undefined
-  try {
-    requestDockCleanup = mountRequestDock(ctx, createElement, resolveCurrentSession(ctx))
-  } catch (error) {
-    swallow('写需求入口挂载抛错（已吞掉）', error)
-  }
+  void requestDockCleanup
+  void mountRequestDock
 
   /**
    * ② 设置页那一格：0.8.0 起是「大肥鱼」合页——一个入口、多个分栏
