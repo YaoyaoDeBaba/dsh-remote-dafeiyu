@@ -10,6 +10,7 @@
  * 不向宿主借 hooks（进度轮询用 setInterval，不用 React useEffect）。
  */
 import { resolveHostUrl } from './host-url.js'
+import { nodesOf, resolveBurnSections, statusMark } from './burn-nodes.js'
 import type { CreateElement } from './pill.js'
 
 export const BURN_DOCK_SLOT = 'conversation.composer.dock'
@@ -57,7 +58,7 @@ const CSS = [
   '[data-dsh-persona-dock] > *:nth-last-child(1),',
   '[data-dsh-persona-dock] > *:nth-last-child(2) { display: none !important; }',
   /* selfloop 进度悬浮窗（右下角，只在有本会话的活跃 run 时出现） */
-  '.dafeiyu-burn-prog { position: fixed; right: 16px; bottom: 16px; width: 264px; z-index: 2147483000;',
+  '.dafeiyu-burn-prog { position: fixed; right: 16px; bottom: 16px; width: 316px; z-index: 2147483000;',
   '  background: rgba(18, 22, 30, 0.96); border: 1px solid rgba(90, 130, 170, 0.6); border-radius: 10px;',
   '  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45); padding: 10px 12px; color: #cfe0f0;',
   '  font: 12px/1.5 "Microsoft YaHei", system-ui, sans-serif; display: none; }',
@@ -72,13 +73,16 @@ const CSS = [
   '  overflow: hidden; margin-bottom: 5px; }',
   '.dafeiyu-burn-prog-fill { height: 100%; background: linear-gradient(90deg, #ffd54f, #ff9d00, #ff4d2d); transition: width 0.3s; }',
   '.dafeiyu-burn-prog-num { font-size: 10.5px; color: #8a9bb0; margin-bottom: 7px; }',
-  '.dafeiyu-burn-prog-stages { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 11px; }',
+  '.dafeiyu-burn-prog-stages { display: flex; flex-direction: column; gap: 3px; font-size: 11px; }',
+  '.dafeiyu-burn-prog-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; }',
+  '.dafeiyu-burn-prog-sec { flex: 0 0 auto; width: 22px; color: #54657a; font-size: 10px; letter-spacing: 0.5px; }',
   '.dafeiyu-burn-prog-stage { color: #6d7d8d; white-space: nowrap; }',
   '.dafeiyu-burn-prog-stage.done { color: #5fd38a; }',
   '.dafeiyu-burn-prog-stage.cur { color: #ffd54f; font-weight: 600; }',
   '.dafeiyu-burn-prog-stage.failed { color: #ff6b6b; }',
   '.dafeiyu-burn-prog-stage.retrying { color: #ffb84d; }',
   '.dafeiyu-burn-prog-stage.absent { color: #3f4b57; }',
+  '.dafeiyu-burn-prog-stage.skipped { color: #3f4b57; }',
   '.dafeiyu-burn-prog-err { color: #ff9b8a; font-size: 11px; }',
 ].join('\n')
 
@@ -227,14 +231,6 @@ function buildToggle(root: HTMLElement, sessionId: string): () => void {
   }
 }
 
-const STAGE_ROWS: ReadonlyArray<{ id: string; label: string }> = [
-  { id: '1.3a-reality', label: '①现实' },
-  { id: '1.3b-domain', label: '②领域' },
-  { id: '1.3c-frontier', label: '③前沿' },
-  { id: '1.3d-env', label: '④环境' },
-  { id: '1.3e-advisor', label: '⑤豆包' },
-]
-
 export function buildProgressOverlay(el: HTMLElement, resolveSession?: () => string | undefined): () => void {
   const doc = el.ownerDocument
   const box = doc.createElement('div')
@@ -289,23 +285,30 @@ export function buildProgressOverlay(el: HTMLElement, resolveSession?: () => str
     }
     box.appendChild(num)
 
-    const nodes = Array.isArray(data.nodes) ? (data.nodes as Array<{ id?: string; status?: string }>) : []
-    const byId: Record<string, { status?: string }> = {}
-    for (const n of nodes) if (typeof n.id === 'string') byId[n.id] = n
+    const nodeList = nodesOf(data.nodes)
+    const byId: Record<string, { id?: string; status?: string; title?: string }> = {}
+    for (const n of nodeList) byId[n.id] = n
     const stageBox = doc.createElement('div'); stageBox.className = 'dafeiyu-burn-prog-stages'
-    for (const row of STAGE_ROWS) {
-      const node = byId[row.id]
-      const s = doc.createElement('span')
-      let cls = 'dafeiyu-burn-prog-stage'
-      let mark = '○'
-      if (!node) { cls += ' absent'; mark = '—' }
-      else if (node.status === 'done') { cls += ' done'; mark = '✅' }
-      else if (node.status === 'failed') { cls += ' failed'; mark = '✕' }
-      else if (node.status === 'retrying') { cls += ' retrying'; mark = '↻' }
-      else if (cur && cur.id === row.id) { cls += ' cur'; mark = '●' }
-      s.className = cls
-      s.textContent = row.label + ' ' + mark
-      stageBox.appendChild(s)
+    for (const sec of resolveBurnSections(nodeList)) {
+      const row = doc.createElement('div'); row.className = 'dafeiyu-burn-prog-row'
+      const name = doc.createElement('span'); name.className = 'dafeiyu-burn-prog-sec'; name.textContent = sec.name
+      row.appendChild(name)
+      for (const it of sec.items) {
+        const node = it.node ?? byId[it.id]
+        const s = doc.createElement('span')
+        let cls = 'dafeiyu-burn-prog-stage'
+        const isCur = !!(cur && cur.id === it.id)
+        if (!node) cls += ' absent'
+        else if (node.status === 'done') cls += ' done'
+        else if (node.status === 'failed') cls += ' failed'
+        else if (node.status === 'retrying') cls += ' retrying'
+        else if (node.status === 'skipped') cls += ' skipped'
+        else if (isCur) cls += ' cur'
+        s.className = cls
+        s.textContent = it.label + ' ' + statusMark(node, isCur)
+        row.appendChild(s)
+      }
+      stageBox.appendChild(row)
     }
     box.appendChild(stageBox)
   }

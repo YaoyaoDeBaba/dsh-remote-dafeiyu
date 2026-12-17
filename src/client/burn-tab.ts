@@ -8,6 +8,7 @@
  */
 import { resolveHostUrl } from './host-url.js'
 import { card, columnStyle, hintStyle } from './panel-kit.js'
+import { nodesOf, resolveBurnSections, statusMark } from './burn-nodes.js'
 import type { CreateElement } from './pill.js'
 
 export const BURN_STATUS_ROUTE = '/api/dsh-remote-dafeiyu/burn/status'
@@ -28,10 +29,6 @@ async function burnCall(route: string): Promise<Record<string, unknown>> {
   }
 }
 
-const FIVE = ['1.3a-reality', '1.3b-domain', '1.3c-frontier', '1.3d-env', '1.3e-advisor']
-const FIVE_LABELS: Record<string, string> = {
-  '1.3a-reality': '①现实', '1.3b-domain': '②领域', '1.3c-frontier': '③前沿', '1.3d-env': '④环境', '1.3e-advisor': '⑤豆包',
-}
 
 function baseName(p: unknown): string {
   const s = typeof p === 'string' ? p : ''
@@ -71,9 +68,11 @@ export function buildBurnTab(options: { createElement: CreateElement; hooks?: Ho
     const active = status.active === true
     const counts = (status.counts ?? {}) as { total?: number; done?: number; failed?: number; retrying?: number }
     const cur = status.current as { id?: string; title?: string; kind?: string } | null | undefined
-    const nodes = Array.isArray(status.nodes) ? (status.nodes as Array<{ id?: string; status?: string }>) : []
-    const byId: Record<string, string> = {}
-    for (const n of nodes) if (typeof n.id === 'string') byId[n.id] = String(n.status ?? 'pending')
+    // 2026-12-17：与悬浮窗共用 burn-nodes 的分组表（调查 → 定稿 → 执行 → 自检 → 闭环 → 收尾）
+    const nodes = nodesOf(status.nodes)
+    const byId: Record<string, { id?: string; status?: string; title?: string }> = {}
+    for (const n of nodes) byId[n.id] = n
+    const sections = resolveBurnSections(nodes)
 
     const statusChildren: unknown[] = []
     if (!active) {
@@ -100,15 +99,23 @@ export function buildBurnTab(options: { createElement: CreateElement; hooks?: Ho
             (Number(counts.failed ?? 0) > 0 ? '　失败 ' + String(counts.failed) : '') +
             (Number(counts.retrying ?? 0) > 0 ? '　重试 ' + String(counts.retrying) : ''),
         }),
-        h('div', {
-          style: { display: 'flex', flexWrap: 'wrap', gap: '6px 12px', fontSize: '12px', lineHeight: '18px' },
-          children: FIVE.map((id) => {
-            const st = byId[id]
-            const mark = st === 'done' ? '✅' : st === 'failed' ? '✕' : st === 'retrying' ? '↻' : (cur && cur.id === id ? '●' : '○')
-            const color = st === 'done' ? '#52c41a' : st === 'failed' ? '#ff4d4f' : st === 'retrying' ? '#faad14' : '#999'
-            return h('span', { key: id, style: { color, whiteSpace: 'nowrap' }, children: (FIVE_LABELS[id] ?? id) + ' ' + mark })
+        ...sections.map((sec) =>
+          h('div', {
+            key: sec.name,
+            style: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '4px 12px', fontSize: '12px', lineHeight: '18px' },
+            children: [
+              h('span', { style: { ...hintStyle, width: '32px', flex: '0 0 auto', fontSize: '11px' }, children: sec.name }),
+              ...sec.items.map((it) => {
+                const node = it.node ?? byId[it.id]
+                const st = node ? String(node.status ?? 'pending') : ''
+                const isCur = !!(cur && cur.id === it.id)
+                const mark = statusMark(node, isCur)
+                const color = st === 'done' ? '#52c41a' : st === 'failed' ? '#ff4d4f' : st === 'retrying' ? '#faad14' : (st === 'skipped' || st === '' ? '#888' : (isCur ? '#faad14' : '#999'))
+                return h('span', { key: it.id, style: { color, whiteSpace: 'nowrap' }, children: it.label + ' ' + mark })
+              }),
+            ],
           }),
-        }),
+        ),
       )
     }
 
@@ -131,7 +138,7 @@ export function buildBurnTab(options: { createElement: CreateElement; hooks?: Ho
     return h('div', { 'data-panel': 'burn', style: columnStyle, children: [
       card(h, '燃烧吧肥鱼', [
         h('p', { style: hintStyle, children: 'selfloop 自循环引擎（原闭环模式）。开法：在会话输入框下方点「燃烧模式」；开启后该会话发出的每条消息，agent 会先跑 selfloop 流水线（五段调查 → 豆包顾问方案 → 施工 → 验收），再交付。开关按会话隔离，只影响当前会话。' }),
-        h('p', { style: hintStyle, children: '五段调查永远全跑（现实 / 领域 / 前沿 / 环境 / 豆包顾问），不再按档位筛段。进度会显示在右下角的悬浮窗里。' }),
+        h('p', { style: hintStyle, children: '调查段永远全跑（现实 / 领域 / 前沿 / 环境 / 双顾问：豆包 + Gemini 并行合流），随后 定稿 → 执行 → 自检 → 闭环 → 收尾。进度会显示在右下角的悬浮窗里。' }),
       ]),
       card(h, '当前燃烧冲程', statusChildren),
       card(h, '最近运行', runsChildren),
