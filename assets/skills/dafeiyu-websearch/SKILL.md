@@ -52,13 +52,26 @@ web_search_fy({ query: "2026 年国产大模型价格谁最便宜", engine: "dou
 ```
 
 - 走的是**本机已登录的网页版豆包**（白嫖，不花 API key）：起一个无头浏览器、打字、回车、抽它答完的正文。
-- 登录态与识图插件**共用同一份 profile**（`<dshHome>/storages/dsh-remote-dafeiyu/webvision/doubao`）：
-  识图那边登过一次，这里就能直接用。没登录会抛中文错，照它说的先在识图插件里点登录。
+- 登录态存在本机 profile（`<dshHome>/storages/dsh-remote-dafeiyu/webvision/doubao`），在设置页「大肥鱼 → 肥鱼搜索 → 网页版（免 key）」里登录，或调 `web_ai_login({site:"doubao"})` 弹窗登录。没登录会抛中文错，照它说的先登一次。
 - 输出形态和 bing/sogou 不一样：**一段整合后的回答 + 它给的来源列表**，
   不是一条条搜索页。它没给链接时输出会明说「别把上面的回答当成有出处的检索结果来引用」。
 - 慢（几十秒），`count` 在这里只用来限制来源条数。超时返回的部分会标「没等到答完」。
 - **不进 auto**：auto 仍然只走 Bing → Sogou。豆包依赖登录态和网页版改版，
   所以只在你要「一个答案 / 对比 / 总结」时显式写 `engine: "doubao"`；要「一堆可点开的链接」还是 auto。
+
+## 网页版（免 key）：白嫖豆包 / Gemini（2026-12-17 从肥鱼识图迁来）
+
+这一块归「肥鱼搜索」管：登录态、纯文本问答、生图。肥鱼识图不再走网页版（识图用外挂模型 / DeepSeek 自己会看图）。
+
+| 工具 | 干什么 |
+|---|---|
+| `web_ai_status({site?})` | 查豆包 / Gemini 网页版登录态（site: doubao / gemini / both，默认 both）；会起一次无头浏览器（3~8 秒） |
+| `web_ai_login({site})` | 弹一个**有头浏览器窗口**让用户在电脑前登录（最多等 150 秒）；只在确认未登录且用户人在电脑前时调，别连着重试 |
+| `web_image_gen({prompt, count?})` | 用已登录的网页版豆包**生成图片**（白嫖，不花 key），返回本地文件绝对路径 |
+
+- 登录一次长期有效（cookie 存本机 profile）；插件用的是**独立浏览器身份**，用户日常 Edge 里登过不算。
+- 也可以用设置页「大肥鱼 → 肥鱼搜索 → 网页版（免 key）」里的登录 / 刷新登录态按钮。
+- 没登录时 `web_search_fy(engine:"doubao")`、`web_image_gen` 会报「没有登录」——先 `web_ai_status` 看，再 `web_ai_login`。
 
 ## paper_search
 

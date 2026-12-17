@@ -1,3 +1,16 @@
+## 0.9.0-dafeiyu.228 —— 网页版（白嫖豆包 / Gemini）从「肥鱼识图」迁到「肥鱼搜索」
+
+2026-12-17 用户拍板：肥鱼识图已有外挂模型，DeepSeek 自己也有看图能力，继续用白嫖豆包识图不方便。
+
+- 网页版（免 key）整块迁入联网搜索域：`src/websearch/web/`（driver/sites/index/image，从 dafeiyu-vision 0.18.0 搬来）；
+  3 条新路由：`/api/dsh-remote-dafeiyu/websearch/web/{status,login,ask}`；
+  3 个工具：`web_ai_status` / `web_ai_login` / `web_image_gen`（原 vision_web_status / vision_web_login / web_image_gen）；
+  设置页「肥鱼搜索」栏新增「网页版（免 key）」登录卡（豆包 / Gemini 登录态 + 登录/刷新）。
+- 登录态沿用同一份本机 profile（`<dshHome>/storages/dsh-remote-dafeiyu/webvision/<site>`），已登过的不用重登。
+- 工具指南与内置 skill 同步：`dafeiyu-websearch/SKILL.md` 新增网页版一节；`dafeiyu-vision/SKILL.md` / `troubleshooting.md` / 兜底文本去掉网页版；
+  `web_search_fy(engine=doubao)` 与 `web_ai_*` 的提示指向「肥鱼搜索」栏。
+- selfloop 顾问段的 `/vision/web/ask` 与端口探针的 `/vision/web/status` 一并改到 `/websearch/web/*`。
+- 判据：主仓 1468 项（受影响 69 项单跑全过）；vision 139/139（删了网页版专测 2 个 + 相关断言）。
 ## 0.9.0-dafeiyu.227 —— 全站分栏 / 悬浮菜单统一「肥鱼」命名；撤掉「肥鱼写需求」分栏
 
 2026-12-17 用户拍板。
@@ -677,17 +690,3 @@ compose 里原来是 `collectCitations([])`——四段调研白跑，文末「�
   - 干活：动脑 / 吃饭 / 偷吃；
   - 交付：讲话 / 跳舞 / 蹭得累；
 - 点一下小窗 = **逗它**：先播「蹭得累」1.8 秒再回当前状态（原来的点按暂停取消，拖动/双击复位保留）；
-- 池里引用但素材缺失的动作自动跳过，不影响其余；
-- 手机端暂仍是 idle/think/talk 三态（素材打包体积考虑），要同步再加。
-
-## 0.9.0-dafeiyu.15 —— 形象小窗：默认右侧 + 可拖动
-
-- PC 聊天页的形象小窗默认贴**右上角**（会话列表在左、输入框在底，都不挡）；
-- 支持按住拖动换位置，位置记在 `localStorage`（`drc.avatarWidgetPos`），刷新后保持；
-- 双击小窗回到默认位置；窗口缩放时自动夹回可视区；
-- 点按暂停/继续保留；手机端本来就是右侧可拖动，这轮只改 PC。
-
-## 0.9.0-dafeiyu.14 —— 形象接入聊天页 + 自动切动作 + 手机端
-
-- **聊天页形象小窗**：左下角 132px 的鲸鱼娘 sprite，点一下暂停/继续；
-- **按 agent 状态自动切动作**：干活 → 动脑（think）；回复到达 → 讲话（talk，2.5 秒）；空闲 → 待机（idle）；

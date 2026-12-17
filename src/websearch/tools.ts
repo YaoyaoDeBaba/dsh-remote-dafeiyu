@@ -639,7 +639,7 @@ export function buildWebsearchTools(deps: WebsearchToolDeps): Array<Record<strin
       if (!brain) {
         throw new Error(
           '这台主机的「网页豆包」引擎没挂上（probe.webai 会写原因）：先确认本机 Edge/Chrome 在、' +
-          '并且用识图那边的登录按钮登过一次网页版豆包；或者改用 engine=auto（Bing/Sogou）。',
+          '并且在设置页「肥鱼搜索」→「网页版（免 key）」里登录过一次网页版豆包（或调 web_ai_login）；或者改用 engine=auto（Bing/Sogou）。',
         )
       }
       const result = await brain.search(query, { timeoutMs: 90_000 })
@@ -883,7 +883,7 @@ export function buildWebsearchTools(deps: WebsearchToolDeps): Array<Record<strin
         '联网搜网页。默认走搜索引擎（Bing 主，失败退 Sogou），每条结果两行：标题 — 摘要 / URL。\n' +
         'engine=auto（默认）/ bing / sogou；engine=doubao = 拿本机已登录的网页版豆包当搜索引擎：' +
         '它会自己上网找，给你一段整合后的回答 + 它给的来源链接（白嫖、不花 key）。\n' +
-        'doubao 档要登录态、慢（几十秒）而且不进 auto：想要「一个答案 / 对比 / 总结」时才用它；' +
+        'doubao 档要登录态（设置页「肥鱼搜索」→「网页版（免 key）」登录，或调 web_ai_login）、慢（几十秒）而且不进 auto：想要「一个答案 / 对比 / 总结」时才用它；' +
         '想要「一堆可点开的链接」仍用 auto。豆包没给链接时输出会明说，别把它的回答当有出处的事实引用。\n' +
         'count 默认 8（1~20，doubao 档用它限制来源条数）；同一 query 5 分钟内走缓存。' +
         '要论文用 paper_search，要代码仓库用 repo_search，不要拿它硬凑。',
@@ -897,7 +897,7 @@ export function buildWebsearchTools(deps: WebsearchToolDeps): Array<Record<strin
             enum: SEARCH_ENGINES,
             description:
               'auto（默认，先 Bing 再 Sogou）/ bing / sogou / doubao（网页版豆包当搜索引擎，' +
-              '需已登录、慢、给的是整合答案加来源）。',
+              '需先登录：肥鱼搜索栏「网页版（免 key）」或 web_ai_login；慢、给的是整合答案加来源）。',
           },
         },
         required: ['query'],

@@ -94,6 +94,11 @@ import {
   SUBAGENTS_STREAM_ROUTE,
 } from '../src/subagents/routes.js'
 import { WEBSEARCH_CONFIG_ROUTE, WEBSEARCH_TEST_ROUTE } from '../src/websearch/routes.js'
+import {
+  WEBSEARCH_WEB_ASK_ROUTE,
+  WEBSEARCH_WEB_LOGIN_ROUTE,
+  WEBSEARCH_WEB_STATUS_ROUTE,
+} from '../src/websearch/web/routes.js'
 
 /**
  * 「浏览器路由清单」：本插件对浏览器/本机 agent 暴露的**全部**路由。
@@ -150,9 +155,12 @@ const BROWSER_ROUTES: readonly string[] = [
   HANDOFF_SELF_ROUTE,
   HANDOFF_START_ROUTE,
   HANDOFF_STATUS_ROUTE,
-  // 联网搜索设置栏
+  // 联网搜索设置栏 + 网页版（白嫖豆包 / Gemini，2026-12-17 从识图迁来）
   WEBSEARCH_CONFIG_ROUTE,
   WEBSEARCH_TEST_ROUTE,
+  WEBSEARCH_WEB_STATUS_ROUTE,
+  WEBSEARCH_WEB_LOGIN_ROUTE,
+  WEBSEARCH_WEB_ASK_ROUTE,
   // 肥鱼写需求
   REQUEST_CONFIG_ROUTE,
   REQUEST_LAUNCH_ROUTE,

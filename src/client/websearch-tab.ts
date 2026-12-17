@@ -17,7 +17,7 @@
  * 桌面宿主转发时会删掉 `origin`，只靠 Origin 判据在真机上不成立。
  */
 import { resolveHostUrl } from './host-url.js'
-import { button, card, fieldGroupStyle, fieldStyle, hintStyle, labelStyle } from './panel-kit.js'
+import { button, card, emptyStyle, fieldGroupStyle, fieldStyle, hintStyle, item, itemSub, itemTitle, labelStyle, notesStyle, rowStyle, tag } from './panel-kit.js'
 import type { CreateElement } from './pill.js'
 
 type Hooks = {
@@ -27,6 +27,9 @@ type Hooks = {
 
 const CONFIG_ROUTE = '/api/dsh-remote-dafeiyu/websearch/config'
 const TEST_ROUTE = '/api/dsh-remote-dafeiyu/websearch/test'
+// 2026-12-17：网页版（免 key）豆包 / Gemini 从识图插件迁到这一栏
+const WEB_STATUS_ROUTE = '/api/dsh-remote-dafeiyu/websearch/web/status'
+const WEB_LOGIN_ROUTE = '/api/dsh-remote-dafeiyu/websearch/web/login'
 
 /** 宿主下发的视图（`websearch/routes.ts` 的 `WebsearchConfigView`，这里只读用得到的几个键）。 */
 interface ConfigView {
@@ -69,6 +72,91 @@ export function buildWebsearchTab(options: {
   const useState = hooks?.useState
   const useEffect = hooks?.useEffect
   if (typeof useState !== 'function') return undefined
+  // 不保留 TS 的「已守卫」收敛（嵌套函数里不敢断言它一定有）——取一个非可选的别名（同 vision-tab 的 useS）
+  const useS: <S>(initial: S) => [S, (next: S) => void] = useState
+
+  /**
+   * 网页版（免 key）：拿本机浏览器里已登录的豆包 / Gemini。
+   * 2026-12-17 从「肥鱼识图」搬来：识图已有外挂模型、DeepSeek 自己也能看图，
+   * 网页版留给「肥鱼搜索」（web_search_fy 的 doubao 档 / 纯文本问答 / web_image_gen）。
+   */
+  function WebLoginCard(): unknown {
+    const [sites, setSites] = useS<Array<Record<string, unknown>>>([])
+    const [note, setNote] = useS<string>('正在读登录态…')
+    const [busy, setBusy] = useS<string>('')
+
+    const load = async (fresh: boolean): Promise<void> => {
+      try {
+        const result = await call(`${WEB_STATUS_ROUTE}?site=both${fresh ? '&fresh=1' : ''}`)
+        if (result.ok === true && Array.isArray(result.sites)) {
+          setSites(result.sites as Array<Record<string, unknown>>)
+          const logged = (result.sites as Array<Record<string, unknown>>).filter((row) => row.loggedIn === true).length
+          setNote(`已登录 ${logged} / ${(result.sites as unknown[]).length}`)
+        } else {
+          setSites([])
+          setNote(`读取失败：${String(result.error ?? '宿主没有返回登录态')}`)
+        }
+      } catch (error) {
+        setSites([])
+        setNote(`读取失败：${String((error as Error)?.message ?? error)}`)
+      }
+    }
+
+    useEffect?.(() => {
+      void load(false)
+    }, [])
+
+    const login = async (site: string, label: string): Promise<void> => {
+      setBusy(site)
+      setNote(`已弹出 ${label} 登录窗口，请在里面完成登录（最多等 150 秒）…`)
+      try {
+        const result = await call(WEB_LOGIN_ROUTE, { site, waitMs: 150_000 })
+        if (result.loggedIn === true) {
+          setNote(`${label} 登录成功（登录态已留在本机，以后不用再登）`)
+        } else {
+          setNote(`${label} 还没登上：窗口里没检出登录态。可以再点一次，或先关掉那个窗口重来。`)
+        }
+        await load(true)
+      } catch (error) {
+        setNote(`登录失败：${String((error as Error)?.message ?? error)}`)
+      } finally {
+        setBusy('')
+      }
+    }
+
+    const rows = sites.length === 0
+      ? [h('p', { style: emptyStyle, children: note })]
+      : sites.map((row) => {
+          const site = String(row.site ?? '')
+          const label = String(row.label ?? site)
+          const loggedIn = row.loggedIn === true
+          const err = typeof row.error === 'string' && row.error !== '' ? row.error : ''
+          return item(h, [
+            itemTitle(h, label),
+            itemSub(h, loggedIn
+              ? '已登录，可以直接用来搜索 / 问答 / 生图'
+              : err !== ''
+                ? `未登录 · ${err}`
+                : '未登录 · 插件用的是独立浏览器身份（跟你日常 Edge 不共享登录）'),
+          ], [
+            tag(h, loggedIn ? '已登录' : '未登录', loggedIn ? 'ok' : 'warn'),
+            button(h, loggedIn ? '重新登录' : `登录 ${label}`, () => void login(site, label), { disabled: busy !== '', kind: loggedIn ? 'plain' : 'primary' }),
+          ])
+        })
+
+    const profileDir = sites.map((row) => (typeof row.profileDir === 'string' ? row.profileDir : '')).find((value) => value !== '') ?? ''
+
+    return card(h, '网页版（免 key）', [
+      h('p', { style: notesStyle, children: '白嫖豆包 / Gemini：拿本机浏览器里已登录的网页版干活——豆包用于 `web_search_fy(engine="doubao")` 与纯文本问答，Gemini 用于网页版问答，另可 `web_image_gen` 生图。登录一次长期有效（cookie 存在本机 profile 里，不会上传）。' }),
+      h('p', { style: hintStyle, children: '⚠️ 插件开的是**它自己的浏览器身份**（独立 profile），你在日常 Edge 里登过不算——必须在这里点「登录」登一次。' }),
+      ...rows,
+      note === '' ? null : h('p', { style: hintStyle, children: note }),
+      h('div', { style: rowStyle, children: [
+        button(h, '刷新登录态', () => void load(true), { disabled: busy !== '' }),
+      ] }),
+      profileDir === '' ? null : h('p', { style: hintStyle, children: `登录态存在：${profileDir}` }),
+    ])
+  }
 
   return (): unknown => {
     const [github, setGithub] = useState<string>('')
@@ -217,6 +305,7 @@ export function buildWebsearchTab(options: {
               '抄错一位、被撤销、出口被限流，都只有真发一次请求才看得出来。',
           }),
         ]),
+        h(WebLoginCard, {}),
         note === ''
           ? null
           : h('div', {

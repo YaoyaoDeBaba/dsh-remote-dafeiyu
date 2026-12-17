@@ -134,7 +134,7 @@ test('未登录文案：中文、点名豆包、告诉用户去哪儿登（可�
   assert.match(hint, /[\u4e00-\u9fff]/, '必须是中文')
   assert.ok(hint.includes('登录'), '必须说「登录」')
   assert.ok(hint.includes('豆包'), '必须点名豆包')
-  assert.ok(hint.includes('vision_web_login(doubao)'), '要说清楚点哪个入口（复用识图插件那份 profile）')
+  assert.ok(hint.includes('web_ai_login'), '要说清楚点哪个入口（2026-12-17 迁到肥鱼搜索）')
   assert.ok(!/\bError\b|stack/i.test(hint), '不许把英文栈塞给用户')
 })
 

@@ -46,6 +46,18 @@ import {
   type WebsearchRouteDeps,
 } from './routes.js'
 import { browserRoute, type WebAuthPolicy } from '../platform/route-auth.js'
+// 2026-12-17：网页版（免 key）豆包 / Gemini 从识图插件迁进来（登录态 / 问答 / 生图都归「肥鱼搜索」）。
+import { askViaWeb, closeAll, generateImageViaWeb, loginSite, webStatus } from './web/index.js'
+import type { WebSiteId } from './web/sites.js'
+import {
+  WEBSEARCH_WEB_ASK_ROUTE,
+  WEBSEARCH_WEB_LOGIN_ROUTE,
+  WEBSEARCH_WEB_STATUS_ROUTE,
+  websearchWebAskHandler,
+  websearchWebLoginHandler,
+  websearchWebStatusHandler,
+} from './web/routes.js'
+import { buildWebAiTools } from './web/tools.js'
 
 interface LooseContext {
   get?<T>(name: string, optional: true): T | undefined
@@ -158,6 +170,26 @@ export function startWebsearch(ctx: LooseContext, input: WebsearchStartInput): W
   }
   probe.webai = 'lazy（第一次 engine=doubao 才起浏览器）'
 
+  /* ── 网页版（免 key）：白嫖豆包 / Gemini（2026-12-17 从识图插件迁来）───────────── */
+  const webHome = String(input.dshHome ?? '').trim()
+  const needWebHome = (): string => {
+    if (webHome === '') throw new Error('网页版（免 key）不可用：没有拿到 dshHome')
+    return webHome
+  }
+  const webRouteDeps = {
+    webStatus: (site: WebSiteId) => webStatus(site, { dshHome: needWebHome(), headless: true, log: input.log }),
+    webAsk: (site: WebSiteId, askInput: { prompt: string; timeoutMs: number }) =>
+      askViaWeb(site, askInput, { dshHome: needWebHome(), headless: true, log: input.log }),
+    webLogin: (site: WebSiteId, waitMs?: number) =>
+      loginSite(site, { dshHome: needWebHome(), headless: false, waitMs, log: input.log }),
+    log: input.log,
+  }
+  const webToolsDeps = {
+    webStatus: webRouteDeps.webStatus,
+    webLogin: webRouteDeps.webLogin,
+    generateImage: (prompt: string, count?: number) =>
+      generateImageViaWeb('doubao', { prompt, count, timeoutMs: 60_000 }, { dshHome: needWebHome(), headless: true, log: input.log }),
+  }
   const toolDeps: WebsearchToolDeps = {
     guideBody: () => readWebsearchSkillBody(skillDir),
     log: input.log,
@@ -179,7 +211,7 @@ export function startWebsearch(ctx: LooseContext, input: WebsearchStartInput): W
        * + 三个定向检索（code_search / graphics_papers / hn_search）。
        * extra 那几个是独立文件、零依赖，由这里合并注册——它的作者没碰本文件，避免抢同一个文件。
        */
-      const definitions = [...buildWebsearchTools(toolDeps), ...buildExtraTools()]
+      const definitions = [...buildWebsearchTools(toolDeps), ...buildExtraTools(), ...buildWebAiTools(webToolsDeps)]
       for (const definition of definitions) host.register(definition)
       toolsRegistered = true
       probe.tools = via + ':' + definitions.length
@@ -271,7 +303,12 @@ export function startWebsearch(ctx: LooseContext, input: WebsearchStartInput): W
     if (routesOn || stopped || !web) return
     routesOn = true
     try {
-      for (const route of websearchHandlers(routeDeps)) {
+      const webRouteHandlers = [
+        { path: WEBSEARCH_WEB_STATUS_ROUTE, handler: websearchWebStatusHandler(webRouteDeps) },
+        { path: WEBSEARCH_WEB_LOGIN_ROUTE, handler: websearchWebLoginHandler(webRouteDeps) },
+        { path: WEBSEARCH_WEB_ASK_ROUTE, handler: websearchWebAskHandler(webRouteDeps) },
+      ]
+      for (const route of [...websearchHandlers(routeDeps), ...webRouteHandlers]) {
         disposers.push(web.register(browserRoute({ kind: 'exact', path: route.path, handler: route.handler })))
       }
       probe.routes = 'registered'
@@ -369,6 +406,12 @@ export function startWebsearch(ctx: LooseContext, input: WebsearchStartInput): W
       }
       try {
         webAi?.stop()
+      } catch {
+        /* 停机不许抛 */
+      }
+      try {
+        // 网页版浏览器（豆包 / Gemini）也要关，不然停机后还留 renderer 进程
+        void closeAll(input.log).catch(() => undefined)
       } catch {
         /* 停机不许抛 */
       }

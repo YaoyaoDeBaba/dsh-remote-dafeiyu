@@ -399,7 +399,7 @@ export const PARTIAL_NOTE = '可能没答完'
  * 复用识图插件那份 profile，所以"登过一次就行"，不需要再登一次。
  */
 export function notLoggedInHint(label: string = DOUBAO_WEB_AI.label): string {
-  return `网页版${label}没登录：先在识图插件里点「登录」（vision_web_login(doubao)），或用设置页的登录按钮，登完再试。`
+  return `网页版${label}没登录：先在设置页「肥鱼搜索」→「网页版（免 key）」里点「登录 ${label}」（或调 web_ai_login），登完再试。`
 }
 
 /* ────────────────────────── 与浏览器说话的那几个（薄壳） ────────────────────────── */

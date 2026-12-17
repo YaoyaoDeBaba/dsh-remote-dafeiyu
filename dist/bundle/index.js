@@ -4781,8 +4781,8 @@ var require_websocket = __commonJS({
     "use strict";
     var EventEmitter2 = __require("events");
     var https = __require("https");
-    var http2 = __require("http");
-    var net2 = __require("net");
+    var http3 = __require("http");
+    var net3 = __require("net");
     var tls = __require("tls");
     var { randomBytes: randomBytes6, createHash: createHash8 } = __require("crypto");
     var { Duplex: Duplex2, Readable } = __require("stream");
@@ -5336,7 +5336,7 @@ var require_websocket = __commonJS({
       }
       const defaultPort = isSecure ? 443 : 80;
       const key = randomBytes6(16).toString("base64");
-      const request = isSecure ? https.request : http2.request;
+      const request = isSecure ? https.request : http3.request;
       const protocolSet = /* @__PURE__ */ new Set();
       let perMessageDeflate;
       opts.createConnection = opts.createConnection || (isSecure ? tlsConnect : netConnect);
@@ -5539,12 +5539,12 @@ var require_websocket = __commonJS({
     }
     function netConnect(options) {
       options.path = options.socketPath;
-      return net2.connect(options);
+      return net3.connect(options);
     }
     function tlsConnect(options) {
       options.path = void 0;
       if (!options.servername && options.servername !== "") {
-        options.servername = net2.isIP(options.host) ? "" : options.host;
+        options.servername = net3.isIP(options.host) ? "" : options.host;
       }
       return tls.connect(options);
     }
@@ -5832,7 +5832,7 @@ var require_websocket_server = __commonJS({
   "node_modules/.pnpm/ws@8.22.0/node_modules/ws/lib/websocket-server.js"(exports, module) {
     "use strict";
     var EventEmitter2 = __require("events");
-    var http2 = __require("http");
+    var http3 = __require("http");
     var { Duplex: Duplex2 } = __require("stream");
     var { createHash: createHash8 } = __require("crypto");
     var extension2 = require_extension();
@@ -5913,8 +5913,8 @@ var require_websocket_server = __commonJS({
           );
         }
         if (options.port != null) {
-          this._server = http2.createServer((req, res) => {
-            const body = http2.STATUS_CODES[426];
+          this._server = http3.createServer((req, res) => {
+            const body = http3.STATUS_CODES[426];
             res.writeHead(426, {
               "Content-Length": body.length,
               "Content-Type": "text/plain"
@@ -6203,7 +6203,7 @@ var require_websocket_server = __commonJS({
       this.destroy();
     }
     function abortHandshake(socket, code, message, headers) {
-      message = message || http2.STATUS_CODES[code];
+      message = message || http3.STATUS_CODES[code];
       headers = {
         Connection: "close",
         "Content-Type": "text/html",
@@ -6212,7 +6212,7 @@ var require_websocket_server = __commonJS({
       };
       socket.once("finish", socket.destroy);
       socket.end(
-        `HTTP/1.1 ${code} ${http2.STATUS_CODES[code]}\r
+        `HTTP/1.1 ${code} ${http3.STATUS_CODES[code]}\r
 ` + Object.keys(headers).map((h) => `${h}: ${headers[h]}`).join("\r\n") + "\r\n\r\n" + message
       );
     }
@@ -6229,7 +6229,7 @@ var require_websocket_server = __commonJS({
 });
 
 // src/index.ts
-import path49 from "node:path";
+import path52 from "node:path";
 
 // src/shell/log-line.ts
 var MAX_LOG_VALUE_CHARS = 256;
@@ -7228,10 +7228,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path50) {
-  if (!path50)
+function getElementAtPath(obj, path53) {
+  if (!path53)
     return obj;
-  return path50.reduce((acc, key) => acc?.[key], obj);
+  return path53.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -7571,11 +7571,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path50, issues) {
+function prefixIssues(path53, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path50);
+    iss.path.unshift(path53);
     return iss;
   });
 }
@@ -8037,16 +8037,16 @@ function flattenError(error62, mapper = (issue2) => issue2.message) {
 }
 function formatError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error63, path50 = []) => {
+  const processError = (error63, path53 = []) => {
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path50, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path53, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path50, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path53, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path50, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path53, ...issue2.path]);
       } else {
-        const fullpath = [...path50, ...issue2.path];
+        const fullpath = [...path53, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -8085,17 +8085,17 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error62, mapper = (issue2) => issue2.message) {
   const result2 = { errors: [] };
-  const processError = (error63, path50 = []) => {
+  const processError = (error63, path53 = []) => {
     var _a3;
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path50, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path53, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path50, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path53, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path50, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path53, ...issue2.path]);
       } else {
-        const fullpath = [...path50, ...issue2.path];
+        const fullpath = [...path53, ...issue2.path];
         if (fullpath.length === 0) {
           result2.errors.push(mapper(issue2));
           continue;
@@ -8134,8 +8134,8 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path50 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path50) {
+  const path53 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path53) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -22058,13 +22058,13 @@ function initializeContext(params) {
     external: params?.external ?? void 0
   };
 }
-function handleUnrepresentable(schema, ctx, json14, params, message) {
+function handleUnrepresentable(schema, ctx, json15, params, message) {
   const result2 = typeof ctx.unrepresentable === "function" ? ctx.unrepresentable({ zodSchema: schema, path: params.path, message }) : ctx.unrepresentable;
   if (result2 === "any")
     return false;
   if (result2 === void 0 || result2 === "throw")
     throw new Error(message);
-  Object.assign(json14, result2);
+  Object.assign(json15, result2);
   return true;
 }
 function processSchema(schema, ctx, _params = { path: [], schemaPath: [] }) {
@@ -22300,12 +22300,12 @@ function foldObjects(members2) {
   }
   return folded;
 }
-function foldIntersection(json14) {
-  const allOf = json14.allOf;
+function foldIntersection(json15) {
+  const allOf = json15.allOf;
   if (!Array.isArray(allOf) || allOf.length < 2)
     return;
   for (const key of FOLDABLE_KEYS)
-    if (key in json14)
+    if (key in json15)
       return;
   const unions = allOf.filter((m) => UNION_KEYS.some((k) => Array.isArray(m[k])));
   let folded = null;
@@ -22324,8 +22324,8 @@ function foldIntersection(json14) {
   }
   if (!folded)
     return;
-  delete json14.allOf;
-  assignProps(json14, folded);
+  delete json15.allOf;
+  assignProps(json15, folded);
 }
 function finalize(ctx, schema) {
   const root = ctx.seen.get(schema);
@@ -22407,20 +22407,20 @@ function finalize(ctx, schema) {
     if (ctx.intersections.length) {
       const carriers = /* @__PURE__ */ new Map();
       for (const seen of ctx.seen.values()) {
-        for (const json14 of [seen.schema, seen.def]) {
-          const allOf = json14?.allOf;
+        for (const json15 of [seen.schema, seen.def]) {
+          const allOf = json15?.allOf;
           if (!Array.isArray(allOf))
             continue;
           const existing = carriers.get(allOf);
           if (existing)
-            existing.push(json14);
+            existing.push(json15);
           else
-            carriers.set(allOf, [json14]);
+            carriers.set(allOf, [json15]);
         }
       }
       for (const allOf of ctx.intersections) {
-        for (const json14 of carriers.get(allOf) ?? [])
-          foldIntersection(json14);
+        for (const json15 of carriers.get(allOf) ?? [])
+          foldIntersection(json15);
       }
     }
   }
@@ -22655,29 +22655,29 @@ var exactPatterns = /* @__PURE__ */ new Map([
 ]);
 var exactPattern = (p) => exactPatterns.get(p) ?? p;
 var stringProcessor = (schema, ctx, _json, _params) => {
-  const json14 = _json;
-  json14.type = "string";
+  const json15 = _json;
+  json15.type = "string";
   const { minimum, maximum, format, patterns, contentEncoding, laxFormat } = aggregateChecks(schema);
   if (typeof minimum === "number")
-    json14.minLength = minimum;
+    json15.minLength = minimum;
   if (typeof maximum === "number")
-    json14.maxLength = maximum;
+    json15.maxLength = maximum;
   if (format) {
-    json14.format = formatMap[format] ?? format;
-    if (json14.format === "")
-      delete json14.format;
+    json15.format = formatMap[format] ?? format;
+    if (json15.format === "")
+      delete json15.format;
     if (format === "time" || laxFormat) {
-      delete json14.format;
+      delete json15.format;
     }
   }
   if (contentEncoding)
-    json14.contentEncoding = contentEncoding;
+    json15.contentEncoding = contentEncoding;
   if (patterns && patterns.size > 0) {
     const patternList = [...patterns].map(exactPattern);
     if (patternList.length === 1)
-      json14.pattern = patternList[0].source;
+      json15.pattern = patternList[0].source;
     else if (patternList.length > 1) {
-      json14.allOf = [
+      json15.allOf = [
         ...patternList.map((regex) => ({
           ...ctx.target === "draft-07" || ctx.target === "draft-04" || ctx.target === "openapi-3.0" ? { type: "string" } : {},
           pattern: regex.source
@@ -22687,31 +22687,31 @@ var stringProcessor = (schema, ctx, _json, _params) => {
   }
 };
 var numberProcessor = (schema, ctx, _json, params) => {
-  const json14 = _json;
+  const json15 = _json;
   const { minimum, maximum, multipleOf, exclusiveMaximum, exclusiveMinimum, isInt } = aggregateChecks(schema);
-  json14.type = isInt ? "integer" : "number";
+  json15.type = isInt ? "integer" : "number";
   const exMin = typeof exclusiveMinimum === "number" && exclusiveMinimum >= (minimum ?? Number.NEGATIVE_INFINITY);
   const exMax = typeof exclusiveMaximum === "number" && exclusiveMaximum <= (maximum ?? Number.POSITIVE_INFINITY);
   const legacy = ctx.target === "draft-04" || ctx.target === "openapi-3.0";
   if (exMin) {
     if (legacy) {
-      json14.minimum = exclusiveMinimum;
-      json14.exclusiveMinimum = true;
+      json15.minimum = exclusiveMinimum;
+      json15.exclusiveMinimum = true;
     } else {
-      json14.exclusiveMinimum = exclusiveMinimum;
+      json15.exclusiveMinimum = exclusiveMinimum;
     }
   } else if (typeof minimum === "number") {
-    json14.minimum = minimum;
+    json15.minimum = minimum;
   }
   if (exMax) {
     if (legacy) {
-      json14.maximum = exclusiveMaximum;
-      json14.exclusiveMaximum = true;
+      json15.maximum = exclusiveMaximum;
+      json15.exclusiveMaximum = true;
     } else {
-      json14.exclusiveMaximum = exclusiveMaximum;
+      json15.exclusiveMaximum = exclusiveMaximum;
     }
   } else if (typeof maximum === "number") {
-    json14.maximum = maximum;
+    json15.maximum = maximum;
   }
   if (multipleOf) {
     const divisors = /* @__PURE__ */ new Set();
@@ -22719,75 +22719,75 @@ var numberProcessor = (schema, ctx, _json, params) => {
       if (Number.isFinite(divisor) && divisor !== 0)
         divisors.add(Math.abs(divisor));
       else
-        handleUnrepresentable(schema, ctx, json14, params, `A multipleOf divisor of ${divisor} cannot be represented in JSON Schema`);
+        handleUnrepresentable(schema, ctx, json15, params, `A multipleOf divisor of ${divisor} cannot be represented in JSON Schema`);
     }
     const [first, ...rest] = divisors;
     if (first !== void 0)
-      json14.multipleOf = first;
+      json15.multipleOf = first;
     if (rest.length)
-      json14.allOf = [...json14.allOf ?? [], ...rest.map((m) => ({ multipleOf: m }))];
+      json15.allOf = [...json15.allOf ?? [], ...rest.map((m) => ({ multipleOf: m }))];
   }
 };
-var booleanProcessor = (_schema, _ctx, json14, _params) => {
-  json14.type = "boolean";
+var booleanProcessor = (_schema, _ctx, json15, _params) => {
+  json15.type = "boolean";
 };
-var bigintProcessor = (schema, ctx, json14, params) => {
-  handleUnrepresentable(schema, ctx, json14, params, "BigInt cannot be represented in JSON Schema");
+var bigintProcessor = (schema, ctx, json15, params) => {
+  handleUnrepresentable(schema, ctx, json15, params, "BigInt cannot be represented in JSON Schema");
 };
-var symbolProcessor = (schema, ctx, json14, params) => {
-  handleUnrepresentable(schema, ctx, json14, params, "Symbols cannot be represented in JSON Schema");
+var symbolProcessor = (schema, ctx, json15, params) => {
+  handleUnrepresentable(schema, ctx, json15, params, "Symbols cannot be represented in JSON Schema");
 };
-var nullProcessor = (_schema, ctx, json14, _params) => {
+var nullProcessor = (_schema, ctx, json15, _params) => {
   if (ctx.target === "openapi-3.0") {
-    json14.type = "string";
-    json14.nullable = true;
-    json14.enum = [null];
+    json15.type = "string";
+    json15.nullable = true;
+    json15.enum = [null];
   } else {
-    json14.type = "null";
+    json15.type = "null";
   }
 };
-var undefinedProcessor = (schema, ctx, json14, params) => {
-  handleUnrepresentable(schema, ctx, json14, params, "Undefined cannot be represented in JSON Schema");
+var undefinedProcessor = (schema, ctx, json15, params) => {
+  handleUnrepresentable(schema, ctx, json15, params, "Undefined cannot be represented in JSON Schema");
 };
-var voidProcessor = (schema, ctx, json14, params) => {
-  handleUnrepresentable(schema, ctx, json14, params, "Void cannot be represented in JSON Schema");
+var voidProcessor = (schema, ctx, json15, params) => {
+  handleUnrepresentable(schema, ctx, json15, params, "Void cannot be represented in JSON Schema");
 };
-var neverProcessor = (_schema, _ctx, json14, _params) => {
-  json14.not = {};
+var neverProcessor = (_schema, _ctx, json15, _params) => {
+  json15.not = {};
 };
 var anyProcessor = (_schema, _ctx, _json, _params) => {
 };
 var unknownProcessor = (_schema, _ctx, _json, _params) => {
 };
-var dateProcessor = (schema, ctx, json14, params) => {
-  handleUnrepresentable(schema, ctx, json14, params, "Date cannot be represented in JSON Schema");
+var dateProcessor = (schema, ctx, json15, params) => {
+  handleUnrepresentable(schema, ctx, json15, params, "Date cannot be represented in JSON Schema");
 };
-var enumProcessor = (schema, _ctx, json14, _params) => {
+var enumProcessor = (schema, _ctx, json15, _params) => {
   const def = schema._zod.def;
   const values = getEnumValues(def.entries);
   if (values.length === 0) {
-    json14.not = {};
+    json15.not = {};
     return;
   }
   if (values.every((v) => typeof v === "number"))
-    json14.type = "number";
+    json15.type = "number";
   if (values.every((v) => typeof v === "string"))
-    json14.type = "string";
-  json14.enum = values;
+    json15.type = "string";
+  json15.enum = values;
 };
-var literalProcessor = (schema, ctx, json14, params) => {
+var literalProcessor = (schema, ctx, json15, params) => {
   const def = schema._zod.def;
   if (def.values.length === 0) {
-    json14.not = {};
+    json15.not = {};
     return;
   }
   const vals = [];
   for (const val of def.values) {
     if (val === void 0) {
-      if (handleUnrepresentable(schema, ctx, json14, params, "Literal `undefined` cannot be represented in JSON Schema"))
+      if (handleUnrepresentable(schema, ctx, json15, params, "Literal `undefined` cannot be represented in JSON Schema"))
         return;
     } else if (typeof val === "bigint") {
-      if (handleUnrepresentable(schema, ctx, json14, params, "BigInt literals cannot be represented in JSON Schema"))
+      if (handleUnrepresentable(schema, ctx, json15, params, "BigInt literals cannot be represented in JSON Schema"))
         return;
       vals.push(Number(val));
     } else {
@@ -22797,37 +22797,37 @@ var literalProcessor = (schema, ctx, json14, params) => {
   if (vals.length === 0) {
   } else if (vals.length === 1) {
     const val = vals[0];
-    json14.type = val === null ? "null" : typeof val;
+    json15.type = val === null ? "null" : typeof val;
     if (ctx.target === "draft-04" || ctx.target === "openapi-3.0") {
-      json14.enum = [val];
+      json15.enum = [val];
     } else {
-      json14.const = val;
+      json15.const = val;
     }
   } else {
     if (vals.every((v) => typeof v === "number"))
-      json14.type = "number";
+      json15.type = "number";
     if (vals.every((v) => typeof v === "string"))
-      json14.type = "string";
+      json15.type = "string";
     if (vals.every((v) => typeof v === "boolean"))
-      json14.type = "boolean";
+      json15.type = "boolean";
     if (vals.every((v) => v === null))
-      json14.type = "null";
-    json14.enum = vals;
+      json15.type = "null";
+    json15.enum = vals;
   }
 };
-var nanProcessor = (schema, ctx, json14, params) => {
-  handleUnrepresentable(schema, ctx, json14, params, "NaN cannot be represented in JSON Schema");
+var nanProcessor = (schema, ctx, json15, params) => {
+  handleUnrepresentable(schema, ctx, json15, params, "NaN cannot be represented in JSON Schema");
 };
-var templateLiteralProcessor = (schema, _ctx, json14, _params) => {
-  const _json = json14;
+var templateLiteralProcessor = (schema, _ctx, json15, _params) => {
+  const _json = json15;
   const pattern = schema._zod.pattern;
   if (!pattern)
     throw new Error("Pattern not found in template literal");
   _json.type = "string";
   _json.pattern = pattern.source;
 };
-var fileProcessor = (schema, _ctx, json14, _params) => {
-  const _json = json14;
+var fileProcessor = (schema, _ctx, json15, _params) => {
+  const _json = json15;
   _json.type = "string";
   _json.format = "binary";
   _json.contentEncoding = "binary";
@@ -22845,34 +22845,34 @@ var fileProcessor = (schema, _ctx, json14, _params) => {
   else
     _json.anyOf = mime.map((m) => ({ contentMediaType: m }));
 };
-var successProcessor = (_schema, _ctx, json14, _params) => {
-  json14.type = "boolean";
+var successProcessor = (_schema, _ctx, json15, _params) => {
+  json15.type = "boolean";
 };
-var customProcessor = (schema, ctx, json14, params) => {
-  handleUnrepresentable(schema, ctx, json14, params, "Custom types cannot be represented in JSON Schema");
+var customProcessor = (schema, ctx, json15, params) => {
+  handleUnrepresentable(schema, ctx, json15, params, "Custom types cannot be represented in JSON Schema");
 };
-var functionProcessor = (schema, ctx, json14, params) => {
-  handleUnrepresentable(schema, ctx, json14, params, "Function types cannot be represented in JSON Schema");
+var functionProcessor = (schema, ctx, json15, params) => {
+  handleUnrepresentable(schema, ctx, json15, params, "Function types cannot be represented in JSON Schema");
 };
-var transformProcessor = (schema, ctx, json14, params) => {
-  handleUnrepresentable(schema, ctx, json14, params, "Transforms cannot be represented in JSON Schema");
+var transformProcessor = (schema, ctx, json15, params) => {
+  handleUnrepresentable(schema, ctx, json15, params, "Transforms cannot be represented in JSON Schema");
 };
-var mapProcessor = (schema, ctx, json14, params) => {
-  handleUnrepresentable(schema, ctx, json14, params, "Map cannot be represented in JSON Schema");
+var mapProcessor = (schema, ctx, json15, params) => {
+  handleUnrepresentable(schema, ctx, json15, params, "Map cannot be represented in JSON Schema");
 };
-var setProcessor = (schema, ctx, json14, params) => {
-  handleUnrepresentable(schema, ctx, json14, params, "Set cannot be represented in JSON Schema");
+var setProcessor = (schema, ctx, json15, params) => {
+  handleUnrepresentable(schema, ctx, json15, params, "Set cannot be represented in JSON Schema");
 };
 var arrayProcessor = (schema, ctx, _json, params) => {
-  const json14 = _json;
+  const json15 = _json;
   const def = schema._zod.def;
   const { minimum, maximum } = aggregateChecks(schema);
   if (typeof minimum === "number")
-    json14.minItems = minimum;
+    json15.minItems = minimum;
   if (typeof maximum === "number")
-    json14.maxItems = maximum;
-  json14.type = "array";
-  json14.items = processSchema(def.element, ctx, {
+    json15.maxItems = maximum;
+  json15.type = "array";
+  json15.items = processSchema(def.element, ctx, {
     ...params,
     path: [...params.path, "items"]
   });
@@ -22888,17 +22888,17 @@ function inputOptin(schema) {
   return schema._zod.optin;
 }
 var objectProcessor = (schema, ctx, _json, params) => {
-  const json14 = _json;
+  const json15 = _json;
   const def = schema._zod.def;
   const shape = def.shape;
   const symbolKeys = Object.getOwnPropertySymbols(shape);
-  if (symbolKeys.length && handleUnrepresentable(schema, ctx, json14, params, "Symbol keys cannot be represented in JSON Schema")) {
+  if (symbolKeys.length && handleUnrepresentable(schema, ctx, json15, params, "Symbol keys cannot be represented in JSON Schema")) {
     return;
   }
-  json14.type = "object";
-  json14.properties = {};
+  json15.type = "object";
+  json15.properties = {};
   for (const key in shape) {
-    assignProp(json14.properties, key, processSchema(shape[key], ctx, {
+    assignProp(json15.properties, key, processSchema(shape[key], ctx, {
       ...params,
       path: [...params.path, "properties", key]
     }));
@@ -22911,21 +22911,21 @@ var objectProcessor = (schema, ctx, _json, params) => {
     }
   }
   if (requiredKeys.length > 0) {
-    json14.required = requiredKeys;
+    json15.required = requiredKeys;
   }
   if (def.catchall?._zod.def.type === "never") {
-    json14.additionalProperties = false;
+    json15.additionalProperties = false;
   } else if (!def.catchall) {
     if (ctx.io === "output")
-      json14.additionalProperties = false;
+      json15.additionalProperties = false;
   } else if (def.catchall) {
-    json14.additionalProperties = processSchema(def.catchall, ctx, {
+    json15.additionalProperties = processSchema(def.catchall, ctx, {
       ...params,
       path: [...params.path, "additionalProperties"]
     });
   }
 };
-var unionProcessor = (schema, ctx, json14, params) => {
+var unionProcessor = (schema, ctx, json15, params) => {
   const def = schema._zod.def;
   const isExclusive = def.inclusive === false;
   const options = def.options.map((x, i) => processSchema(x, ctx, {
@@ -22933,12 +22933,12 @@ var unionProcessor = (schema, ctx, json14, params) => {
     path: [...params.path, isExclusive ? "oneOf" : "anyOf", i]
   }));
   if (isExclusive) {
-    json14.oneOf = options;
+    json15.oneOf = options;
   } else {
-    json14.anyOf = options;
+    json15.anyOf = options;
   }
 };
-var intersectionProcessor = (schema, ctx, json14, params) => {
+var intersectionProcessor = (schema, ctx, json15, params) => {
   const def = schema._zod.def;
   const a = processSchema(def.left, ctx, {
     ...params,
@@ -22953,13 +22953,13 @@ var intersectionProcessor = (schema, ctx, json14, params) => {
     ...isSimpleIntersection(a) ? a.allOf : [a],
     ...isSimpleIntersection(b) ? b.allOf : [b]
   ];
-  json14.allOf = allOf;
+  json15.allOf = allOf;
   ctx.intersections.push(allOf);
 };
 var tupleProcessor = (schema, ctx, _json, params) => {
-  const json14 = _json;
+  const json15 = _json;
   const def = schema._zod.def;
-  json14.type = "array";
+  json15.type = "array";
   const prefixPath = ctx.target === "draft-2020-12" ? "prefixItems" : "items";
   const restPath = ctx.target === "draft-2020-12" ? "items" : ctx.target === "openapi-3.0" ? "items" : "additionalItems";
   const prefixItems = def.items.map((x, i) => processSchema(x, ctx, {
@@ -22981,70 +22981,70 @@ var tupleProcessor = (schema, ctx, _json, params) => {
   const maxItems = def.items.length;
   const isClosed = !def.rest;
   if (ctx.target === "draft-2020-12") {
-    json14.prefixItems = prefixItems;
+    json15.prefixItems = prefixItems;
     if (isClosed) {
-      json14.items = false;
+      json15.items = false;
     } else if (rest) {
-      json14.items = rest;
+      json15.items = rest;
     }
     if (minItems > 0)
-      json14.minItems = minItems;
+      json15.minItems = minItems;
     if (isClosed)
-      json14.maxItems = maxItems;
+      json15.maxItems = maxItems;
   } else if (ctx.target === "openapi-3.0") {
-    json14.items = {
+    json15.items = {
       anyOf: prefixItems
     };
     if (rest) {
-      json14.items.anyOf.push(rest);
+      json15.items.anyOf.push(rest);
     }
     if (minItems > 0)
-      json14.minItems = minItems;
+      json15.minItems = minItems;
     if (isClosed)
-      json14.maxItems = maxItems;
+      json15.maxItems = maxItems;
   } else {
-    json14.items = prefixItems;
+    json15.items = prefixItems;
     if (isClosed) {
-      json14.additionalItems = false;
+      json15.additionalItems = false;
     } else if (rest) {
-      json14.additionalItems = rest;
+      json15.additionalItems = rest;
     }
     if (minItems > 0)
-      json14.minItems = minItems;
+      json15.minItems = minItems;
     if (isClosed)
-      json14.maxItems = maxItems;
+      json15.maxItems = maxItems;
   }
   const { minimum, maximum } = aggregateChecks(schema);
   if (typeof minimum === "number")
-    json14.minItems = minimum;
+    json15.minItems = minimum;
   if (typeof maximum === "number")
-    json14.maxItems = maximum;
+    json15.maxItems = maximum;
 };
-function stringifyKeyNames(bySchema, json14, visited) {
-  if (json14.$ref) {
-    if (visited.has(json14))
-      return json14;
-    visited.add(json14);
-    const def = bySchema.get(json14)?.def;
+function stringifyKeyNames(bySchema, json15, visited) {
+  if (json15.$ref) {
+    if (visited.has(json15))
+      return json15;
+    visited.add(json15);
+    const def = bySchema.get(json15)?.def;
     if (!def)
-      return json14;
+      return json15;
     const inlined = stringifyKeyNames(bySchema, def, visited);
-    return inlined === def ? json14 : inlined;
+    return inlined === def ? json15 : inlined;
   }
   for (const keyword of ["anyOf", "oneOf"]) {
-    const branches = json14[keyword];
+    const branches = json15[keyword];
     if (!Array.isArray(branches))
       continue;
     const mapped = branches.map((branch) => stringifyKeyNames(bySchema, branch, visited));
     if (mapped.some((branch, i) => branch !== branches[i]))
-      json14 = { ...json14, [keyword]: mapped };
+      json15 = { ...json15, [keyword]: mapped };
   }
-  const types = Array.isArray(json14.type) ? json14.type : [json14.type];
+  const types = Array.isArray(json15.type) ? json15.type : [json15.type];
   const numericType = !types.includes("string") && types.some((t) => t === "number" || t === "integer");
-  const values = json14.enum ?? (json14.const !== void 0 ? [json14.const] : void 0);
+  const values = json15.enum ?? (json15.const !== void 0 ? [json15.const] : void 0);
   if (!numericType && !values?.some((v) => typeof v === "number"))
-    return json14;
-  const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, format, id, ...rest } = json14;
+    return json15;
+  const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, format, id, ...rest } = json15;
   if (rest.enum)
     rest.enum = rest.enum.map((v) => typeof v === "number" ? String(v) : v);
   else if (typeof rest.const === "number")
@@ -23084,9 +23084,9 @@ function rewriteKeyNames(ctx) {
   }
 }
 var recordProcessor = (schema, ctx, _json, params) => {
-  const json14 = _json;
+  const json15 = _json;
   const def = schema._zod.def;
-  json14.type = "object";
+  json15.type = "object";
   const keyType = def.keyType;
   const patterns = aggregateChecks(keyType).patterns;
   if (def.mode === "loose" && patterns && patterns.size > 0) {
@@ -23094,13 +23094,13 @@ var recordProcessor = (schema, ctx, _json, params) => {
       ...params,
       path: [...params.path, "patternProperties", "*"]
     });
-    json14.patternProperties = {};
+    json15.patternProperties = {};
     for (const pattern of patterns) {
-      assignProp(json14.patternProperties, exactPattern(pattern).source, valueSchema);
+      assignProp(json15.patternProperties, exactPattern(pattern).source, valueSchema);
     }
   } else {
     if (ctx.target === "draft-07" || ctx.target === "draft-2020-12") {
-      json14.propertyNames = processSchema(def.keyType, ctx, {
+      json15.propertyNames = processSchema(def.keyType, ctx, {
         ...params,
         path: [...params.path, "propertyNames"]
       });
@@ -23112,7 +23112,7 @@ var recordProcessor = (schema, ctx, _json, params) => {
       }
       pending2.push(schema);
     }
-    json14.additionalProperties = processSchema(def.valueType, ctx, {
+    json15.additionalProperties = processSchema(def.valueType, ctx, {
       ...params,
       path: [...params.path, "additionalProperties"]
     });
@@ -23122,19 +23122,19 @@ var recordProcessor = (schema, ctx, _json, params) => {
   if (keyValues && !def.partial && !omittableOnInput) {
     const validKeyValues = [...keyValues].filter((v) => typeof v === "string" || typeof v === "number");
     if (validKeyValues.length > 0) {
-      json14.required = validKeyValues.map(String);
+      json15.required = validKeyValues.map(String);
     }
   }
 };
-var nullableProcessor = (schema, ctx, json14, params) => {
+var nullableProcessor = (schema, ctx, json15, params) => {
   const def = schema._zod.def;
   const inner = processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   if (ctx.target === "openapi-3.0") {
     seen.ref = def.innerType;
-    json14.nullable = true;
+    json15.nullable = true;
   } else {
-    json14.anyOf = [inner, { type: "null" }];
+    json15.anyOf = [inner, { type: "null" }];
   }
 };
 var nonoptionalProcessor = (schema, ctx, _json, params) => {
@@ -23144,7 +23144,7 @@ var nonoptionalProcessor = (schema, ctx, _json, params) => {
   seen.ref = def.innerType;
 };
 var UNREPRESENTABLE_DEFAULT = /* @__PURE__ */ Symbol();
-function serializeDefaultValue(value, schema, ctx, json14, params) {
+function serializeDefaultValue(value, schema, ctx, json15, params) {
   let unrepresentable = false;
   const serialized = JSON.stringify(value, (_, val) => {
     if (typeof val !== "bigint")
@@ -23154,30 +23154,30 @@ function serializeDefaultValue(value, schema, ctx, json14, params) {
   });
   if (!unrepresentable)
     return JSON.parse(serialized);
-  handleUnrepresentable(schema, ctx, json14, params, "BigInt defaults cannot be represented in JSON Schema");
+  handleUnrepresentable(schema, ctx, json15, params, "BigInt defaults cannot be represented in JSON Schema");
   return UNREPRESENTABLE_DEFAULT;
 }
-var defaultProcessor = (schema, ctx, json14, params) => {
+var defaultProcessor = (schema, ctx, json15, params) => {
   const def = schema._zod.def;
   processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
-  const value = serializeDefaultValue(def.defaultValue, schema, ctx, json14, params);
+  const value = serializeDefaultValue(def.defaultValue, schema, ctx, json15, params);
   if (value !== UNREPRESENTABLE_DEFAULT)
-    json14.default = value;
+    json15.default = value;
 };
-var prefaultProcessor = (schema, ctx, json14, params) => {
+var prefaultProcessor = (schema, ctx, json15, params) => {
   const def = schema._zod.def;
   processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
   if (ctx.io !== "input")
     return;
-  const value = serializeDefaultValue(def.defaultValue, schema, ctx, json14, params);
+  const value = serializeDefaultValue(def.defaultValue, schema, ctx, json15, params);
   if (value !== UNREPRESENTABLE_DEFAULT)
-    json14._prefault = value;
+    json15._prefault = value;
 };
-var catchProcessor = (schema, ctx, json14, params) => {
+var catchProcessor = (schema, ctx, json15, params) => {
   const def = schema._zod.def;
   processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
@@ -23186,10 +23186,10 @@ var catchProcessor = (schema, ctx, json14, params) => {
   try {
     catchValue = def.catchValue(void 0);
   } catch {
-    handleUnrepresentable(schema, ctx, json14, params, "Dynamic catch values are not supported in JSON Schema");
+    handleUnrepresentable(schema, ctx, json15, params, "Dynamic catch values are not supported in JSON Schema");
     return;
   }
-  json14.default = catchValue;
+  json15.default = catchValue;
 };
 var pipeProcessor = (schema, ctx, _json, params) => {
   const def = schema._zod.def;
@@ -23199,12 +23199,12 @@ var pipeProcessor = (schema, ctx, _json, params) => {
   const seen = ctx.seen.get(schema);
   seen.ref = innerType;
 };
-var readonlyProcessor = (schema, ctx, json14, params) => {
+var readonlyProcessor = (schema, ctx, json15, params) => {
   const def = schema._zod.def;
   processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
-  json14.readOnly = true;
+  json15.readOnly = true;
 };
 var promiseProcessor = (schema, ctx, _json, params) => {
   const def = schema._zod.def;
@@ -23846,7 +23846,7 @@ var _ZodString = /* @__PURE__ */ $constructor(
   (inst, def) => {
     $ZodString.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json14, params) => stringProcessor(inst, ctx, json14, params);
+    inst._zod.processJSONSchema = (ctx, json15, params) => stringProcessor(inst, ctx, json15, params);
   },
   /* @__PURE__ */ util_exports.derived({
     format: (inst) => aggregateChecks(inst).format ?? null,
@@ -24205,7 +24205,7 @@ var ZodNumber = /* @__PURE__ */ $constructor(
   (inst, def) => {
     $ZodNumber.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json14, params) => numberProcessor(inst, ctx, json14, params);
+    inst._zod.processJSONSchema = (ctx, json15, params) => numberProcessor(inst, ctx, json15, params);
     inst.isFinite = true;
   },
   /* @__PURE__ */ util_exports.derived({
@@ -24295,7 +24295,7 @@ function uint32(params) {
 var ZodBoolean = /* @__PURE__ */ $constructor("ZodBoolean", (inst, def) => {
   $ZodBoolean.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => booleanProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => booleanProcessor(inst, ctx, json15, params);
 });
 function boolean2(params) {
   return _boolean(ZodBoolean, params);
@@ -24305,7 +24305,7 @@ var ZodBigInt = /* @__PURE__ */ $constructor(
   (inst, def) => {
     $ZodBigInt.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json14, params) => bigintProcessor(inst, ctx, json14, params);
+    inst._zod.processJSONSchema = (ctx, json15, params) => bigintProcessor(inst, ctx, json15, params);
   },
   /* @__PURE__ */ util_exports.derived({
     minValue: (inst) => aggregateChecks(inst).minimum ?? null,
@@ -24363,7 +24363,7 @@ function uint64(params) {
 var ZodSymbol = /* @__PURE__ */ $constructor("ZodSymbol", (inst, def) => {
   $ZodSymbol.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => symbolProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => symbolProcessor(inst, ctx, json15, params);
 });
 function symbol(params) {
   return _symbol(ZodSymbol, params);
@@ -24371,7 +24371,7 @@ function symbol(params) {
 var ZodUndefined = /* @__PURE__ */ $constructor("ZodUndefined", (inst, def) => {
   $ZodUndefined.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => undefinedProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => undefinedProcessor(inst, ctx, json15, params);
 });
 function _undefined3(params) {
   return _undefined2(ZodUndefined, params);
@@ -24379,7 +24379,7 @@ function _undefined3(params) {
 var ZodNull = /* @__PURE__ */ $constructor("ZodNull", (inst, def) => {
   $ZodNull.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => nullProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => nullProcessor(inst, ctx, json15, params);
 });
 function _null3(params) {
   return _null2(ZodNull, params);
@@ -24387,7 +24387,7 @@ function _null3(params) {
 var ZodAny = /* @__PURE__ */ $constructor("ZodAny", (inst, def) => {
   $ZodAny.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => anyProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => anyProcessor(inst, ctx, json15, params);
 });
 function any() {
   return _any(ZodAny);
@@ -24395,7 +24395,7 @@ function any() {
 var ZodUnknown = /* @__PURE__ */ $constructor("ZodUnknown", (inst, def) => {
   $ZodUnknown.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => unknownProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => unknownProcessor(inst, ctx, json15, params);
 });
 function unknown() {
   return _unknown(ZodUnknown);
@@ -24403,7 +24403,7 @@ function unknown() {
 var ZodNever = /* @__PURE__ */ $constructor("ZodNever", (inst, def) => {
   $ZodNever.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => neverProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => neverProcessor(inst, ctx, json15, params);
 });
 function never(params) {
   return _never(ZodNever, params);
@@ -24411,7 +24411,7 @@ function never(params) {
 var ZodVoid = /* @__PURE__ */ $constructor("ZodVoid", (inst, def) => {
   $ZodVoid.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => voidProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => voidProcessor(inst, ctx, json15, params);
 });
 function _void2(params) {
   return _void(ZodVoid, params);
@@ -24421,7 +24421,7 @@ var ZodDate = /* @__PURE__ */ $constructor(
   (inst, def) => {
     $ZodDate.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json14, params) => dateProcessor(inst, ctx, json14, params);
+    inst._zod.processJSONSchema = (ctx, json15, params) => dateProcessor(inst, ctx, json15, params);
     inst.min = (value, params) => inst.check(_gte(value, params));
     inst.max = (value, params) => inst.check(_lte(value, params));
   },
@@ -24443,7 +24443,7 @@ var ZodArray = /* @__PURE__ */ $constructor("ZodArray", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodArray.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => arrayProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => arrayProcessor(inst, ctx, json15, params);
   inst.element = def.element;
 }, {
   min(n, params) {
@@ -24473,7 +24473,7 @@ var ZodObject = /* @__PURE__ */ $constructor("ZodObject", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodObjectJIT.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => objectProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => objectProcessor(inst, ctx, json15, params);
   util_exports.installLazyProp(inst, "shape", (self2) => self2._zod.def.shape, false);
 }, {
   keyof() {
@@ -24546,7 +24546,7 @@ function looseObject(shape, params) {
 var ZodUnion = /* @__PURE__ */ $constructor("ZodUnion", (inst, def) => {
   $ZodUnion.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => unionProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => unionProcessor(inst, ctx, json15, params);
   inst.options = def.options;
 });
 function union(options, params) {
@@ -24559,7 +24559,7 @@ function union(options, params) {
 var ZodXor = /* @__PURE__ */ $constructor("ZodXor", (inst, def) => {
   ZodUnion.init(inst, def);
   $ZodXor.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => unionProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => unionProcessor(inst, ctx, json15, params);
   inst.options = def.options;
 });
 function xor(options, params) {
@@ -24585,7 +24585,7 @@ function discriminatedUnion(discriminator, options, params) {
 var ZodIntersection = /* @__PURE__ */ $constructor("ZodIntersection", (inst, def) => {
   $ZodIntersection.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => intersectionProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => intersectionProcessor(inst, ctx, json15, params);
 });
 function intersection(left, right) {
   return new ZodIntersection({
@@ -24598,7 +24598,7 @@ var ZodTuple = /* @__PURE__ */ $constructor("ZodTuple", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodTuple.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => tupleProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => tupleProcessor(inst, ctx, json15, params);
 }, {
   rest(rest) {
     return this.clone({
@@ -24631,7 +24631,7 @@ var ZodRecord = /* @__PURE__ */ $constructor("ZodRecord", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodRecord.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => recordProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => recordProcessor(inst, ctx, json15, params);
   inst.keyType = def.keyType;
   inst.valueType = def.valueType;
 });
@@ -24673,7 +24673,7 @@ var ZodMap = /* @__PURE__ */ $constructor("ZodMap", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodMap.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => mapProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => mapProcessor(inst, ctx, json15, params);
   inst.keyType = def.keyType;
   inst.valueType = def.valueType;
   inst.min = (...args) => inst.check(_minSize(...args));
@@ -24693,7 +24693,7 @@ var ZodSet = /* @__PURE__ */ $constructor("ZodSet", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodSet.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => setProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => setProcessor(inst, ctx, json15, params);
   inst.min = (...args) => inst.check(_minSize(...args));
   inst.nonempty = (params) => inst.check(_minSize(1, params));
   inst.max = (...args) => inst.check(_maxSize(...args));
@@ -24709,7 +24709,7 @@ function set(valueType, params) {
 var ZodEnum = /* @__PURE__ */ $constructor("ZodEnum", (inst, def) => {
   $ZodEnum.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => enumProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => enumProcessor(inst, ctx, json15, params);
   inst.enum = def.entries;
   inst.options = [...inst._zod.values];
   const keys = new Set(Object.keys(def.entries));
@@ -24762,7 +24762,7 @@ function nativeEnum(entries, params) {
 var ZodLiteral = /* @__PURE__ */ $constructor("ZodLiteral", (inst, def) => {
   $ZodLiteral.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => literalProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => literalProcessor(inst, ctx, json15, params);
   inst.values = new Set(def.values);
   Object.defineProperty(inst, "value", {
     get() {
@@ -24783,7 +24783,7 @@ function literal(value, params) {
 var ZodFile = /* @__PURE__ */ $constructor("ZodFile", (inst, def) => {
   $ZodFile.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => fileProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => fileProcessor(inst, ctx, json15, params);
   inst.min = (size, params) => inst.check(_minSize(size, params));
   inst.max = (size, params) => inst.check(_maxSize(size, params));
   inst.mime = (types, params) => inst.check(_mime(Array.isArray(types) ? types : [types], params));
@@ -24795,7 +24795,7 @@ var ZodTransform = /* @__PURE__ */ $constructor("ZodTransform", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodTransform.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => transformProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => transformProcessor(inst, ctx, json15, params);
   inst._zod.parse = (payload, _ctx) => {
     if (_ctx.direction === "backward") {
       throw new $ZodEncodeError(inst.constructor.name);
@@ -24834,7 +24834,7 @@ function transform(fn) {
 var ZodOptional = /* @__PURE__ */ $constructor("ZodOptional", (inst, def) => {
   $ZodOptional.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => optionalProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => optionalProcessor(inst, ctx, json15, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function optional(innerType) {
@@ -24846,7 +24846,7 @@ function optional(innerType) {
 var ZodExactOptional = /* @__PURE__ */ $constructor("ZodExactOptional", (inst, def) => {
   $ZodExactOptional.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => optionalProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => optionalProcessor(inst, ctx, json15, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function exactOptional(innerType) {
@@ -24858,7 +24858,7 @@ function exactOptional(innerType) {
 var ZodNullable = /* @__PURE__ */ $constructor("ZodNullable", (inst, def) => {
   $ZodNullable.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => nullableProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => nullableProcessor(inst, ctx, json15, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function nullable(innerType) {
@@ -24873,7 +24873,7 @@ function nullish2(innerType) {
 var ZodDefault = /* @__PURE__ */ $constructor("ZodDefault", (inst, def) => {
   $ZodDefault.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => defaultProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => defaultProcessor(inst, ctx, json15, params);
   inst.unwrap = () => inst._zod.def.innerType;
   inst.removeDefault = inst.unwrap;
 });
@@ -24889,7 +24889,7 @@ function _default2(innerType, defaultValue) {
 var ZodPrefault = /* @__PURE__ */ $constructor("ZodPrefault", (inst, def) => {
   $ZodPrefault.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => prefaultProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => prefaultProcessor(inst, ctx, json15, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function prefault(innerType, defaultValue) {
@@ -24904,7 +24904,7 @@ function prefault(innerType, defaultValue) {
 var ZodNonOptional = /* @__PURE__ */ $constructor("ZodNonOptional", (inst, def) => {
   $ZodNonOptional.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => nonoptionalProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => nonoptionalProcessor(inst, ctx, json15, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function nonoptional(innerType, params) {
@@ -24917,7 +24917,7 @@ function nonoptional(innerType, params) {
 var ZodSuccess = /* @__PURE__ */ $constructor("ZodSuccess", (inst, def) => {
   $ZodSuccess.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => successProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => successProcessor(inst, ctx, json15, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function success(innerType) {
@@ -24929,7 +24929,7 @@ function success(innerType) {
 var ZodCatch = /* @__PURE__ */ $constructor("ZodCatch", (inst, def) => {
   $ZodCatch.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => catchProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => catchProcessor(inst, ctx, json15, params);
   inst.unwrap = () => inst._zod.def.innerType;
   inst.removeCatch = inst.unwrap;
 });
@@ -24943,7 +24943,7 @@ function _catch2(innerType, catchValue) {
 var ZodNaN = /* @__PURE__ */ $constructor("ZodNaN", (inst, def) => {
   $ZodNaN.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => nanProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => nanProcessor(inst, ctx, json15, params);
 });
 function nan(params) {
   return _nan(ZodNaN, params);
@@ -24951,7 +24951,7 @@ function nan(params) {
 var ZodPipe = /* @__PURE__ */ $constructor("ZodPipe", (inst, def) => {
   $ZodPipe.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => pipeProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => pipeProcessor(inst, ctx, json15, params);
   inst.in = def.in;
   inst.out = def.out;
 });
@@ -24993,7 +24993,7 @@ var ZodPreprocess = /* @__PURE__ */ $constructor("ZodPreprocess", (inst, def) =>
 var ZodReadonly = /* @__PURE__ */ $constructor("ZodReadonly", (inst, def) => {
   $ZodReadonly.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => readonlyProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => readonlyProcessor(inst, ctx, json15, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function readonly(innerType) {
@@ -25005,7 +25005,7 @@ function readonly(innerType) {
 var ZodTemplateLiteral = /* @__PURE__ */ $constructor("ZodTemplateLiteral", (inst, def) => {
   $ZodTemplateLiteral.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => templateLiteralProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => templateLiteralProcessor(inst, ctx, json15, params);
 });
 function templateLiteral(parts, params) {
   return new ZodTemplateLiteral({
@@ -25017,7 +25017,7 @@ function templateLiteral(parts, params) {
 var ZodLazy = /* @__PURE__ */ $constructor("ZodLazy", (inst, def) => {
   $ZodLazy.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => lazyProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => lazyProcessor(inst, ctx, json15, params);
   inst.unwrap = () => inst._zod.def.getter();
 });
 function lazy(getter) {
@@ -25029,7 +25029,7 @@ function lazy(getter) {
 var ZodPromise = /* @__PURE__ */ $constructor("ZodPromise", (inst, def) => {
   $ZodPromise.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => promiseProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => promiseProcessor(inst, ctx, json15, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function promise(innerType) {
@@ -25041,7 +25041,7 @@ function promise(innerType) {
 var ZodFunction = /* @__PURE__ */ $constructor("ZodFunction", (inst, def) => {
   $ZodFunction.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => functionProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => functionProcessor(inst, ctx, json15, params);
 });
 function _function(params) {
   return new ZodFunction({
@@ -25053,7 +25053,7 @@ function _function(params) {
 var ZodCustom = /* @__PURE__ */ $constructor("ZodCustom", (inst, def) => {
   $ZodCustom.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json14, params) => customProcessor(inst, ctx, json14, params);
+  inst._zod.processJSONSchema = (ctx, json15, params) => customProcessor(inst, ctx, json15, params);
 });
 function check(fn) {
   const ch = new $ZodCheck({
@@ -25273,13 +25273,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path50 = ref.slice(1).split("/").filter(Boolean);
-  if (path50.length === 0) {
+  const path53 = ref.slice(1).split("/").filter(Boolean);
+  if (path53.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path50[0] === defsKey) {
-    const key = path50[1] === void 0 ? void 0 : decodeJSONPointerSegment(path50[1]);
+  if (path53[0] === defsKey) {
+    const key = path53[1] === void 0 ? void 0 : decodeJSONPointerSegment(path53[1]);
     if (!key || !ctx.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.227" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.228" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -30357,9 +30357,9 @@ function createPairFlow(deps) {
     log("client unpaired", { reissued: Boolean(code) });
   }
   function noteRateLimited(retryAfterMs) {
-    const wait4 = retryAfterMs ?? PAIR_RATE_LIMIT_BACKOFF_MS;
-    pairRateLimitedUntil = Math.max(pairRateLimitedUntil, clock.now() + wait4);
-    log("relay rate limited us", { waitMs: wait4 });
+    const wait7 = retryAfterMs ?? PAIR_RATE_LIMIT_BACKOFF_MS;
+    pairRateLimitedUntil = Math.max(pairRateLimitedUntil, clock.now() + wait7);
+    log("relay rate limited us", { waitMs: wait7 });
   }
   function resetRateLimitAndRetryOwed() {
     pairRateLimitedUntil = 0;
@@ -30680,42 +30680,42 @@ function createCarrierProbe(deps) {
   } catch (error62) {
     probe.hasFiber = `threw: ${String(error62?.message ?? error62).slice(0, 80)}`;
   }
-  const asRecord7 = (value) => value && typeof value === "object" ? value : {};
+  const asRecord8 = (value) => value && typeof value === "object" ? value : {};
   const liveFiberChain = () => {
     const chain = [];
     const seen = /* @__PURE__ */ new Set();
-    let fiber = asRecord7(deps.ctx).fiber;
+    let fiber = asRecord8(deps.ctx).fiber;
     while (fiber && !seen.has(fiber) && chain.length < 12) {
       seen.add(fiber);
-      const record2 = asRecord7(fiber);
-      const entryId = asRecord7(record2.entry).id;
+      const record2 = asRecord8(fiber);
+      const entryId = asRecord8(record2.entry).id;
       chain.push(
         `${String(record2.name ?? "?")}#${String(record2.uid ?? "null")}@${String(record2.state ?? "?")}${entryId ? `[${String(entryId)}]` : ""}`
       );
-      fiber = asRecord7(asRecord7(record2.parent).fiber === record2.fiber ? null : asRecord7(record2.parent).fiber);
+      fiber = asRecord8(asRecord8(record2.parent).fiber === record2.fiber ? null : asRecord8(record2.parent).fiber);
     }
     return chain;
   };
   const liveStore = () => {
-    const store = asRecord7(asRecord7(deps.ctx).reflect).store;
+    const store = asRecord8(asRecord8(deps.ctx).reflect).store;
     const names = [];
-    for (const key of Object.getOwnPropertySymbols(asRecord7(store))) {
-      const impl = asRecord7(asRecord7(store)[key]);
-      names.push(`${String(impl.name)}@${String(asRecord7(impl.fiber).state ?? "?")}`);
+    for (const key of Object.getOwnPropertySymbols(asRecord8(store))) {
+      const impl = asRecord8(asRecord8(store)[key]);
+      names.push(`${String(impl.name)}@${String(asRecord8(impl.fiber).state ?? "?")}`);
     }
     return names;
   };
   const liveIsolate = () => {
-    const map2 = asRecord7(deps.ctx)[/* @__PURE__ */ Symbol.for("cordis.isolate")];
+    const map2 = asRecord8(deps.ctx)[/* @__PURE__ */ Symbol.for("cordis.isolate")];
     const names = [];
-    for (const key in map2) names.push(`${key}=${String(asRecord7(map2)[key])}`);
+    for (const key in map2) names.push(`${key}=${String(asRecord8(map2)[key])}`);
     return names;
   };
   const collectForensics = (prefix) => {
     try {
       probe[`${prefix}store`] = liveStore().join("|").slice(0, 900);
       probe[`${prefix}isolate`] = liveIsolate().join(",").slice(0, 900);
-      probe[`${prefix}props`] = Object.getOwnPropertyNames(asRecord7(asRecord7(asRecord7(deps.ctx).reflect).props)).slice(0, 160).join("|");
+      probe[`${prefix}props`] = Object.getOwnPropertyNames(asRecord8(asRecord8(asRecord8(deps.ctx).reflect).props)).slice(0, 160).join("|");
       probe[`${prefix}fibers`] = liveFiberChain().join(" <- ").slice(0, 600);
       for (const name2 of SERVICE_NAMES) {
         const got = deps.ctx.get?.(name2, true);
@@ -30736,10 +30736,10 @@ function createCarrierProbe(deps) {
         on.bind(deps.ctx),
         "internal/status",
         ((fiber, oldState) => {
-          if (asRecord7(fiber) !== asRecord7(deps.ctx).fiber) return;
-          const record2 = asRecord7(fiber);
+          if (asRecord8(fiber) !== asRecord8(deps.ctx).fiber) return;
+          const record2 = asRecord8(fiber);
           const state = Number(record2.state ?? -1);
-          const entry = asRecord7(record2.entry);
+          const entry = asRecord8(record2.entry);
           const error62 = record2._error;
           const tail2 = `${error62 ? ` err=${String(error62?.name ?? "")}:${String(error62?.message ?? error62).slice(0, 200)} @${String(
             error62?.stack ?? ""
@@ -30780,7 +30780,7 @@ function createCarrierProbe(deps) {
     if (typeof loader?.entries === "function") {
       const rows = [];
       for (const entry of loader.entries()) {
-        const options = asRecord7(asRecord7(entry).options);
+        const options = asRecord8(asRecord8(entry).options);
         rows.push(`${String(options.id ?? "?")}=${String(options.name ?? "?")}`);
         if (rows.length >= 300) break;
       }
@@ -30800,8 +30800,8 @@ function createCarrierProbe(deps) {
         probe.injectFired = probe.injectFiredLive;
         collectForensics(`t${delayMs}:`);
         probe.injectChildren = injectChildren.map(([childName, child]) => {
-          const record2 = asRecord7(child);
-          const store = asRecord7(record2.store);
+          const record2 = asRecord8(child);
+          const store = asRecord8(record2.store);
           return `${childName}@${String(record2.state ?? "?")}/uid${String(record2.uid ?? "null")}${store ? `[${Object.keys(store).join("|")}]` : ""}`;
         }).join(" ");
         probe.fiberStates = states.join(" | ").slice(0, 1800);
@@ -35158,12 +35158,12 @@ function clientReportHandler() {
     });
     request.on("end", () => {
       try {
-        const path50 = __require("node:path");
-        const fs9 = __require("node:fs");
-        const dir = path50.join(process.env.HOME ?? "", ".dsh", "dsh-remote-control");
-        fs9.mkdirSync(dir, { recursive: true, mode: 448 });
-        fs9.writeFileSync(
-          path50.join(dir, "client-report.json"),
+        const path53 = __require("node:path");
+        const fs12 = __require("node:fs");
+        const dir = path53.join(process.env.HOME ?? "", ".dsh", "dsh-remote-control");
+        fs12.mkdirSync(dir, { recursive: true, mode: 448 });
+        fs12.writeFileSync(
+          path53.join(dir, "client-report.json"),
           `${JSON.stringify({ at: Date.now(), bytes: size, body: Buffer.concat(chunks).toString("utf8").slice(0, 4096) })}
 `,
           { mode: 384 }
@@ -38681,8 +38681,8 @@ function createGroups(deps) {
     return typeof cap === "number" && Number.isFinite(cap) ? cap : CODEX_ROUNDTRIP_CAP_DEFAULT;
   };
   const mergeWaitOf = (group) => {
-    const wait4 = group.codexMergeWaitMs;
-    return typeof wait4 === "number" && Number.isFinite(wait4) ? wait4 : CODEX_MERGE_WAIT_DEFAULT;
+    const wait7 = group.codexMergeWaitMs;
+    return typeof wait7 === "number" && Number.isFinite(wait7) ? wait7 : CODEX_MERGE_WAIT_DEFAULT;
   };
   const pauseTtlOf = (group) => {
     const ttl = group.codexPauseTtlMs;
@@ -38785,14 +38785,14 @@ function createGroups(deps) {
       const remaining = ownerInvolved || last === void 0 ? 0 : Math.max(0, cooldownMs - (now() - last));
       const brief2 = group.briefed?.[target] !== void 0;
       const body = raw ? text2 : deliveryText(group, from, text2, targets, titleOf, target, brief2, sectionReady);
-      const wait4 = Math.max(remaining, batchMs);
-      if (wait4 > 0) {
-        enqueueDelivery({ key, groupId: group.id, target, body, images, wait: wait4 });
+      const wait7 = Math.max(remaining, batchMs);
+      if (wait7 > 0) {
+        enqueueDelivery({ key, groupId: group.id, target, body, images, wait: wait7 });
         out.push({
           sessionId: target,
           ok: true,
           queued: true,
-          message: "\u5DF2\u6392\u961F\uFF08" + Math.max(1, Math.round(wait4 / 1e3)) + " \u79D2\u5185\u5408\u5E76\u6295\u9012\uFF09"
+          message: "\u5DF2\u6392\u961F\uFF08" + Math.max(1, Math.round(wait7 / 1e3)) + " \u79D2\u5185\u5408\u5E76\u6295\u9012\uFF09"
         });
         continue;
       }
@@ -45360,23 +45360,23 @@ function errorOf(value) {
   return typeof message === "string" && message.trim() !== "" ? message.trim() : JSON.stringify(record2).slice(0, 300);
 }
 function parseMinimaxResult(stdout) {
-  const json14 = lastJsonObject(stdout);
-  if (json14 === void 0) return void 0;
-  const rawStatus = String(json14.status ?? "");
-  if (json14.type !== "exec.result" && json14.answer === void 0 && rawStatus === "" && json14.sessionId === void 0) {
+  const json15 = lastJsonObject(stdout);
+  if (json15 === void 0) return void 0;
+  const rawStatus = String(json15.status ?? "");
+  if (json15.type !== "exec.result" && json15.answer === void 0 && rawStatus === "" && json15.sessionId === void 0) {
     return void 0;
   }
   const okStatus = rawStatus === "succeeded" || rawStatus === "completed" || rawStatus === "success";
   const status = okStatus ? "completed" : rawStatus === "blocked" || rawStatus === "awaiting-user-continuation" ? "blocked" : "failed";
-  const answer = json14.output ?? json14.answer;
+  const answer = json15.output ?? json15.answer;
   const output2 = typeof answer === "string" ? answer : answer === null || answer === void 0 ? "" : JSON.stringify(answer);
   return {
     status,
     output: output2,
-    ...typeof json14.sessionId === "string" && json14.sessionId !== "" ? { sessionId: json14.sessionId } : {},
-    ...modelNameOf(json14.model) === void 0 ? {} : { servedModel: modelNameOf(json14.model) },
-    ...errorOf(json14.error) === void 0 ? {} : { error: errorOf(json14.error) },
-    raw: json14
+    ...typeof json15.sessionId === "string" && json15.sessionId !== "" ? { sessionId: json15.sessionId } : {},
+    ...modelNameOf(json15.model) === void 0 ? {} : { servedModel: modelNameOf(json15.model) },
+    ...errorOf(json15.error) === void 0 ? {} : { error: errorOf(json15.error) },
+    raw: json15
   };
 }
 var minimaxAdapter = {
@@ -45426,20 +45426,20 @@ function textOf2(value) {
   return JSON.stringify(value);
 }
 function parseQoderResult(stdout) {
-  const json14 = lastJsonObject(stdout);
-  if (json14 === void 0) return void 0;
-  const hasShape = json14.result !== void 0 || json14.session_id !== void 0 || json14.sessionId !== void 0 || json14.type === "result" || json14.subtype !== void 0 || json14.is_error !== void 0;
+  const json15 = lastJsonObject(stdout);
+  if (json15 === void 0) return void 0;
+  const hasShape = json15.result !== void 0 || json15.session_id !== void 0 || json15.sessionId !== void 0 || json15.type === "result" || json15.subtype !== void 0 || json15.is_error !== void 0;
   if (!hasShape) return void 0;
-  const failed = json14.is_error === true || json14.subtype === "error" || json14.status === "error" || json14.status === "failed";
-  const sessionRaw = json14.session_id ?? json14.sessionId ?? json14.session?.id;
-  const output2 = textOf2(json14.result ?? json14.answer ?? json14.response ?? "");
-  const errorRaw = json14.error ?? json14.error_message ?? json14.message;
+  const failed = json15.is_error === true || json15.subtype === "error" || json15.status === "error" || json15.status === "failed";
+  const sessionRaw = json15.session_id ?? json15.sessionId ?? json15.session?.id;
+  const output2 = textOf2(json15.result ?? json15.answer ?? json15.response ?? "");
+  const errorRaw = json15.error ?? json15.error_message ?? json15.message;
   return {
     status: failed ? "failed" : "completed",
     output: output2,
     ...typeof sessionRaw === "string" && sessionRaw !== "" ? { sessionId: sessionRaw } : {},
     ...errorRaw === void 0 || errorRaw === null ? {} : { error: textOf2(errorRaw).slice(0, 300) },
-    raw: json14
+    raw: json15
   };
 }
 var qoderAdapter = {
@@ -45558,7 +45558,7 @@ function balancedJsonBlocks(text2) {
 }
 function parseCodebuddyResult(stdout) {
   const trimmed = stdout.trim();
-  let json14 = void 0;
+  let json15 = void 0;
   if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
     try {
       const whole = JSON.parse(trimmed);
@@ -45566,50 +45566,50 @@ function parseCodebuddyResult(stdout) {
         for (let i = whole.length - 1; i >= 0; i -= 1) {
           const it = whole[i];
           if (it && typeof it === "object" && it.type === "result") {
-            json14 = it;
+            json15 = it;
             break;
           }
         }
-        if (json14 === void 0 && whole.length > 0 && typeof whole[whole.length - 1] === "object") json14 = whole[whole.length - 1];
+        if (json15 === void 0 && whole.length > 0 && typeof whole[whole.length - 1] === "object") json15 = whole[whole.length - 1];
       } else if (whole && typeof whole === "object") {
-        json14 = whole;
+        json15 = whole;
       }
     } catch {
     }
   }
-  if (json14 === void 0) {
+  if (json15 === void 0) {
     const blocks = balancedJsonBlocks(stdout);
-    for (let b = blocks.length - 1; b >= 0 && json14 === void 0; b -= 1) {
+    for (let b = blocks.length - 1; b >= 0 && json15 === void 0; b -= 1) {
       const blk = blocks[b];
       if (Array.isArray(blk)) {
         for (let i = blk.length - 1; i >= 0; i -= 1) {
           if (blk[i] && blk[i].type === "result") {
-            json14 = blk[i];
+            json15 = blk[i];
             break;
           }
         }
-        if (json14 === void 0 && blk.length > 0 && blk[blk.length - 1] && typeof blk[blk.length - 1] === "object") json14 = blk[blk.length - 1];
+        if (json15 === void 0 && blk.length > 0 && blk[blk.length - 1] && typeof blk[blk.length - 1] === "object") json15 = blk[blk.length - 1];
       } else if (blk && typeof blk === "object" && (blk.type === "result" || blk.result !== void 0 || blk.session_id !== void 0)) {
-        json14 = blk;
+        json15 = blk;
       }
     }
   }
-  if (json14 === void 0) json14 = lastJsonObject(stdout);
-  if (json14 === void 0) return void 0;
-  const hasShape = json14.type === "result" || json14.result !== void 0 || json14.session_id !== void 0 || json14.sessionId !== void 0 || json14.subtype !== void 0 || json14.is_error !== void 0;
+  if (json15 === void 0) json15 = lastJsonObject(stdout);
+  if (json15 === void 0) return void 0;
+  const hasShape = json15.type === "result" || json15.result !== void 0 || json15.session_id !== void 0 || json15.sessionId !== void 0 || json15.subtype !== void 0 || json15.is_error !== void 0;
   if (!hasShape) return void 0;
-  const subtype = String(json14.subtype ?? "");
-  const failed = json14.is_error === true || subtype.startsWith("error") || json14.status === "error" || json14.status === "failed";
-  const sessionRaw = json14.session_id ?? json14.sessionId;
-  const output2 = textOf3(json14.result ?? json14.answer ?? json14.response ?? "");
-  const errorRaw = json14.error ?? json14.error_message ?? (failed ? json14.result ?? subtype : void 0);
+  const subtype = String(json15.subtype ?? "");
+  const failed = json15.is_error === true || subtype.startsWith("error") || json15.status === "error" || json15.status === "failed";
+  const sessionRaw = json15.session_id ?? json15.sessionId;
+  const output2 = textOf3(json15.result ?? json15.answer ?? json15.response ?? "");
+  const errorRaw = json15.error ?? json15.error_message ?? (failed ? json15.result ?? subtype : void 0);
   return {
     status: failed ? "failed" : "completed",
     output: output2,
     ...typeof sessionRaw === "string" && sessionRaw !== "" ? { sessionId: sessionRaw } : {},
-    ...modelNameOf(json14.model) === void 0 ? {} : { servedModel: modelNameOf(json14.model) },
+    ...modelNameOf(json15.model) === void 0 ? {} : { servedModel: modelNameOf(json15.model) },
     ...errorRaw === void 0 || errorRaw === null ? {} : { error: textOf3(errorRaw).slice(0, 300) },
-    raw: json14
+    raw: json15
   };
 }
 var codebuddyAdapter = {
@@ -45942,7 +45942,7 @@ function createExternalAgentBridge(input2) {
 }
 
 // src/websearch/start.ts
-import path33 from "node:path";
+import path36 from "node:path";
 
 // src/websearch/extra.ts
 var KESEN_INDEX_URL = "https://kesen.realtimerendering.com/";
@@ -46071,8 +46071,8 @@ function parseGrepSnippet(snippet2) {
   if (chosen === void 0) return { line: null, code: "" };
   return { line: chosen.line, code: truncateCode(chosen.code) };
 }
-function parseGrepAppHits(json14, limit) {
-  const root = asRecord(json14);
+function parseGrepAppHits(json15, limit) {
+  const root = asRecord(json15);
   const hitsBlock = asRecord(root === void 0 ? void 0 : root.hits);
   const rawHits = hitsBlock !== void 0 && Array.isArray(hitsBlock.hits) ? hitsBlock.hits : [];
   const total = asNumber(hitsBlock === void 0 ? void 0 : hitsBlock.total) ?? rawHits.length;
@@ -46081,12 +46081,12 @@ function parseGrepAppHits(json14, limit) {
     const record2 = asRecord(item);
     if (record2 === void 0) continue;
     const repo = rawOf(record2.repo);
-    const path50 = rawOf(record2.path);
-    if (repo === "" && path50 === "") continue;
+    const path53 = rawOf(record2.path);
+    if (repo === "" && path53 === "") continue;
     const content = asRecord(record2.content);
     const snippet2 = asText(content === void 0 ? void 0 : content.snippet);
     const parsed = parseGrepSnippet(snippet2);
-    hits.push({ repo, path: path50, line: parsed.line, code: parsed.code });
+    hits.push({ repo, path: path53, line: parsed.line, code: parsed.code });
     if (hits.length >= limit) break;
   }
   return { hits, total };
@@ -46226,8 +46226,8 @@ function parseKesenPapers(html, baseUrl = KESEN_INDEX_URL) {
   }
   return papers;
 }
-function parseHnHits(json14, limit) {
-  const root = asRecord(json14);
+function parseHnHits(json15, limit) {
+  const root = asRecord(json15);
   const rawHits = root !== void 0 && Array.isArray(root.hits) ? root.hits : [];
   const hits = [];
   for (const item of rawHits) {
@@ -47131,7 +47131,7 @@ function buildWebsearchTools(deps) {
       const brain = deps.webAi;
       if (!brain) {
         throw new Error(
-          "\u8FD9\u53F0\u4E3B\u673A\u7684\u300C\u7F51\u9875\u8C46\u5305\u300D\u5F15\u64CE\u6CA1\u6302\u4E0A\uFF08probe.webai \u4F1A\u5199\u539F\u56E0\uFF09\uFF1A\u5148\u786E\u8BA4\u672C\u673A Edge/Chrome \u5728\u3001\u5E76\u4E14\u7528\u8BC6\u56FE\u90A3\u8FB9\u7684\u767B\u5F55\u6309\u94AE\u767B\u8FC7\u4E00\u6B21\u7F51\u9875\u7248\u8C46\u5305\uFF1B\u6216\u8005\u6539\u7528 engine=auto\uFF08Bing/Sogou\uFF09\u3002"
+          "\u8FD9\u53F0\u4E3B\u673A\u7684\u300C\u7F51\u9875\u8C46\u5305\u300D\u5F15\u64CE\u6CA1\u6302\u4E0A\uFF08probe.webai \u4F1A\u5199\u539F\u56E0\uFF09\uFF1A\u5148\u786E\u8BA4\u672C\u673A Edge/Chrome \u5728\u3001\u5E76\u4E14\u5728\u8BBE\u7F6E\u9875\u300C\u80A5\u9C7C\u641C\u7D22\u300D\u2192\u300C\u7F51\u9875\u7248\uFF08\u514D key\uFF09\u300D\u91CC\u767B\u5F55\u8FC7\u4E00\u6B21\u7F51\u9875\u7248\u8C46\u5305\uFF08\u6216\u8C03 web_ai_login\uFF09\uFF1B\u6216\u8005\u6539\u7528 engine=auto\uFF08Bing/Sogou\uFF09\u3002"
         );
       }
       const result2 = await brain.search(query, { timeoutMs: 9e4 });
@@ -47331,7 +47331,7 @@ function buildWebsearchTools(deps) {
   return [
     {
       name: "web_search_fy",
-      description: "\uFF08\u5927\u80A5\u9C7C\u7248\u8054\u7F51\u641C\u7D22\u3002\u540D\u5B57\u5E26 _fy \u662F\u4E3A\u4E86\u4E0D\u548C\u5BBF\u4E3B\u5185\u7F6E\u7684\u540C\u540D web_search \u649E\u8F66\u2014\u2014\u649E\u8F66\u65F6\u5185\u7F6E\u90A3\u6761\u4F1A\u76D6\u6389\u8FD9\u6761\uFF0C\u4E8E\u662F engine=doubao \u5C31\u6C38\u8FDC\u7528\u4E0D\u4E0A\u3002\u4E24\u4E2A\u90FD\u53EF\u7528\uFF0C\u4F46\u53EA\u6709\u8FD9\u4E2A\u6709\u7F51\u9875\u8C46\u5305\u6863\u3002\uFF09\n\u8054\u7F51\u641C\u7F51\u9875\u3002\u9ED8\u8BA4\u8D70\u641C\u7D22\u5F15\u64CE\uFF08Bing \u4E3B\uFF0C\u5931\u8D25\u9000 Sogou\uFF09\uFF0C\u6BCF\u6761\u7ED3\u679C\u4E24\u884C\uFF1A\u6807\u9898 \u2014 \u6458\u8981 / URL\u3002\nengine=auto\uFF08\u9ED8\u8BA4\uFF09/ bing / sogou\uFF1Bengine=doubao = \u62FF\u672C\u673A\u5DF2\u767B\u5F55\u7684\u7F51\u9875\u7248\u8C46\u5305\u5F53\u641C\u7D22\u5F15\u64CE\uFF1A\u5B83\u4F1A\u81EA\u5DF1\u4E0A\u7F51\u627E\uFF0C\u7ED9\u4F60\u4E00\u6BB5\u6574\u5408\u540E\u7684\u56DE\u7B54 + \u5B83\u7ED9\u7684\u6765\u6E90\u94FE\u63A5\uFF08\u767D\u5AD6\u3001\u4E0D\u82B1 key\uFF09\u3002\ndoubao \u6863\u8981\u767B\u5F55\u6001\u3001\u6162\uFF08\u51E0\u5341\u79D2\uFF09\u800C\u4E14\u4E0D\u8FDB auto\uFF1A\u60F3\u8981\u300C\u4E00\u4E2A\u7B54\u6848 / \u5BF9\u6BD4 / \u603B\u7ED3\u300D\u65F6\u624D\u7528\u5B83\uFF1B\u60F3\u8981\u300C\u4E00\u5806\u53EF\u70B9\u5F00\u7684\u94FE\u63A5\u300D\u4ECD\u7528 auto\u3002\u8C46\u5305\u6CA1\u7ED9\u94FE\u63A5\u65F6\u8F93\u51FA\u4F1A\u660E\u8BF4\uFF0C\u522B\u628A\u5B83\u7684\u56DE\u7B54\u5F53\u6709\u51FA\u5904\u7684\u4E8B\u5B9E\u5F15\u7528\u3002\ncount \u9ED8\u8BA4 8\uFF081~20\uFF0Cdoubao \u6863\u7528\u5B83\u9650\u5236\u6765\u6E90\u6761\u6570\uFF09\uFF1B\u540C\u4E00 query 5 \u5206\u949F\u5185\u8D70\u7F13\u5B58\u3002\u8981\u8BBA\u6587\u7528 paper_search\uFF0C\u8981\u4EE3\u7801\u4ED3\u5E93\u7528 repo_search\uFF0C\u4E0D\u8981\u62FF\u5B83\u786C\u51D1\u3002",
+      description: "\uFF08\u5927\u80A5\u9C7C\u7248\u8054\u7F51\u641C\u7D22\u3002\u540D\u5B57\u5E26 _fy \u662F\u4E3A\u4E86\u4E0D\u548C\u5BBF\u4E3B\u5185\u7F6E\u7684\u540C\u540D web_search \u649E\u8F66\u2014\u2014\u649E\u8F66\u65F6\u5185\u7F6E\u90A3\u6761\u4F1A\u76D6\u6389\u8FD9\u6761\uFF0C\u4E8E\u662F engine=doubao \u5C31\u6C38\u8FDC\u7528\u4E0D\u4E0A\u3002\u4E24\u4E2A\u90FD\u53EF\u7528\uFF0C\u4F46\u53EA\u6709\u8FD9\u4E2A\u6709\u7F51\u9875\u8C46\u5305\u6863\u3002\uFF09\n\u8054\u7F51\u641C\u7F51\u9875\u3002\u9ED8\u8BA4\u8D70\u641C\u7D22\u5F15\u64CE\uFF08Bing \u4E3B\uFF0C\u5931\u8D25\u9000 Sogou\uFF09\uFF0C\u6BCF\u6761\u7ED3\u679C\u4E24\u884C\uFF1A\u6807\u9898 \u2014 \u6458\u8981 / URL\u3002\nengine=auto\uFF08\u9ED8\u8BA4\uFF09/ bing / sogou\uFF1Bengine=doubao = \u62FF\u672C\u673A\u5DF2\u767B\u5F55\u7684\u7F51\u9875\u7248\u8C46\u5305\u5F53\u641C\u7D22\u5F15\u64CE\uFF1A\u5B83\u4F1A\u81EA\u5DF1\u4E0A\u7F51\u627E\uFF0C\u7ED9\u4F60\u4E00\u6BB5\u6574\u5408\u540E\u7684\u56DE\u7B54 + \u5B83\u7ED9\u7684\u6765\u6E90\u94FE\u63A5\uFF08\u767D\u5AD6\u3001\u4E0D\u82B1 key\uFF09\u3002\ndoubao \u6863\u8981\u767B\u5F55\u6001\uFF08\u8BBE\u7F6E\u9875\u300C\u80A5\u9C7C\u641C\u7D22\u300D\u2192\u300C\u7F51\u9875\u7248\uFF08\u514D key\uFF09\u300D\u767B\u5F55\uFF0C\u6216\u8C03 web_ai_login\uFF09\u3001\u6162\uFF08\u51E0\u5341\u79D2\uFF09\u800C\u4E14\u4E0D\u8FDB auto\uFF1A\u60F3\u8981\u300C\u4E00\u4E2A\u7B54\u6848 / \u5BF9\u6BD4 / \u603B\u7ED3\u300D\u65F6\u624D\u7528\u5B83\uFF1B\u60F3\u8981\u300C\u4E00\u5806\u53EF\u70B9\u5F00\u7684\u94FE\u63A5\u300D\u4ECD\u7528 auto\u3002\u8C46\u5305\u6CA1\u7ED9\u94FE\u63A5\u65F6\u8F93\u51FA\u4F1A\u660E\u8BF4\uFF0C\u522B\u628A\u5B83\u7684\u56DE\u7B54\u5F53\u6709\u51FA\u5904\u7684\u4E8B\u5B9E\u5F15\u7528\u3002\ncount \u9ED8\u8BA4 8\uFF081~20\uFF0Cdoubao \u6863\u7528\u5B83\u9650\u5236\u6765\u6E90\u6761\u6570\uFF09\uFF1B\u540C\u4E00 query 5 \u5206\u949F\u5185\u8D70\u7F13\u5B58\u3002\u8981\u8BBA\u6587\u7528 paper_search\uFF0C\u8981\u4EE3\u7801\u4ED3\u5E93\u7528 repo_search\uFF0C\u4E0D\u8981\u62FF\u5B83\u786C\u51D1\u3002",
       parameters: {
         type: "object",
         properties: {
@@ -47340,7 +47340,7 @@ function buildWebsearchTools(deps) {
           engine: {
             type: "string",
             enum: SEARCH_ENGINES,
-            description: "auto\uFF08\u9ED8\u8BA4\uFF0C\u5148 Bing \u518D Sogou\uFF09/ bing / sogou / doubao\uFF08\u7F51\u9875\u7248\u8C46\u5305\u5F53\u641C\u7D22\u5F15\u64CE\uFF0C\u9700\u5DF2\u767B\u5F55\u3001\u6162\u3001\u7ED9\u7684\u662F\u6574\u5408\u7B54\u6848\u52A0\u6765\u6E90\uFF09\u3002"
+            description: "auto\uFF08\u9ED8\u8BA4\uFF0C\u5148 Bing \u518D Sogou\uFF09/ bing / sogou / doubao\uFF08\u7F51\u9875\u7248\u8C46\u5305\u5F53\u641C\u7D22\u5F15\u64CE\uFF0C\u9700\u5148\u767B\u5F55\uFF1A\u80A5\u9C7C\u641C\u7D22\u680F\u300C\u7F51\u9875\u7248\uFF08\u514D key\uFF09\u300D\u6216 web_ai_login\uFF1B\u6162\u3001\u7ED9\u7684\u662F\u6574\u5408\u7B54\u6848\u52A0\u6765\u6E90\uFF09\u3002"
           }
         },
         required: ["query"]
@@ -48018,7 +48018,7 @@ function answerBudgetMs(timeoutMs) {
 }
 var PARTIAL_NOTE = "\u53EF\u80FD\u6CA1\u7B54\u5B8C";
 function notLoggedInHint(label = DOUBAO_WEB_AI.label) {
-  return `\u7F51\u9875\u7248${label}\u6CA1\u767B\u5F55\uFF1A\u5148\u5728\u8BC6\u56FE\u63D2\u4EF6\u91CC\u70B9\u300C\u767B\u5F55\u300D\uFF08vision_web_login(doubao)\uFF09\uFF0C\u6216\u7528\u8BBE\u7F6E\u9875\u7684\u767B\u5F55\u6309\u94AE\uFF0C\u767B\u5B8C\u518D\u8BD5\u3002`;
+  return `\u7F51\u9875\u7248${label}\u6CA1\u767B\u5F55\uFF1A\u5148\u5728\u8BBE\u7F6E\u9875\u300C\u80A5\u9C7C\u641C\u7D22\u300D\u2192\u300C\u7F51\u9875\u7248\uFF08\u514D key\uFF09\u300D\u91CC\u70B9\u300C\u767B\u5F55 ${label}\u300D\uFF08\u6216\u8C03 web_ai_login\uFF09\uFF0C\u767B\u5B8C\u518D\u8BD5\u3002`;
 }
 var wait2 = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function pollTrue(client, expression, timeoutMs, stepMs = 300) {
@@ -48159,7 +48159,7 @@ function createWebAiService(deps = {}) {
       runtime.idleTimer = void 0;
     }
   };
-  const scheduleIdleClose = () => {
+  const scheduleIdleClose2 = () => {
     clearIdle();
     const timer = setTimeout(() => {
       void closeBrowser();
@@ -48176,7 +48176,7 @@ function createWebAiService(deps = {}) {
       await client.close().catch(() => void 0);
     }
   };
-  const ensureBrowser = async () => {
+  const ensureBrowser2 = async () => {
     if (runtime.client) {
       runtime.lastUsed = Date.now();
       return runtime.client;
@@ -48200,7 +48200,7 @@ function createWebAiService(deps = {}) {
         return await task();
       } finally {
         runtime.lastUsed = Date.now();
-        scheduleIdleClose();
+        scheduleIdleClose2();
       }
     }).finally(() => {
       runtime.pending = Math.max(0, runtime.pending - 1);
@@ -48213,7 +48213,7 @@ function createWebAiService(deps = {}) {
     if (question === "") throw new WebAiError("\u7F51\u9875\u7248" + spec.label + "\u8981\u4E00\u4E2A\u975E\u7A7A\u7684 query\uFF08\u8BF4\u4E00\u4E0B\u8981\u67E5\u4EC0\u4E48\uFF09", 0);
     const startedAt = Date.now();
     return runSerial(async () => {
-      const client = await ensureBrowser();
+      const client = await ensureBrowser2();
       await client.goto(spec.homeUrl);
       const ready = await pollTrue(client, editorReadyExpression(spec), 25e3);
       if (ready !== true) {
@@ -48327,7 +48327,7 @@ function createWebAiService(deps = {}) {
       const shared = runtime.client;
       try {
         return await runSerial(async () => {
-          const client = shared !== void 0 ? shared : await ensureBrowser();
+          const client = shared !== void 0 ? shared : await ensureBrowser2();
           const probe = await probeLogin(client, spec);
           if (probe.loggedIn === true) return { loggedIn: true, profileDir };
           return { loggedIn: false, profileDir, reason: notLoggedInHint(spec.label) };
@@ -48587,10 +48587,1273 @@ function websearchHandlers(deps) {
   ];
 }
 
+// src/websearch/web/index.ts
+import fs11 from "node:fs";
+import path35 from "node:path";
+
+// src/websearch/web/driver.ts
+import { spawn as spawn4, execFileSync as execFileSync2 } from "node:child_process";
+import http2 from "node:http";
+import net2 from "node:net";
+import { existsSync as existsSync7, mkdirSync as mkdirSync11 } from "node:fs";
+var wait4 = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+function findBrowser(explicit) {
+  if (explicit) return existsSync7(explicit) ? explicit : void 0;
+  const env = (process.env.DAFEIYU_WEBVISION_BROWSER ?? "").trim();
+  if (env !== "") return existsSync7(env) ? env : void 0;
+  const candidates = [
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+    "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe"
+  ];
+  return candidates.find((candidate) => existsSync7(candidate));
+}
+function freePort2() {
+  return new Promise((resolve, reject) => {
+    const server = net2.createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+      server.close(() => port > 0 ? resolve(port) : reject(new Error("\u62FF\u4E0D\u5230\u7A7A\u95F2\u7AEF\u53E3")));
+    });
+  });
+}
+function getJson2(url2, timeoutMs = 2e3) {
+  return new Promise((resolve, reject) => {
+    const request = http2.get(url2, { timeout: timeoutMs }, (response) => {
+      const chunks = [];
+      response.on("data", (chunk) => chunks.push(chunk));
+      response.on("end", () => {
+        try {
+          resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+        } catch (error62) {
+          reject(error62);
+        }
+      });
+    });
+    request.on("timeout", () => request.destroy(new Error("CDP \u63A2\u6D4B\u8D85\u65F6")));
+    request.on("error", reject);
+  });
+}
+function killTree2(pid, log) {
+  try {
+    if (process.platform === "win32") {
+      spawn4("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+    } else {
+      process.kill(-pid, "SIGKILL");
+    }
+  } catch (error62) {
+    log("\u6740\u6D4F\u89C8\u5668\u8FDB\u7A0B\u6811\u5931\u8D25", { pid, reason: String(error62?.message ?? error62) });
+  }
+}
+async function killBrowsersUsingProfile2(profileDir, log) {
+  if (!existsSync7(profileDir)) return 0;
+  const escaped = profileDir.replace(/'/g, "''");
+  const script = [
+    "$target = '" + escaped + "'",
+    `$hit = Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe'" |`,
+    "  Where-Object { $_.CommandLine -and $_.CommandLine.Contains($target) }",
+    "$n = 0",
+    // 2>$null：`taskkill /T` 会对着"已经被父进程带走的孩子"报 not found，别让它刷屏
+    "foreach ($p in $hit) { try { taskkill /PID $p.ProcessId /T /F 2>$null | Out-Null; $n++ } catch { } }",
+    "Write-Output $n"
+  ].join("\n");
+  try {
+    if (process.platform === "win32") {
+      const out = execFileSync2("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
+        encoding: "utf8",
+        timeout: 15e3,
+        stdio: ["ignore", "pipe", "ignore"]
+      });
+      const killed = Number.parseInt(String(out).trim(), 10);
+      if (Number.isFinite(killed) && killed > 0) log("\u6E05\u6389\u4E86\u5360\u7740 profile \u7684\u6D4F\u89C8\u5668\u8FDB\u7A0B", { profileDir, killed });
+      return Number.isFinite(killed) ? killed : 0;
+    }
+    execFileSync2("pkill", ["-f", profileDir], { stdio: "ignore", timeout: 1e4 });
+    return 1;
+  } catch {
+    return 0;
+  }
+}
+function startParentWatchdog2(browserPid, log) {
+  const timer = setInterval(() => {
+    try {
+      process.kill(browserPid, 0);
+    } catch {
+      clearInterval(timer);
+      return;
+    }
+    if (process.ppid === 1) {
+      clearInterval(timer);
+      killTree2(browserPid, log);
+    }
+  }, 5e3);
+  timer.unref?.();
+  return timer;
+}
+async function launchCdpBrowser(options) {
+  const log = options.log ?? (() => void 0);
+  const executable = findBrowser(options.executable);
+  if (!executable) {
+    throw new Error("\u627E\u4E0D\u5230 Edge/Chrome\uFF1A\u53EF\u4EE5\u7528\u73AF\u5883\u53D8\u91CF DAFEIYU_WEBVISION_BROWSER \u6307\u5B9A\u53EF\u6267\u884C\u6587\u4EF6\u8DEF\u5F84");
+  }
+  const headless = options.headless !== false;
+  mkdirSync11(options.profileDir, { recursive: true });
+  if (options.killStale !== false) {
+    const killed = await killBrowsersUsingProfile2(options.profileDir, log);
+    if (killed > 0) await wait4(400);
+  }
+  const port = await freePort2();
+  const args = [
+    headless ? "--headless=new" : "--start-maximized",
+    /*
+     * 无头默认视口只有 800x600，宽屏布局会被**折叠**：豆包输入框下面那排技能 chip
+     * （帮我写作 / 图像生成 / 更多技能）会收进「技能」菜单里，按文本找不到「图像生成」。
+     * 给一个接近真机的视口，布局与用户看到的一致。
+     */
+    headless ? "--window-size=1920,1080" : "",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--disable-background-networking",
+    // 关掉 Edge 的账号同步/首次弹窗：新 profile 首启动会弹 edge://sync-confirmation-dialog，
+    // 那个内部页会抢走 page target（见下面 isHttpPage 的注释）。
+    "--disable-sync",
+    "--no-service-autorun",
+    // 上次被强杀（或插件被强退）后，Edge 会弹「恢复页面」气泡并做会话恢复，启动会拖到十几秒。
+    // 登录是"点了就要看见窗口"的动作，这几个开关把那段省掉。
+    "--disable-session-crashed-bubble",
+    "--hide-crash-restore-bubble",
+    "--disable-restore-session-state",
+    "--noerrdialogs",
+    "--disable-features=Translate,OptimizationHints,msSyncConsent,SigninInterception",
+    "--mute-audio",
+    "--hide-scrollbars",
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${options.profileDir}`,
+    "--lang=zh-CN",
+    "about:blank"
+  ];
+  const child = spawn4(executable, args, {
+    stdio: "ignore",
+    windowsHide: headless,
+    cwd: options.profileDir
+  });
+  if (typeof child.pid === "number") startParentWatchdog2(child.pid, log);
+  let closed = false;
+  let watchdog;
+  const cleanup = async () => {
+    if (closed) return;
+    closed = true;
+    if (watchdog) clearInterval(watchdog);
+    try {
+      await Promise.race([
+        socket.readyState === 1 ? (socket.send(JSON.stringify({ id: -1, method: "Browser.close" })), Promise.resolve()) : Promise.resolve(),
+        wait4(2e3)
+      ]);
+      for (let i = 0; i < 40; i += 1) {
+        if (!child.pid) break;
+        try {
+          process.kill(child.pid, 0);
+        } catch {
+          break;
+        }
+        await wait4(100);
+      }
+    } catch {
+    }
+    if (typeof child.pid === "number") killTree2(child.pid, log);
+    await wait4(150);
+  };
+  const readyTimeout = options.readyTimeoutMs ?? 25e3;
+  const deadline = Date.now() + readyTimeout;
+  let target;
+  const isUsablePage = (row) => row.type === "page" && typeof row.webSocketDebuggerUrl === "string" && (row.url === "about:blank" || /^https?:/i.test(row.url ?? ""));
+  while (Date.now() < deadline) {
+    try {
+      const list2 = await getJson2(`http://127.0.0.1:${port}/json/list`);
+      target = list2.find(isUsablePage);
+      if (target) break;
+      if (Date.now() > deadline - readyTimeout / 2) {
+        const any2 = list2.find((row) => row.type === "page" && typeof row.webSocketDebuggerUrl === "string");
+        if (any2) {
+          target = any2;
+          break;
+        }
+      }
+    } catch {
+    }
+    await wait4(200);
+  }
+  if (!target?.webSocketDebuggerUrl) {
+    await cleanup();
+    throw new Error(
+      `\u6D4F\u89C8\u5668\u6CA1\u8D77\u6765\uFF08\u7AEF\u53E3 ${port}\uFF0C\u7B49\u4E86 ${Math.round(readyTimeout / 1e3)} \u79D2\uFF09\u3002\u5E38\u89C1\u539F\u56E0\uFF1A\u8FD9\u4E2A profile\uFF08${options.profileDir}\uFF09\u8FD8\u88AB\u522B\u7684 Edge \u8FDB\u7A0B\u5360\u7740\u2014\u2014\u63D2\u4EF6\u5DF2\u5C1D\u8BD5\u81EA\u52A8\u6E05\u7406\uFF1B\u4ECD\u5931\u8D25\u5C31\u624B\u52A8\u5173\u6389\u6240\u6709\u540C\u540D\u7A97\u53E3\u518D\u8BD5\uFF0C\u6216\u5220\u6389\u8BE5 profile \u76EE\u5F55\u8BA9\u5B83\u91CD\u5EFA`
+    );
+  }
+  const WebSocketCtor = globalThis.WebSocket;
+  if (typeof WebSocketCtor !== "function") {
+    await cleanup();
+    throw new Error("\u5BBF\u4E3B Node \u7248\u672C\u8FC7\u4F4E\uFF08\u6CA1\u6709\u5168\u5C40 WebSocket\uFF0C\u9700\u8981 22+\uFF09\uFF0C\u7F51\u9875\u7248\u89C6\u89C9\u4E0D\u53EF\u7528");
+  }
+  const socket = new WebSocketCtor(target.webSocketDebuggerUrl);
+  let nextId = 1;
+  const pending2 = /* @__PURE__ */ new Map();
+  socket.addEventListener("message", (event) => {
+    let message;
+    try {
+      message = JSON.parse(String(event.data));
+    } catch {
+      return;
+    }
+    if (typeof message.id !== "number") return;
+    const waiter = pending2.get(message.id);
+    if (!waiter) return;
+    pending2.delete(message.id);
+    clearTimeout(waiter.timer);
+    if (message.error) waiter.reject(new Error(message.error.message ?? "CDP \u9519\u8BEF"));
+    else waiter.resolve(message.result);
+  });
+  socket.addEventListener("close", () => {
+    for (const [id, waiter] of pending2) {
+      pending2.delete(id);
+      clearTimeout(waiter.timer);
+      waiter.reject(new Error("CDP \u8FDE\u63A5\u65AD\u4E86\uFF08\u6D4F\u89C8\u5668\u88AB\u5173\u6389\uFF1F\uFF09"));
+    }
+  });
+  await new Promise((resolve, reject) => {
+    socket.addEventListener("open", () => resolve());
+    socket.addEventListener("error", () => reject(new Error("\u8FDE\u4E0D\u4E0A CDP WebSocket")));
+    setTimeout(() => reject(new Error("\u8FDE\u4E0D\u4E0A CDP WebSocket\uFF0810s\uFF09")), 1e4);
+  });
+  const call = (method, params, timeoutMs = 2e4) => {
+    const id = nextId++;
+    socket.send(JSON.stringify({ id, method, params }));
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pending2.delete(id);
+        reject(new Error(`CDP ${method} \u8D85\u65F6\uFF08${timeoutMs}ms\uFF09`));
+      }, timeoutMs);
+      pending2.set(id, { resolve, reject, timer });
+    });
+  };
+  const evaluate = async (expression, timeoutMs = 3e4) => {
+    const result2 = await call(
+      "Runtime.evaluate",
+      { expression, awaitPromise: true, returnByValue: true, userGesture: false },
+      timeoutMs
+    );
+    if (result2?.exceptionDetails) {
+      const detail = result2.exceptionDetails.exception?.description ?? result2.exceptionDetails.text ?? "\u9875\u9762\u6267\u884C\u51FA\u9519";
+      throw new Error(String(detail).slice(0, 400));
+    }
+    return result2?.result?.value;
+  };
+  try {
+    await call("Page.enable", {}, 1e4).catch(() => void 0);
+    await call("Runtime.enable", {}, 1e4).catch(() => void 0);
+    await call("DOM.enable", {}, 1e4).catch(() => void 0);
+    await call("Network.enable", {}, 1e4).catch(() => void 0);
+  } catch {
+  }
+  if (headless) {
+    try {
+      const raw = await evaluate("navigator.userAgent", 5e3);
+      if (typeof raw === "string" && raw.includes("HeadlessChrome")) {
+        await call("Network.setUserAgentOverride", { userAgent: raw.replace("HeadlessChrome", "Chrome") }, 5e3);
+      }
+    } catch {
+    }
+  }
+  return {
+    port,
+    evaluate,
+    call,
+    async goto(url2, timeoutMs = 4e4) {
+      await call("Page.navigate", { url: url2 }, timeoutMs).catch(() => void 0);
+      const dl = Date.now() + timeoutMs;
+      while (Date.now() < dl) {
+        const state = await evaluate("document.readyState").catch(() => "loading");
+        if (state === "complete") return;
+        await wait4(300);
+      }
+    },
+    async bringToFront() {
+      await call("Page.bringToFront", {}, 5e3).catch(() => void 0);
+      await evaluate("(() => { try { window.focus(); return true } catch { return false } })()", 5e3).catch(() => false);
+    },
+    async screenshot(file2) {
+      try {
+        const shot = await call("Page.captureScreenshot", { format: "png" }, 15e3);
+        if (shot?.data) {
+          const fs12 = await import("node:fs");
+          fs12.writeFileSync(file2, Buffer.from(shot.data, "base64"));
+        }
+      } catch {
+      }
+    },
+    async close() {
+      try {
+        socket.close();
+      } catch {
+      }
+      await cleanup();
+    }
+  };
+}
+
+// src/websearch/web/sites.ts
+import os6 from "node:os";
+import path33 from "node:path";
+import fs9 from "node:fs";
+
+// src/websearch/web/error.ts
+var WebError = class extends Error {
+  status;
+  constructor(message, status = 0) {
+    super(message);
+    this.name = "WebError";
+    this.status = status;
+  }
+};
+
+// src/websearch/web/sites.ts
+var DOUBAO = {
+  id: "doubao",
+  label: "\u8C46\u5305",
+  homeUrl: "https://www.doubao.com/chat/",
+  loginUrl: "https://www.doubao.com/chat/",
+  editorSelector: ".ProseMirror",
+  authCookies: { url: "https://www.doubao.com", names: ["sessionid", "sessionid_ss"] },
+  imageSkillChip: "\u56FE\u50CF\u751F\u6210",
+  imageSelectors: [
+    '[data-testid="receive_message"] img',
+    ".flow-markdown-body img",
+    '[data-testid="image_generated"] img',
+    'img[src*="flow-doubao"]'
+  ],
+  loginProbe: `(() => {
+    if (document.querySelector('[data-testid="to_login_button"]')) return false;
+    if (location.search.includes('from_logout')) return false;
+    return true;
+  })()`,
+  openUpload: `(() => {
+    const btn = document.querySelector('[data-testid="upload_file_button"]');
+    if (!btn) return false;
+    btn.click();
+    return true;
+  })()`,
+  fileInputSelector: "input[type=file]",
+  projectChip: "\u9879\u76EE",
+  answerSelectors: [
+    // ⚠️ 第一条必须是**收到的那一侧**（2026-12-16 现场）：
+    // 早先是全局的 '[data-testid="message_text_content"]'，它把**用户自己发的那条**也匹配进去了；
+    // 长提问时豆包渲染慢，readAnswer 从后往前取到的就是自己的提问 ——
+    // selfloop 顾问段因此拿回 27027 字「答案」，逐行核对全是提问原文。
+    '[data-testid="receive_message"] [data-testid="message_text_content"]',
+    '[data-testid="receive_message"] [data-testid*="text"]',
+    '[data-testid="receive_message"]',
+    ".flow-markdown-body"
+  ],
+  busySelectors: ['[data-testid="stop_generation_button"]', '[aria-label*="\u505C\u6B62\u751F\u6210"]']
+};
+var GEMINI = {
+  id: "gemini",
+  label: "Gemini",
+  homeUrl: "https://gemini.google.com/app",
+  loginUrl: "https://gemini.google.com/app",
+  editorSelector: ".ql-editor",
+  authCookies: { url: "https://gemini.google.com", names: ["__Secure-1PSID", "SID", "__Secure-3PSID"] },
+  loginProbe: `(() => {
+    const buttons = Array.from(document.querySelectorAll('button'));
+    if (buttons.some((b) => (b.getAttribute('aria-label') || '').trim() === '\u767B\u5F55')) return false;
+    if (document.querySelector('a[href*="accounts.google.com/ServiceLogin"]')) return false;
+    return !!document.querySelector('.ql-editor');
+  })()`,
+  openUpload: `(() => {
+    const btn = document.querySelector('button[aria-label="\u4E0A\u4F20\u548C\u5DE5\u5177"]')
+      || Array.from(document.querySelectorAll('button')).find((b) => /\u4E0A\u4F20\u548C\u5DE5\u5177|Upload and tools/i.test(b.getAttribute('aria-label') || ''));
+    if (!btn) return false;
+    btn.click();
+    return true;
+  })()`,
+  /**
+   * ⚠️ 别写 `input[accept="image/*"]`（精确匹配）：登录后 Gemini 给的是
+   * `accept="image/*,video/*"`，精确匹配会**一个都找不到**，表现是"点了上传却等不到输入框"。
+   * 用子串匹配（`*=`）才稳。
+   */
+  fileInputSelector: 'input[accept*="image/"]',
+  answerSelectors: ["model-response .markdown", "model-response message-content", "response-container", "model-response"],
+  busySelectors: ['[aria-label*="\u505C\u6B62"]', '[aria-label*="Stop"]'],
+  newChat: `(() => {
+    const hit = Array.from(document.querySelectorAll('button, a')).find((el) => {
+      const label = (el.getAttribute('aria-label') || '') + ' ' + (el.innerText || '');
+      return /\u53D1\u8D77\u65B0\u5BF9\u8BDD|New chat/i.test(label);
+    });
+    if (!hit) return false;
+    hit.click();
+    return true;
+  })()`,
+  emptyProbe: `document.querySelectorAll('model-response').length === 0`,
+  sendSelector: 'button[aria-label="\u53D1\u9001"], button[aria-label*="Send"], button[aria-label*="\u53D1\u9001"]'
+};
+var SITES = { doubao: DOUBAO, gemini: GEMINI };
+async function isLoggedIn2(client, site) {
+  let cookieVerdict;
+  if (site.authCookies) {
+    try {
+      const result2 = await client.call(
+        "Network.getCookies",
+        { urls: [site.authCookies.url] },
+        1e4
+      );
+      if (Array.isArray(result2?.cookies)) {
+        cookieVerdict = site.authCookies.names.some(
+          (name2) => (result2.cookies ?? []).some((cookie) => cookie?.name === name2 && (cookie?.value ?? "") !== "")
+        );
+      }
+    } catch {
+    }
+  }
+  if (cookieVerdict === false) return false;
+  const settled = await pollTrue2(client, `!!document.querySelector(${JSON.stringify(site.editorSelector)})`, 8e3);
+  if (!settled) return cookieVerdict === true;
+  const first = await client.evaluate(site.loginProbe).catch(() => cookieVerdict === true);
+  if (first) return true;
+  await wait5(1500);
+  return client.evaluate(site.loginProbe).catch(() => false);
+}
+var wait5 = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function pollTrue2(client, expression, timeoutMs, stepMs = 300) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const ok = await client.evaluate(expression).catch(() => false);
+    if (ok) return true;
+    await wait5(stepMs);
+  }
+  return false;
+}
+function writeTempImage(base643, mime) {
+  const ext = mime.includes("jpeg") ? "jpg" : mime.includes("webp") ? "webp" : mime.includes("gif") ? "gif" : "png";
+  const file2 = path33.join(os6.tmpdir(), `dafeiyu-webvision-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`);
+  fs9.writeFileSync(file2, Buffer.from(base643, "base64"));
+  return file2;
+}
+async function setFileInput(client, selector, file2) {
+  const handle = await client.call("Runtime.evaluate", {
+    expression: `document.querySelector(${JSON.stringify(selector)})`,
+    returnByValue: false
+  }).catch(() => void 0);
+  const objectId = handle?.result?.objectId;
+  if (!objectId) return false;
+  await client.call("DOM.setFileInputFiles", { files: [file2], objectId }, 2e4);
+  return true;
+}
+async function typeInto2(client, selector, text2) {
+  return client.evaluate(`(() => {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      if (!el) return false;
+      el.focus();
+      const ok = document.execCommand('insertText', false, ${JSON.stringify(text2)});
+      return ok !== false;
+    })()`).catch(() => false);
+}
+async function pressEnter2(client) {
+  for (const type of ["rawKeyDown", "keyUp"]) {
+    await client.call("Input.dispatchKeyEvent", {
+      type,
+      key: "Enter",
+      code: "Enter",
+      windowsVirtualKeyCode: 13,
+      nativeVirtualKeyCode: 13
+    });
+  }
+}
+async function clearEditor2(client, selector) {
+  return client.evaluate(`(() => {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      if (!el) return false;
+      el.focus();
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.execCommand('delete');
+      return true;
+    })()`).catch(() => false);
+}
+function editorEmptyExpression2(selector) {
+  return `(() => { const el = document.querySelector(${JSON.stringify(selector)}); return el ? (el.innerText || '').trim() === '' : false })()`;
+}
+async function clickElement2(client, selector) {
+  return clickExpression(client, `document.querySelector(${JSON.stringify(selector)})`);
+}
+async function clickExpression(client, expression) {
+  const box = await client.evaluate(`(() => {
+      const el = ${expression};
+      if (!el) return null;
+      el.scrollIntoView({ block: 'center' });
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return null;
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    })()`).catch(() => null);
+  if (!box) return false;
+  for (const type of ["mousePressed", "mouseReleased"]) {
+    await client.call("Input.dispatchMouseEvent", { type, x: box.x, y: box.y, button: "left", clickCount: 1 });
+  }
+  return true;
+}
+async function readAnswer(client, selectors, exclude = "") {
+  const list2 = JSON.stringify(selectors);
+  const result2 = await client.evaluate(`(() => {
+      // \u8DF3\u8FC7\u300C\u7528\u6237\u81EA\u5DF1\u53D1\u7684\u90A3\u6761\u300D\u8981\u6309\u5F52\u4E00\u5316\u7A7A\u767D\u540E\u6BD4\uFF082026-12-16 \u73B0\u573A\uFF09\uFF1A
+      // \u8C46\u5305\u628A\u7528\u6237\u6D88\u606F\u6E32\u67D3\u8FDB DOM \u65F6\u4F1A\u89C4\u6574\u6362\u884C\u4E0E\u8FDE\u7EED\u7A7A\u683C\uFF0C\u539F\u6587\u4E25\u683C\u76F8\u7B49\u6C38\u8FDC\u4E0D\u6210\u7ACB\uFF0C
+      // \u4E8E\u662F\u957F\u63D0\u95EE\u4F1A\u628A\u63D0\u95EE\u539F\u6587\u5F53\u6210\u7B54\u6848\u8FD4\u56DE\u3002\u5F52\u4E00\u5316\u540E\u6BD4\u624D\u6293\u5F97\u4F4F\u3002
+      // \u6CE8\u610F\uFF1A\u8FD9\u6BB5\u5728\u6A21\u677F\u5B57\u7B26\u4E32\u91CC\uFF0C\u6CE8\u91CA\u4E0D\u80FD\u51FA\u73B0\u53CD\u5F15\u53F7\uFF0C\u6B63\u5219\u7684 s \u8981\u5199\u6210\u53CC\u53CD\u659C\u6760\u3002
+      const norm = (s) => String(s || '').replace(/\\s+/g, ' ').trim();
+      const skip = norm(${JSON.stringify(exclude)});
+      for (const sel of ${list2}) {
+        const nodes = Array.from(document.querySelectorAll(sel));
+        if (nodes.length === 0) continue;
+        for (let i = nodes.length - 1; i >= 0; i -= 1) {
+          const text = ((nodes[i].innerText || nodes[i].textContent || '') + '').trim();
+          if (text === '' || (skip !== '' && norm(text) === skip)) continue;
+          return { text, selector: sel };
+        }
+      }
+      return { text: '', selector: '' };
+    })()`).catch(() => ({ text: "", selector: "" }));
+  return result2 ?? { text: "", selector: "" };
+}
+async function stillBusy(client, selectors) {
+  if (selectors.length === 0) return false;
+  const list2 = JSON.stringify(selectors);
+  return client.evaluate(`(() => ${list2}.some((sel) => !!document.querySelector(sel)))()`).catch(() => false);
+}
+var NOT_LOGGED_IN_HINT = (label) => `${label}\u6CA1\u6709\u767B\u5F55\uFF1A\u5148\u5728\u300C\u80A5\u9C7C\u8BC6\u56FE\u300D\u8BBE\u7F6E\u91CC\u70B9\u300C\u767B\u5F55 ${label}\u300D\uFF0C\u5728\u5F39\u51FA\u7684\u7A97\u53E3\u91CC\u767B\u4E00\u6B21\uFF08cookie \u4F1A\u7559\u5728\u672C\u673A profile \u91CC\uFF0C\u4E4B\u540E\u957F\u671F\u6709\u6548\uFF09`;
+function answerBudgetMs2(timeoutMs) {
+  return Math.max(Number.isFinite(timeoutMs) ? timeoutMs : 0, 15e3);
+}
+async function askSite(client, site, options) {
+  const log = options.log ?? (() => void 0);
+  await client.goto(site.homeUrl);
+  const ready = await pollTrue2(client, `!!document.querySelector(${JSON.stringify(site.editorSelector)})`, 25e3);
+  if (!ready) throw new WebError(`${site.label}\u9875\u9762\u6CA1\u52A0\u8F7D\u51FA\u6765\uFF08\u627E\u4E0D\u5230\u8F93\u5165\u6846 ${site.editorSelector}\uFF09\uFF1A\u68C0\u67E5\u7F51\u7EDC\uFF0C\u6216\u5148\u5728\u8BBE\u7F6E\u91CC\u767B\u5F55\u4E00\u6B21`, 0);
+  const loggedIn = await isLoggedIn2(client, site);
+  if (!loggedIn) throw new WebError(NOT_LOGGED_IN_HINT(site.label), 401);
+  if (site.newChat) {
+    const clicked = await client.evaluate(site.newChat).catch(() => false);
+    if (clicked && site.emptyProbe) {
+      const clean = await pollTrue2(client, site.emptyProbe, 1e4);
+      if (!clean) log("\u65B0\u5BF9\u8BDD\u6CA1\u6E05\u5E72\u51C0\uFF0C\u7EE7\u7EED\uFF08\u53EF\u80FD\u62BD\u5230\u65E7\u56DE\u7B54\uFF09", { site: site.id });
+    }
+  }
+  if (options.project && options.project.trim() !== "") {
+    if (!site.projectChip) {
+      log("\u8BE5\u7AD9\u70B9\u4E0D\u652F\u6301\u300C\u9879\u76EE\u300D\uFF0C\u5FFD\u7565 webProject", { site: site.id });
+    } else {
+      const moved = await selectProject(client, site, options.project.trim());
+      if (!moved) {
+        throw new WebError(
+          `${site.label}\u5207\u4E0D\u5230\u9879\u76EE\u300C${options.project.trim()}\u300D\uFF1A\u786E\u8BA4\u4FA7\u680F\u300C\u9879\u76EE\u300D\u4E0B\u786E\u5B9E\u6709\u8FD9\u4E2A\u540D\u5B57\uFF08\u62FC\u5199/\u7A7A\u683C\u654F\u611F\uFF09\uFF0C\u6216\u8BE5\u7AD9\u70B9\u4E0D\u652F\u6301\u9879\u76EE`,
+          0
+        );
+      }
+      log("\u5DF2\u5207\u5230\u9879\u76EE", { site: site.id, project: options.project.trim() });
+    }
+  }
+  return askOnCurrentPage(client, site, options);
+}
+async function askOnCurrentPage(client, site, options) {
+  const startedAt = Date.now();
+  const log = options.log ?? (() => void 0);
+  await clearEditor2(client, site.editorSelector);
+  const textOnly = options.textOnly === true;
+  if (!textOnly) {
+    const opened = await client.evaluate(site.openUpload).catch(() => false);
+    if (!opened) throw new WebError(`${site.label}\u9875\u9762\u4E0A\u627E\u4E0D\u5230\u4E0A\u4F20\u5165\u53E3\uFF08\u524D\u7AEF\u53EF\u80FD\u6539\u7248\u4E86\uFF09`, 0);
+    const inputReady = await pollTrue2(client, `!!document.querySelector(${JSON.stringify(site.fileInputSelector)})`, 8e3);
+    if (!inputReady) throw new WebError(`${site.label}\u70B9\u4E86\u4E0A\u4F20\u4F46\u6CA1\u51FA\u73B0\u6587\u4EF6\u8F93\u5165\u6846\uFF08\u524D\u7AEF\u53EF\u80FD\u6539\u7248\u4E86\uFF09`, 0);
+  }
+  const imageFile = textOnly ? "" : writeTempImage(options.base64, options.mime);
+  try {
+    const attached = await setFileInput(client, site.fileInputSelector, imageFile).catch(() => false);
+    if (!attached) throw new WebError(`${site.label}\u585E\u56FE\u5931\u8D25\uFF08file input \u62FF\u4E0D\u5230\u53E5\u67C4\uFF09`, 0);
+    const attachProbe = `(() => {
+      const nodes = document.querySelectorAll('rich-textarea img, [class*="attachment" i], [class*="file-preview" i], [class*="preview" i] img');
+      const text = document.body.innerText || '';
+      const uploading = /\u6B63\u5728\u4E0A\u4F20|\u4E0A\u4F20\u4E2D|Uploading/.test(text);
+      const hinted = /\u89E3\u91CA\u56FE\u7247|\u56FE\u7247\u5DF2\u4E0A\u4F20|Image attached/.test(text);
+      return { uploading, count: nodes.length + (hinted ? 1 : 0) };
+    })()`;
+    const uploadDeadline = Date.now() + 3e4;
+    let attachSeen = false;
+    while (Date.now() < uploadDeadline) {
+      const state = await client.evaluate(attachProbe).catch(() => ({ uploading: false, count: 0 }));
+      if (state.count > 0) attachSeen = true;
+      if (!state.uploading && attachSeen) break;
+      await wait5(400);
+    }
+    if (!attachSeen) log("\u6CA1\u770B\u5230\u9644\u4EF6\u843D\u5730\u8FF9\u8C61\uFF0C\u7EE7\u7EED\uFF08\u4EA4\u7ED9\u56DE\u7B54\u5224\u636E\u8BF4\u8BDD\uFF09", { site: site.id });
+    const typed = await typeInto2(client, site.editorSelector, options.prompt);
+    if (!typed) throw new WebError(`${site.label}\u8F93\u5165\u6846\u62FF\u4E0D\u5230\u7126\u70B9`, 0);
+    const emptyProbe = editorEmptyExpression2(site.editorSelector);
+    let sent = false;
+    if (site.sendSelector) {
+      sent = await clickElement2(client, site.sendSelector).catch(() => false);
+      if (sent) sent = await pollTrue2(client, emptyProbe, 4e3);
+    }
+    if (!sent) {
+      await pressEnter2(client);
+      sent = await pollTrue2(client, emptyProbe, 3e3);
+    }
+    if (!sent) throw new WebError(`${site.label}\u6D88\u606F\u6CA1\u53D1\u51FA\u53BB\uFF08\u8F93\u5165\u6846\u91CC\u8FD8\u7559\u7740\u5B57\uFF09\uFF1A\u524D\u7AEF\u53EF\u80FD\u6539\u7248\uFF0C\u6216\u8FD9\u9897\u8D26\u53F7\u88AB\u9650\u5236\u4E86`, 0);
+    let lastText = "";
+    let stableSince = 0;
+    let truncated = false;
+    const answerDeadline = Date.now() + answerBudgetMs2(options.timeoutMs);
+    while (Date.now() < answerDeadline) {
+      await wait5(500);
+      const answer = await readAnswer(client, site.answerSelectors, options.prompt);
+      const busy = await stillBusy(client, site.busySelectors);
+      if (answer.text !== lastText) {
+        lastText = answer.text;
+        stableSince = Date.now();
+        continue;
+      }
+      if (lastText !== "" && !busy && Date.now() - stableSince > 1200) break;
+    }
+    if (lastText === "") {
+      const shot = path33.join(os6.tmpdir(), `dafeiyu-webvision-${site.id}-${Date.now()}.png`);
+      await client.screenshot(shot);
+      throw new WebError(`${site.label}\u6CA1\u6709\u8FD4\u56DE\u53EF\u8BFB\u7684\u56DE\u7B54\uFF08\u7B49\u4E86 ${Math.round((Date.now() - startedAt) / 1e3)} \u79D2\uFF09\u3002\u622A\u56FE\uFF1A${shot}`, 0);
+    }
+    if (Date.now() >= answerDeadline) truncated = true;
+    log("\u7F51\u9875\u7248\u8BC6\u56FE\u5B8C\u6210", { site: site.id, chars: lastText.length, elapsedMs: Date.now() - startedAt });
+    return { text: lastText, truncated, elapsedMs: Date.now() - startedAt };
+  } finally {
+    try {
+      fs9.unlinkSync(imageFile);
+    } catch {
+    }
+  }
+}
+async function selectProject(client, site, projectName) {
+  if (!site.projectChip || projectName.trim() === "") return false;
+  const chip = `Array.from(document.querySelectorAll('button')).find((b) => (b.innerText || '').trim() === ${JSON.stringify(site.projectChip)})`;
+  if (!await clickExpression(client, chip)) return false;
+  await wait5(900);
+  const item = `Array.from(document.querySelectorAll('div, button, li, [role="menuitem"], [role="option"]'))
+      .filter((el) => (el.innerText || '').trim() === ${JSON.stringify(projectName)})
+      .sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top)[0]`;
+  if (!await clickExpression(client, item)) return false;
+  await wait5(1200);
+  return client.evaluate(`Array.from(document.querySelectorAll('button')).some((b) => (b.innerText || '').trim() === ${JSON.stringify(projectName)})`).catch(() => false);
+}
+async function probeLogin2(client, site) {
+  await client.goto(site.loginUrl);
+  const ready = await pollTrue2(client, `!!document.querySelector(${JSON.stringify(site.editorSelector)})`, 25e3);
+  if (!ready) return { loggedIn: false, url: site.loginUrl };
+  const loggedIn = await isLoggedIn2(client, site);
+  const url2 = await client.evaluate("location.href").catch(() => site.loginUrl);
+  return { loggedIn: !!loggedIn, url: url2 };
+}
+
+// src/websearch/web/image.ts
+import fs10 from "node:fs";
+import path34 from "node:path";
+var wait6 = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+function imageOutDir(dshHome) {
+  return path34.join(dshHome, "storages", "dsh-remote-dafeiyu", "webvision-images");
+}
+async function switchToImageSkill(client, site) {
+  const chipText = site.imageSkillChip;
+  if (!chipText) return "";
+  const direct = await clickExpression(client, `Array.from(document.querySelectorAll('button')).find((b) => (b.innerText || '').trim() === ${JSON.stringify(chipText)})`);
+  if (direct) {
+    await wait6(1200);
+    return "chip";
+  }
+  const menu = await clickExpression(client, `Array.from(document.querySelectorAll('button')).find((b) => (b.innerText || '').trim() === '\u6280\u80FD')`);
+  if (!menu) return "";
+  await wait6(1200);
+  const item = await clickExpression(client, `Array.from(document.querySelectorAll('div, button, li, [role="menuitem"], [role="option"]'))
+    .filter((el) => (el.innerText || '').trim() === ${JSON.stringify(chipText)})
+    .sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top)[0]`);
+  if (!item) return "";
+  await wait6(1200);
+  return "menu";
+}
+async function readGeneratedImages(client, site) {
+  const selectors = (site.imageSelectors ?? ['[data-testid="receive_message"] img']).join(", ");
+  const raw = await client.evaluate(`(() => {
+      const nodes = Array.from(document.querySelectorAll(${JSON.stringify(selectors)}));
+      const seen = new Set();
+      const out = [];
+      for (const img of nodes) {
+        const src = img.currentSrc || img.src || '';
+        if (!src || seen.has(src)) continue;
+        const w = img.naturalWidth || 0;
+        const h = img.naturalHeight || 0;
+        if (w < 200 || h < 200) continue;   // \u5934\u50CF/\u56FE\u6807
+        seen.add(src);
+        out.push({ src, w, h });
+      }
+      return out;
+    })()`).catch(() => []);
+  return Array.isArray(raw) ? raw : [];
+}
+async function fetchImageAsBase64(client, src) {
+  return client.evaluate(`(async () => {
+      const url = ${JSON.stringify(src)};
+      if (url.startsWith('data:')) return url.split(',')[1] || '';
+      const res = await fetch(url, { credentials: 'include' });
+      if (!res.ok) return '';
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    })()`).catch(() => "");
+}
+function extOf(buf) {
+  if (buf.length > 8 && buf[0] === 137 && buf[1] === 80) return "png";
+  if (buf.length > 3 && buf[0] === 255 && buf[1] === 216) return "jpg";
+  if (buf.length > 12 && buf.slice(8, 12).toString() === "WEBP") return "webp";
+  return "bin";
+}
+async function generateImages(client, site, outDir, options) {
+  const startedAt = Date.now();
+  const log = options.log ?? (() => void 0);
+  const prompt = String(options.prompt ?? "").trim();
+  if (prompt === "") throw new WebError("\u751F\u56FE\u9700\u8981\u63D0\u793A\u8BCD\uFF08prompt\uFF09", 0);
+  const via = await switchToImageSkill(client, site);
+  if (via === "") {
+    throw new WebError(
+      `${site.label}\u627E\u4E0D\u5230\u300C\u56FE\u50CF\u751F\u6210\u300D\u5165\u53E3\uFF08\u6280\u80FD chip \u548C\u300C\u6280\u80FD\u300D\u83DC\u5355\u91CC\u90FD\u6CA1\u6709\uFF09\uFF1A\u524D\u7AEF\u53EF\u80FD\u6539\u7248\uFF0C\u6216\u8FD9\u4E2A\u8D26\u53F7\u6CA1\u5F00\u751F\u56FE\u80FD\u529B`,
+      0
+    );
+  }
+  log("\u5DF2\u5207\u5230\u56FE\u50CF\u751F\u6210", { via });
+  await clearEditor2(client, site.editorSelector);
+  if (!await typeInto2(client, site.editorSelector, prompt)) throw new WebError(`${site.label}\u8F93\u5165\u6846\u62FF\u4E0D\u5230\u7126\u70B9`, 0);
+  const emptyProbe = `(() => { const el = document.querySelector(${JSON.stringify(site.editorSelector)}); return el ? (el.innerText || '').trim() === '' : false })()`;
+  let sent = false;
+  if (site.sendSelector) {
+    sent = await clickElement2(client, site.sendSelector).catch(() => false);
+    if (sent) sent = await pollTrue2(client, emptyProbe, 4e3);
+  }
+  if (!sent) {
+    await pressEnter2(client);
+    sent = await pollTrue2(client, emptyProbe, 3e3);
+  }
+  if (!sent) throw new WebError(`${site.label}\u751F\u56FE\u8BF7\u6C42\u6CA1\u53D1\u51FA\u53BB\uFF08\u8F93\u5165\u6846\u91CC\u8FD8\u7559\u7740\u5B57\uFF09`, 0);
+  log("\u751F\u56FE\u8BF7\u6C42\u5DF2\u53D1\u9001\uFF0C\u7B49\u51FA\u56FE", { prompt: prompt.slice(0, 40) });
+  const deadline = Date.now() + Math.max(options.timeoutMs ?? 18e4, 6e4);
+  const want = Math.min(Math.max(options.count ?? 1, 1), 4);
+  let images = [];
+  let lastKey = "";
+  let stableAt = 0;
+  while (Date.now() < deadline) {
+    await wait6(Math.max(200, Math.min(2500, options.settleMs ?? 2500)));
+    images = await readGeneratedImages(client, site);
+    const key = images.map((image) => image.src).join("|");
+    if (key !== lastKey) {
+      lastKey = key;
+      stableAt = Date.now();
+      continue;
+    }
+    if (images.length >= want && Date.now() - stableAt > (options.settleMs ?? 8e3)) break;
+  }
+  if (images.length === 0) {
+    const tail2 = await client.evaluate('(document.body.innerText || "").trim().slice(-300)').catch(() => "");
+    throw new WebError(
+      `${site.label}\u6CA1\u6709\u51FA\u56FE\uFF08\u7B49\u4E86 ${Math.round((Date.now() - startedAt) / 1e3)} \u79D2\uFF09\u3002\u9875\u9762\u5C3E\u90E8\uFF1A${String(tail2).replace(/\s+/g, " ").slice(0, 200)}`,
+      0
+    );
+  }
+  fs10.mkdirSync(outDir, { recursive: true });
+  const files = [];
+  let index = 0;
+  for (const image of images.slice(0, want)) {
+    index += 1;
+    const base643 = await fetchImageAsBase64(client, image.src);
+    if (base643 === "") {
+      log("\u4E0B\u8F7D\u5931\u8D25\uFF08\u53EF\u80FD\u662F\u7B7E\u540D URL \u8FC7\u671F\uFF09", { index, src: image.src.slice(0, 80) });
+      continue;
+    }
+    const buf = Buffer.from(base643, "base64");
+    if (buf.length === 0) continue;
+    const file2 = path34.join(outDir, `web-image-${Date.now()}-${index}.${extOf(buf)}`);
+    fs10.writeFileSync(file2, buf);
+    files.push(file2);
+    log("\u5DF2\u4FDD\u5B58\u751F\u6210\u56FE", { index, file: file2, kb: Math.round(buf.length / 1024), w: image.w, h: image.h });
+  }
+  if (files.length === 0) {
+    throw new WebError(`${site.label}\u51FA\u4E86 ${images.length} \u5F20\u56FE\u4F46\u4E00\u5F20\u90FD\u6CA1\u4E0B\u8F7D\u4E0B\u6765\uFF08\u7B7E\u540D URL \u53EF\u80FD\u5DF2\u8FC7\u671F\uFF09\uFF0C\u53EF\u91CD\u8BD5\u4E00\u6B21`, 0);
+  }
+  return { files, elapsedMs: Date.now() - startedAt, via };
+}
+
+// src/websearch/web/index.ts
+function webProfileDir(dshHome, site) {
+  return path35.join(dshHome, "storages", "dsh-remote-dafeiyu", "webvision", site);
+}
+var runtimes = /* @__PURE__ */ new Map();
+var MAX_QUEUE2 = 2;
+function runtimeOf(site) {
+  let runtime = runtimes.get(site);
+  if (!runtime) {
+    runtime = { chain: Promise.resolve(), pending: 0, lastUsed: 0 };
+    runtimes.set(site, runtime);
+  }
+  return runtime;
+}
+function scheduleIdleClose(site, options) {
+  const runtime = runtimeOf(site);
+  if (runtime.idleTimer) clearTimeout(runtime.idleTimer);
+  const idleMs = options.idleMs ?? 5 * 6e4;
+  runtime.idleTimer = setTimeout(() => {
+    void closeSite(site, options.log);
+  }, idleMs);
+  runtime.idleTimer.unref?.();
+}
+async function closeSite(site, log) {
+  const runtime = runtimes.get(site);
+  if (!runtime) return;
+  if (runtime.idleTimer) {
+    clearTimeout(runtime.idleTimer);
+    runtime.idleTimer = void 0;
+  }
+  const client = runtime.client;
+  runtime.client = void 0;
+  if (client) {
+    log?.("\u5173\u95ED\u7F51\u9875\u7248\u6D4F\u89C8\u5668", { site });
+    await client.close().catch(() => void 0);
+  }
+}
+async function closeAll(log) {
+  for (const site of runtimes.keys()) await closeSite(site, log);
+}
+async function ensureBrowser(site, options, headless) {
+  const runtime = runtimeOf(site);
+  if (runtime.client) {
+    runtime.lastUsed = Date.now();
+    return runtime.client;
+  }
+  const profileDir = webProfileDir(options.dshHome, site);
+  fs11.mkdirSync(profileDir, { recursive: true });
+  const client = await launchCdpBrowser({
+    profileDir,
+    headless,
+    log: options.log
+  });
+  runtime.client = client;
+  runtime.headless = headless;
+  runtime.lastUsed = Date.now();
+  return client;
+}
+async function askViaWeb(site, input2, options) {
+  const runtime = runtimeOf(site);
+  if (runtime.pending >= MAX_QUEUE2) {
+    throw new WebError(`${SITES[site].label}\u8FD8\u5728\u5904\u7406\u4E0A\u4E00\u4E2A\u8BF7\u6C42\uFF08\u7F51\u9875\u7248\u4E00\u6B21\u53EA\u80FD\u8DD1\u4E00\u4E2A\uFF09\uFF0C\u7B49\u5B83\u7B54\u5B8C\u518D\u8BD5`, 429);
+  }
+  runtime.pending += 1;
+  const gap = Math.max(0, (options.minGapMs ?? 5e3) - (Date.now() - runtime.lastUsed));
+  const task = runtime.chain.catch(() => void 0).then(async () => {
+    if (gap > 0) await new Promise((resolve) => setTimeout(resolve, gap));
+    const client = await ensureBrowser(site, options, options.headless !== false);
+    try {
+      return await askSite(client, SITES[site], {
+        textOnly: true,
+        base64: "",
+        mime: "image/png",
+        prompt: input2.prompt,
+        timeoutMs: input2.timeoutMs,
+        project: options.project,
+        log: options.log
+      });
+    } finally {
+      runtime.lastUsed = Date.now();
+      scheduleIdleClose(site, options);
+    }
+  }).finally(() => {
+    runtime.pending = Math.max(0, runtime.pending - 1);
+  });
+  runtime.chain = task.catch(() => void 0);
+  return task;
+}
+async function runLoginSession(client, site, options = {}) {
+  const startedAt = Date.now();
+  const deadline = Date.now() + (options.waitMs ?? 18e4);
+  await client.goto(SITES[site].loginUrl);
+  await client.bringToFront();
+  options.log?.("\u767B\u5F55\u7A97\u53E3\u5DF2\u5F39\u51FA\u5E76\u7F6E\u9876", { site });
+  const ready = await pollTrue2(client, `!!document.querySelector(${JSON.stringify(SITES[site].editorSelector)})`, 25e3);
+  let loggedIn = false;
+  if (ready) {
+    let streak = 0;
+    while (Date.now() < deadline) {
+      const now = await isLoggedIn2(client, SITES[site]);
+      streak = now ? streak + 1 : 0;
+      if (streak >= 2) {
+        loggedIn = true;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2e3));
+    }
+  } else {
+    options.log?.("\u767B\u5F55\u7A97\u53E3\u91CC\u9875\u9762\u6CA1\u6E32\u67D3\u51FA\u6765\uFF08\u627E\u4E0D\u5230\u8F93\u5165\u6846\uFF09\uFF0C\u7EE7\u7EED\u7B49", { site });
+  }
+  await client.bringToFront().catch(() => void 0);
+  return { loggedIn, waitedMs: Date.now() - startedAt };
+}
+async function loginSite(site, options) {
+  const runtime = runtimeOf(site);
+  const alreadyBusy = runtime.client !== void 0 || runtime.pending > 0;
+  if (alreadyBusy) await closeSite(site, options.log);
+  const client = await ensureBrowser(site, options, false);
+  try {
+    const result2 = await runLoginSession(client, site, { waitMs: options.waitMs, log: options.log });
+    runtime.lastUsed = Date.now();
+    scheduleIdleClose(site, { ...options, idleMs: 12e4 });
+    return result2;
+  } catch (error62) {
+    await closeSite(site, options.log);
+    throw error62;
+  }
+}
+async function generateImageViaWeb(site, input2, options) {
+  const runtime = runtimeOf(site);
+  if (runtime.pending >= MAX_QUEUE2) {
+    throw new WebError(`${SITES[site].label}\u8FD8\u5728\u5904\u7406\u4E0A\u4E00\u4E2A\u8BF7\u6C42\uFF08\u7F51\u9875\u7248\u4E00\u6B21\u53EA\u80FD\u8DD1\u4E00\u4E2A\uFF09\uFF0C\u7B49\u5B83\u8DD1\u5B8C\u518D\u8BD5`, 429);
+  }
+  runtime.pending += 1;
+  const gap = Math.max(0, (options.minGapMs ?? 5e3) - (Date.now() - runtime.lastUsed));
+  const task = runtime.chain.catch(() => void 0).then(async () => {
+    if (gap > 0) await new Promise((resolve) => setTimeout(resolve, gap));
+    const client = await ensureBrowser(site, options, options.headless !== false);
+    try {
+      await client.goto(SITES[site].loginUrl);
+      const ready = await pollTrue2(client, `!!document.querySelector(${JSON.stringify(SITES[site].editorSelector)})`, 25e3);
+      if (!ready) throw new WebError(`${SITES[site].label}\u9875\u9762\u6CA1\u52A0\u8F7D\u51FA\u6765\uFF08\u627E\u4E0D\u5230\u8F93\u5165\u6846\uFF09`, 0);
+      const loggedIn = await isLoggedIn2(client, SITES[site]);
+      if (!loggedIn) {
+        throw new WebError(
+          `${SITES[site].label}\u6CA1\u6709\u767B\u5F55\uFF1A\u5148\u5728\u8BBE\u7F6E\u9875\u300C\u7F51\u9875\u7248\uFF08\u514D key\uFF09\u300D\u91CC\u70B9\u300C\u767B\u5F55 ${SITES[site].label}\u300D\u767B\u4E00\u6B21`,
+          401
+        );
+      }
+      return await generateImages(client, SITES[site], imageOutDir(options.dshHome), {
+        prompt: input2.prompt,
+        count: input2.count,
+        timeoutMs: input2.timeoutMs,
+        settleMs: input2.settleMs,
+        log: options.log
+      });
+    } finally {
+      runtime.lastUsed = Date.now();
+      scheduleIdleClose(site, options);
+    }
+  }).finally(() => {
+    runtime.pending = Math.max(0, runtime.pending - 1);
+  });
+  runtime.chain = task.catch(() => void 0);
+  return task;
+}
+async function webStatus(site, options) {
+  const profileDir = webProfileDir(options.dshHome, site);
+  const base = { site, label: SITES[site].label, profileDir, profileExists: fs11.existsSync(profileDir) };
+  try {
+    const client = await ensureBrowser(site, options, true);
+    const probe = await probeLogin2(client, SITES[site]);
+    const runtime = runtimeOf(site);
+    if (runtime.headless === true) await closeSite(site, options.log);
+    else scheduleIdleClose(site, options);
+    return { ...base, loggedIn: probe.loggedIn, url: probe.url };
+  } catch (error62) {
+    return { ...base, loggedIn: false, error: String(error62?.message ?? error62) };
+  }
+}
+
+// src/websearch/web/routes.ts
+var WEBSEARCH_WEB_STATUS_ROUTE = "/api/dsh-remote-dafeiyu/websearch/web/status";
+var WEBSEARCH_WEB_LOGIN_ROUTE = "/api/dsh-remote-dafeiyu/websearch/web/login";
+var WEBSEARCH_WEB_ASK_ROUTE = "/api/dsh-remote-dafeiyu/websearch/web/ask";
+var statusCache = /* @__PURE__ */ new Map();
+var STATUS_TTL_MS = 6e4;
+var WEB_SITES = ["doubao", "gemini"];
+function parseWebSite(value) {
+  return typeof value === "string" && WEB_SITES.includes(value) ? value : void 0;
+}
+var MAX_BODY_BYTES3 = 256 * 1024;
+function json9(response, status, body) {
+  const payload = JSON.stringify(body);
+  response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
+  response.end(payload);
+}
+function rejected5(request) {
+  if (!hostIsLoopback(request.headers.host)) return "host-not-loopback";
+  if (!originIsLoopbackOrAbsent(request.headers.origin)) return "origin-not-trusted";
+  return void 0;
+}
+function readBody4(request) {
+  return new Promise((resolve) => {
+    const chunks = [];
+    let size = 0;
+    let done = false;
+    const finish = (value) => {
+      if (done) return;
+      done = true;
+      resolve(value);
+    };
+    request.on("data", (chunk) => {
+      size += chunk.byteLength;
+      if (size > MAX_BODY_BYTES3) {
+        finish({ ok: false, status: 413, error: "\u8BF7\u6C42\u4F53\u592A\u5927" });
+        return;
+      }
+      chunks.push(chunk);
+    });
+    request.on("end", () => finish({ ok: true, text: Buffer.concat(chunks).toString("utf8") }));
+    request.on("error", () => finish({ ok: false, status: 400, error: "\u8BFB\u8BF7\u6C42\u4F53\u5931\u8D25" }));
+  });
+}
+function websearchWebStatusHandler(deps) {
+  return async (request, response) => {
+    applyCors(request, response);
+    if (preflight(request, response)) return;
+    const denied3 = rejected5(request);
+    if (denied3) {
+      json9(response, 403, { ok: false, error: denied3 });
+      return;
+    }
+    if (request.method !== "GET" && request.method !== "POST") {
+      json9(response, 405, { ok: false, error: "\u53EA\u652F\u6301 GET / POST" });
+      return;
+    }
+    const url2 = new URL(request.url ?? "/", "http://127.0.0.1");
+    const raw = (url2.searchParams.get("site") ?? "both").toLowerCase();
+    const fresh = url2.searchParams.get("fresh") === "1";
+    const sites = raw === "both" ? [...WEB_SITES] : (() => {
+      const one = parseWebSite(raw);
+      return one ? [one] : [];
+    })();
+    if (sites.length === 0) {
+      json9(response, 400, { ok: false, error: `site \u53EA\u80FD\u662F ${WEB_SITES.join(" / ")} / both` });
+      return;
+    }
+    const results = [];
+    for (const site of sites) {
+      const cached2 = statusCache.get(site);
+      if (!fresh && cached2 && Date.now() - cached2.at < STATUS_TTL_MS) {
+        results.push({ ...cached2.value, cached: true });
+        continue;
+      }
+      try {
+        const value = await deps.webStatus(site);
+        statusCache.set(site, { at: Date.now(), value });
+        results.push({ ...value, cached: false });
+      } catch (error62) {
+        results.push({ site, label: site, loggedIn: false, error: String(error62?.message ?? error62) });
+      }
+    }
+    json9(response, 200, { ok: true, sites: results });
+  };
+}
+function websearchWebLoginHandler(deps) {
+  return async (request, response) => {
+    applyCors(request, response);
+    if (preflight(request, response)) return;
+    const denied3 = rejected5(request);
+    if (denied3) {
+      json9(response, 403, { ok: false, error: denied3 });
+      return;
+    }
+    if (request.method !== "POST") {
+      json9(response, 405, { ok: false, error: "\u53EA\u652F\u6301 POST" });
+      return;
+    }
+    const body = await readBody4(request);
+    if (!body.ok) {
+      json9(response, body.status, { ok: false, error: body.error });
+      return;
+    }
+    let parsed = {};
+    try {
+      parsed = body.text === "" ? {} : JSON.parse(body.text);
+    } catch {
+      json9(response, 400, { ok: false, error: "\u8BF7\u6C42\u4F53\u4E0D\u662F\u5408\u6CD5 JSON" });
+      return;
+    }
+    const site = parseWebSite(parsed.site);
+    if (!site) {
+      json9(response, 400, { ok: false, error: `site \u5FC5\u987B\u662F ${WEB_SITES.join(" / ")}` });
+      return;
+    }
+    const waitMs = typeof parsed.waitMs === "number" && Number.isFinite(parsed.waitMs) ? Math.min(Math.max(Math.round(parsed.waitMs), 3e4), 3e5) : 15e4;
+    try {
+      deps.log("\u6253\u5F00\u7F51\u9875\u7248\u767B\u5F55\u7A97\u53E3", { site, waitMs });
+      const result2 = await deps.webLogin(site, waitMs);
+      statusCache.delete(site);
+      deps.log("\u7F51\u9875\u7248\u767B\u5F55\u7ED3\u679C", { site, loggedIn: result2.loggedIn });
+      json9(response, 200, { ok: true, site, ...result2 });
+    } catch (error62) {
+      json9(response, 500, { ok: false, site, error: String(error62?.message ?? error62) });
+    }
+  };
+}
+function websearchWebAskHandler(deps) {
+  return async (request, response) => {
+    applyCors(request, response);
+    if (preflight(request, response)) return;
+    const denied3 = rejected5(request);
+    if (denied3) {
+      json9(response, 403, { ok: false, error: denied3 });
+      return;
+    }
+    if (request.method !== "POST") {
+      json9(response, 405, { ok: false, error: "\u53EA\u652F\u6301 POST" });
+      return;
+    }
+    const body = await readBody4(request);
+    if (!body.ok) {
+      json9(response, body.status, { ok: false, error: body.error });
+      return;
+    }
+    let parsed = {};
+    try {
+      const j = body.text === "" ? {} : JSON.parse(body.text);
+      if (j !== null && typeof j === "object") parsed = j;
+    } catch {
+      json9(response, 400, { ok: false, error: "body \u4E0D\u662F\u5408\u6CD5 JSON" });
+      return;
+    }
+    const prompt = String(parsed.prompt ?? "").trim();
+    if (prompt === "") {
+      json9(response, 400, { ok: false, error: "\u7F3A prompt" });
+      return;
+    }
+    const rawSite = String(parsed.site ?? "doubao").toLowerCase();
+    const site = parseWebSite(rawSite);
+    if (!site) {
+      json9(response, 400, { ok: false, error: "site \u53EA\u80FD\u662F " + WEB_SITES.join(" / ") });
+      return;
+    }
+    const timeoutMs = Number.isFinite(Number(parsed.timeoutMs)) ? Number(parsed.timeoutMs) : 18e4;
+    try {
+      const result2 = await deps.webAsk(site, { prompt, timeoutMs });
+      json9(response, 200, { ok: true, site, ...result2 });
+    } catch (error62) {
+      const message = String(error62?.message ?? error62);
+      json9(response, 502, { ok: false, site, error: message.slice(0, 600) });
+    }
+  };
+}
+
+// src/websearch/web/tools.ts
+var OUT6 = {
+  schema: { type: "string" },
+  render: (_args, value) => [{ type: "text", text: String(value) }]
+};
+function asRecord3(args) {
+  return args !== null && typeof args === "object" ? args : {};
+}
+function ignoredKeys(args, known) {
+  return Object.keys(args ?? {}).filter((key) => !known.includes(key));
+}
+function buildWebAiTools(deps) {
+  return [
+    {
+      name: "web_ai_status",
+      description: '\u67E5\u300C\u7F51\u9875\u7248\uFF08\u514D key\uFF09\u300D\u7684\u767B\u5F55\u6001\uFF1A\u8C46\u5305 / Gemini \u662F\u5426\u5DF2\u767B\u5F55\u3002\u8C46\u5305\u767B\u5F55\u6001\u7528\u4E8E `web_search_fy(engine="doubao")` \u4E0E\u7F51\u9875\u7248\u7EAF\u6587\u672C\u95EE\u7B54\uFF1BGemini \u7528\u4E8E\u7F51\u9875\u7248\u7EAF\u6587\u672C\u95EE\u7B54\u3002web_search_fy \u7684 doubao \u6863\u62A5\u300C\u6CA1\u6709\u767B\u5F55\u300D\u6216\u60F3\u786E\u8BA4\u5F00\u7BB1\u72B6\u6001\u65F6\u5148\u8C03\u5B83\uFF1Bsite \u4E0D\u7ED9\u9ED8\u8BA4\u67E5\u4E24\u4E2A\uFF1B\u4F1A\u8D77\u4E00\u6B21\u65E0\u5934\u6D4F\u89C8\u5668\uFF083~8 \u79D2\uFF09\u3002',
+      parameters: {
+        type: "object",
+        properties: {
+          site: { type: "string", enum: ["doubao", "gemini", "both"], description: "\u8981\u67E5\u54EA\u4E2A\u7AD9\u70B9\uFF0C\u9ED8\u8BA4 both" }
+        }
+      },
+      output: OUT6,
+      timeoutMs: 9e4,
+      async execute(args) {
+        const input2 = asRecord3(args);
+        const raw = typeof input2.site === "string" ? input2.site : "both";
+        const sites = raw === "both" ? ["doubao", "gemini"] : raw === "doubao" || raw === "gemini" ? [raw] : [];
+        if (sites.length === 0) throw new Error("site \u53EA\u80FD\u662F doubao / gemini / both");
+        const rows = [];
+        for (const site of sites) {
+          try {
+            rows.push(await deps.webStatus(site));
+          } catch (error62) {
+            rows.push({ site, label: site === "gemini" ? "Gemini" : "\u8C46\u5305", loggedIn: false, error: String(error62?.message ?? error62) });
+          }
+        }
+        const ignored = ignoredKeys(input2, ["site"]);
+        const summary2 = rows.map((row) => `${row.label ?? row.site}\uFF1A${row.loggedIn === true ? "\u5DF2\u767B\u5F55" : `\u672A\u767B\u5F55${row.error ? `\uFF08${String(row.error)}\uFF09` : ""}`}`).join("\uFF1B");
+        return ignored.length === 0 ? `${summary2}
+${JSON.stringify(rows)}` : `${summary2}
+${JSON.stringify(rows)}
+\uFF08\u5FFD\u7565\u672A\u77E5\u53C2\u6570\uFF1A${ignored.join(", ")}\uFF09`;
+      }
+    },
+    {
+      name: "web_ai_login",
+      description: "\u5728\u7528\u6237\u673A\u5668\u4E0A**\u5F39\u51FA\u4E00\u4E2A\u6709\u5934\u6D4F\u89C8\u5668\u7A97\u53E3**\uFF0C\u8BA9\u7528\u6237\u767B\u5F55\u7F51\u9875\u7248\u8C46\u5305 / Gemini\u3002\u53EA\u5728\u786E\u8BA4\u672A\u767B\u5F55\u3001\u4E14\u7528\u6237\u4EBA\u5C31\u5728\u7535\u8111\u524D\u65F6\u8C03\u7528\uFF08\u7A97\u53E3\u4F1A\u62A2\u7126\u70B9\uFF09\uFF1B\u6700\u591A\u7B49 150 \u79D2\u3002\u767B\u5F55\u6001\u5B58\u5728\u672C\u673A profile \u91CC\uFF0C\u4E4B\u540E\u957F\u671F\u6709\u6548\u3002\u522B\u8FDE\u7740\u91CD\u8BD5\u2014\u2014\u7528\u6237\u6CA1\u767B\u5B8C\u91CD\u8BD5\u4E5F\u662F\u767D\u7B49\u3002\u4E5F\u53EF\u4EE5\u8BA9\u7528\u6237\u81EA\u5DF1\u53BB\u8BBE\u7F6E\u9875\u300C\u80A5\u9C7C\u641C\u7D22\u300D\u2192\u300C\u7F51\u9875\u7248\uFF08\u514D key\uFF09\u300D\u91CC\u70B9\u767B\u5F55\u3002",
+      parameters: {
+        type: "object",
+        properties: {
+          site: { type: "string", enum: ["doubao", "gemini"], description: "\u8981\u767B\u5F55\u54EA\u4E2A\u7AD9\u70B9" }
+        },
+        required: ["site"]
+      },
+      output: OUT6,
+      timeoutMs: 24e4,
+      async execute(args) {
+        const input2 = asRecord3(args);
+        const site = input2.site === "doubao" || input2.site === "gemini" ? input2.site : void 0;
+        if (!site) throw new Error("site \u53EA\u80FD\u662F doubao / gemini");
+        const result2 = await deps.webLogin(site, 15e4);
+        const ignored = ignoredKeys(input2, ["site"]);
+        const label = site === "gemini" ? "Gemini" : "\u8C46\u5305";
+        const body = result2.loggedIn ? `\u5DF2\u767B\u5F55 ${label}\uFF08\u767B\u5F55\u6001\u5DF2\u7559\u5728\u672C\u673A\uFF0C\u4EE5\u540E\u4E0D\u7528\u518D\u767B\uFF09` : `\u6CA1\u5728 ${Math.round(result2.waitedMs / 1e3)} \u79D2\u5185\u7B49\u5230 ${label} \u7684\u767B\u5F55\u6001\uFF1B\u53EF\u4EE5\u5728\u5F39\u51FA\u7684\u7A97\u53E3\u91CC\u518D\u767B\u4E00\u6B21\uFF0C\u6216\u7A0D\u540E\u8C03\u7528 web_ai_status \u590D\u67E5`;
+        return ignored.length === 0 ? body : `${body}
+\uFF08\u5FFD\u7565\u672A\u77E5\u53C2\u6570\uFF1A${ignored.join(", ")}\uFF09`;
+      }
+    },
+    {
+      name: "web_image_gen",
+      description: "\u7528**\u672C\u673A\u6D4F\u89C8\u5668\u91CC\u5DF2\u767B\u5F55\u7684\u7F51\u9875\u7248\u8C46\u5305**\u751F\u6210\u56FE\u7247\uFF08\u767D\u5AD6\uFF0C\u4E0D\u82B1 API key\uFF09\uFF1A\u5207\u5230\u300C\u56FE\u50CF\u751F\u6210\u300D\u2192 \u53D1\u63D0\u793A\u8BCD \u2192 \u628A\u51FA\u7684\u56FE\u4E0B\u8F7D\u5230\u672C\u5730\u3002prompt \u662F\u753B\u9762\u63CF\u8FF0\uFF08\u4E2D\u6587/\u82F1\u6587\u90FD\u884C\uFF0C\u8D8A\u5177\u4F53\u8D8A\u597D\uFF1A\u4E3B\u4F53\u3001\u98CE\u683C\u3001\u6784\u56FE\u3001\u80CC\u666F\u3001\u662F\u5426\u8981\u6587\u5B57\uFF09\uFF1Bcount \u60F3\u8981\u51E0\u5F20\uFF08\u9ED8\u8BA4 1\uFF0C\u4E0A\u9650 4\uFF09\uFF1B\u8FD4\u56DE\u672C\u5730\u6587\u4EF6\u7EDD\u5BF9\u8DEF\u5F84\uFF0C\u7528 ![\u63CF\u8FF0](\u8DEF\u5F84) \u6216 [\u63CF\u8FF0](\u8DEF\u5F84) \u5C55\u793A\u7ED9\u7528\u6237\u3002\u5355\u6B21 20~90 \u79D2\uFF1B\u6CA1\u767B\u5F55\u4F1A\u62A5\u300C\u6CA1\u6709\u767B\u5F55\u300D\uFF0C\u5148\u7528 web_ai_status / web_ai_login \u5904\u7406\u3002\u6CE8\u610F\uFF1A\u8FD9\u662F**\u751F\u56FE**\uFF0C\u4E0D\u662F\u8BC6\u56FE\u3002",
+      parameters: {
+        type: "object",
+        properties: {
+          prompt: { type: "string", description: "\u753B\u9762\u63CF\u8FF0\uFF08\u4E3B\u4F53 + \u98CE\u683C + \u80CC\u666F\uFF0C\u8D8A\u5177\u4F53\u8D8A\u51C6\uFF09" },
+          count: { type: "number", description: "\u60F3\u8981\u51E0\u5F20\uFF0C\u9ED8\u8BA4 1\uFF0C\u6700\u591A 4" }
+        },
+        required: ["prompt"]
+      },
+      output: OUT6,
+      timeoutMs: 24e4,
+      async execute(args) {
+        const input2 = asRecord3(args);
+        const prompt = typeof input2.prompt === "string" ? input2.prompt.trim() : "";
+        if (prompt === "") throw new Error("\u751F\u56FE\u9700\u8981\u63D0\u793A\u8BCD\uFF08prompt\uFF09");
+        const count = typeof input2.count === "number" && Number.isFinite(input2.count) ? Math.round(input2.count) : 1;
+        const result2 = await deps.generateImage(prompt, count);
+        const ignored = ignoredKeys(input2, ["prompt", "count"]);
+        const list2 = result2.files.map((file2, index) => `${index + 1}. ${file2}`);
+        const body = [`\u5DF2\u751F\u6210 ${result2.files.length} \u5F20\uFF08\u8017\u65F6 ${(result2.elapsedMs / 1e3).toFixed(1)} \u79D2\uFF0C\u5165\u53E3\uFF1A${result2.via}\uFF09\uFF1A`, ...list2].join("\n");
+        return ignored.length === 0 ? body : `${body}
+\uFF08\u5FFD\u7565\u672A\u77E5\u53C2\u6570\uFF1A${ignored.join(", ")}\uFF09`;
+      }
+    }
+  ];
+}
+
 // src/websearch/start.ts
 function startWebsearch(ctx, input2) {
   const probe = {};
-  const skillDir = path33.join(input2.packageRoot, "assets", "skills", "dafeiyu-websearch");
+  const skillDir = path36.join(input2.packageRoot, "assets", "skills", "dafeiyu-websearch");
   const configFile2 = input2.userConfigFile ?? resolveUserConfigFile(DEFAULT_CONFIG.statusFile);
   const now = input2.now ?? (() => Date.now());
   let toolsRegistered = false;
@@ -48626,7 +49889,7 @@ function startWebsearch(ctx, input2) {
     try {
       webAi = createWebAiService({
         log: input2.log,
-        profileRoot: path33.join(home, "storages", "dsh-remote-dafeiyu", "webvision")
+        profileRoot: path36.join(home, "storages", "dsh-remote-dafeiyu", "webvision")
       });
       probe.webai = "ready";
       return webAi;
@@ -48642,6 +49905,22 @@ function startWebsearch(ctx, input2) {
     search: (query, options) => ensureWebAi().search(query, options)
   };
   probe.webai = "lazy\uFF08\u7B2C\u4E00\u6B21 engine=doubao \u624D\u8D77\u6D4F\u89C8\u5668\uFF09";
+  const webHome = String(input2.dshHome ?? "").trim();
+  const needWebHome = () => {
+    if (webHome === "") throw new Error("\u7F51\u9875\u7248\uFF08\u514D key\uFF09\u4E0D\u53EF\u7528\uFF1A\u6CA1\u6709\u62FF\u5230 dshHome");
+    return webHome;
+  };
+  const webRouteDeps = {
+    webStatus: (site) => webStatus(site, { dshHome: needWebHome(), headless: true, log: input2.log }),
+    webAsk: (site, askInput) => askViaWeb(site, askInput, { dshHome: needWebHome(), headless: true, log: input2.log }),
+    webLogin: (site, waitMs) => loginSite(site, { dshHome: needWebHome(), headless: false, waitMs, log: input2.log }),
+    log: input2.log
+  };
+  const webToolsDeps = {
+    webStatus: webRouteDeps.webStatus,
+    webLogin: webRouteDeps.webLogin,
+    generateImage: (prompt, count) => generateImageViaWeb("doubao", { prompt, count, timeoutMs: 6e4 }, { dshHome: needWebHome(), headless: true, log: input2.log })
+  };
   const toolDeps = {
     guideBody: () => readWebsearchSkillBody(skillDir),
     log: input2.log,
@@ -48657,7 +49936,7 @@ function startWebsearch(ctx, input2) {
       return false;
     }
     try {
-      const definitions = [...buildWebsearchTools(toolDeps), ...buildExtraTools()];
+      const definitions = [...buildWebsearchTools(toolDeps), ...buildExtraTools(), ...buildWebAiTools(webToolsDeps)];
       for (const definition of definitions) host.register(definition);
       toolsRegistered = true;
       probe.tools = via + ":" + definitions.length;
@@ -48728,7 +50007,12 @@ function startWebsearch(ctx, input2) {
     if (routesOn || stopped || !web) return;
     routesOn = true;
     try {
-      for (const route of websearchHandlers(routeDeps)) {
+      const webRouteHandlers = [
+        { path: WEBSEARCH_WEB_STATUS_ROUTE, handler: websearchWebStatusHandler(webRouteDeps) },
+        { path: WEBSEARCH_WEB_LOGIN_ROUTE, handler: websearchWebLoginHandler(webRouteDeps) },
+        { path: WEBSEARCH_WEB_ASK_ROUTE, handler: websearchWebAskHandler(webRouteDeps) }
+      ];
+      for (const route of [...websearchHandlers(routeDeps), ...webRouteHandlers]) {
         disposers.push(web.register(browserRoute({ kind: "exact", path: route.path, handler: route.handler })));
       }
       probe.routes = "registered";
@@ -48817,6 +50101,10 @@ function startWebsearch(ctx, input2) {
         webAi?.stop();
       } catch {
       }
+      try {
+        void closeAll(input2.log).catch(() => void 0);
+      } catch {
+      }
       for (const dispose of disposers.splice(0)) {
         try {
           dispose();
@@ -48828,8 +50116,8 @@ function startWebsearch(ctx, input2) {
 }
 
 // src/request/start.ts
-import { existsSync as existsSync7, mkdirSync as mkdirSync12, readFileSync as readFileSync12, writeFileSync as writeFileSync9 } from "node:fs";
-import path36 from "node:path";
+import { existsSync as existsSync8, mkdirSync as mkdirSync13, readFileSync as readFileSync12, writeFileSync as writeFileSync9 } from "node:fs";
+import path39 from "node:path";
 
 // src/request/merge.ts
 var CONFLICT_PRIORITY = [
@@ -49178,8 +50466,8 @@ function checkResearch(raw) {
 }
 
 // src/request/store.ts
-import { mkdirSync as mkdirSync11, readFileSync as readFileSync10, writeFileSync as writeFileSync8 } from "node:fs";
-import path34 from "node:path";
+import { mkdirSync as mkdirSync12, readFileSync as readFileSync10, writeFileSync as writeFileSync8 } from "node:fs";
+import path37 from "node:path";
 var DEFAULT_REQUEST_CONFIG = {
   executor: "agent",
   model: "",
@@ -49216,7 +50504,7 @@ function normalizeRequestConfig(input2) {
   };
 }
 function requestConfigFile(dshHome) {
-  return path34.join(dshHome, "storages", "dsh-remote-dafeiyu", "request-config.json");
+  return path37.join(dshHome, "storages", "dsh-remote-dafeiyu", "request-config.json");
 }
 function loadRequestConfig(file2) {
   try {
@@ -49226,16 +50514,16 @@ function loadRequestConfig(file2) {
   }
 }
 function saveRequestConfig(file2, config2) {
-  mkdirSync11(path34.dirname(file2), { recursive: true });
+  mkdirSync12(path37.dirname(file2), { recursive: true });
   writeFileSync8(file2, JSON.stringify(config2, null, 2) + "\n", "utf8");
 }
 
 // src/request/tools.ts
-var OUT6 = {
+var OUT7 = {
   schema: { type: "string" },
   render: (_args, value) => [{ type: "text", text: String(value) }]
 };
-function asRecord3(value) {
+function asRecord4(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
 function asString3(value) {
@@ -49277,7 +50565,7 @@ function subagentTask(requirement, refs, remembered) {
   return { label: "\u5199\u9700\u6C42\u4E66\uFF1A" + requirement.trim().slice(0, 20), prompt: lines.join("\n") };
 }
 function answerMap(value) {
-  const input2 = asRecord3(value);
+  const input2 = asRecord4(value);
   const out = {};
   for (const [key, raw] of Object.entries(input2)) {
     const text2 = asString3(raw).trim();
@@ -49450,10 +50738,10 @@ function buildRequestTools(deps) {
         },
         required: ["requirement"]
       },
-      output: OUT6,
+      output: OUT7,
       timeoutMs: 18e4,
       async execute(args, exec) {
-        const input2 = asRecord3(args);
+        const input2 = asRecord4(args);
         const requirement = asString3(input2.requirement).trim();
         if (requirement === "") throw new Error("requirement \u4E0D\u80FD\u4E3A\u7A7A\uFF1A\u8981\u7528\u6237\u539F\u8BDD\uFF0C\u522B\u81EA\u5DF1\u6982\u62EC");
         const refs = stringList(input2.refs);
@@ -49482,7 +50770,7 @@ function buildRequestTools(deps) {
           }
           return runPlan(requirement, refs, depth, stringList(input2.queries), refsPreview);
         }
-        const sections = asRecord3(input2.sections);
+        const sections = asRecord4(input2.sections);
         if (Object.keys(sections).length === 0) {
           const executor = deps.readConfig?.().executor;
           if (executor === "subagent" && deps.spawnSubagent !== void 0) {
@@ -49548,7 +50836,7 @@ function buildRequestTools(deps) {
       name: "request_guide",
       description: "\u8FD4\u56DE\u300C\u80A5\u9C7C\u5199\u9700\u6C42\u300D\u5B8C\u6574\u65B9\u6CD5\u8BBA\uFF08\u4E0E skill dafeiyu-request \u540C\u4E00\u4EFD\u6B63\u6587\uFF09\uFF1A\u56DB\u6BB5\u7EC6\u5219\u3001\u4E5D\u8282\u6A21\u677F\u3001\u6BB5\u95F8\u4E0E\u81EA\u68C0\u3001\u5931\u8D25\u6A21\u5F0F\u3001early-stop\u3002",
       parameters: { type: "object", properties: {} },
-      output: OUT6,
+      output: OUT7,
       timeoutMs: 15e3,
       async execute() {
         return deps.skillBody();
@@ -49559,7 +50847,7 @@ function buildRequestTools(deps) {
 
 // src/request/skill.ts
 import { readFileSync as readFileSync11 } from "node:fs";
-import path35 from "node:path";
+import path38 from "node:path";
 var SKILL_DIR_NAME = "dafeiyu-request";
 var FALLBACK = [
   "# \u80A5\u9C7C\u5199\u9700\u6C42",
@@ -49570,7 +50858,7 @@ var FALLBACK = [
 ].join("\n");
 function readRequestSkillBody(packageRoot2) {
   try {
-    const file2 = path35.join(packageRoot2, "assets", "skills", SKILL_DIR_NAME, "SKILL.md");
+    const file2 = path38.join(packageRoot2, "assets", "skills", SKILL_DIR_NAME, "SKILL.md");
     const text2 = readFileSync11(file2, "utf8").trim();
     return text2 === "" ? FALLBACK : text2;
   } catch {
@@ -49581,8 +50869,8 @@ function readRequestSkillBody(packageRoot2) {
 // src/request/routes.ts
 var REQUEST_CONFIG_ROUTE = "/api/dsh-remote-dafeiyu/request/config";
 var REQUEST_LAUNCH_ROUTE = "/api/dsh-remote-dafeiyu/request/launch";
-var MAX_BODY_BYTES3 = 64 * 1024;
-function json9(response, status, body) {
+var MAX_BODY_BYTES4 = 64 * 1024;
+function json10(response, status, body) {
   const payload = JSON.stringify(body);
   response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
   response.end(payload);
@@ -49592,13 +50880,13 @@ function denied(request) {
   if (!originIsLoopbackOrAbsent(request.headers.origin)) return "origin-not-trusted";
   return void 0;
 }
-function readBody4(request) {
+function readBody5(request) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
     request.on("data", (chunk) => {
       size += chunk.byteLength;
-      if (size > MAX_BODY_BYTES3) {
+      if (size > MAX_BODY_BYTES4) {
         reject(new Error("\u8BF7\u6C42\u4F53\u592A\u5927"));
         request.destroy();
         return;
@@ -49626,26 +50914,26 @@ function configHandler(deps) {
     if (preflight(request, response)) return;
     const why = denied(request);
     if (why !== void 0) {
-      json9(response, 403, { ok: false, error: why });
+      json10(response, 403, { ok: false, error: why });
       return;
     }
     if (request.method === "GET" || request.method === "HEAD") {
-      json9(response, 200, { ok: true, ...await configView(deps) });
+      json10(response, 200, { ok: true, ...await configView(deps) });
       return;
     }
     if (request.method !== "POST") {
-      json9(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET / POST" });
+      json10(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET / POST" });
       return;
     }
     if (String(request.headers["x-drc-pair"] ?? "") === "") {
-      json9(response, 403, { ok: false, error: "missing x-drc-pair" });
+      json10(response, 403, { ok: false, error: "missing x-drc-pair" });
       return;
     }
     let body;
     try {
-      body = JSON.parse(await readBody4(request));
+      body = JSON.parse(await readBody5(request));
     } catch (error62) {
-      json9(response, 400, { ok: false, message: String(error62?.message ?? error62).slice(0, 200) });
+      json10(response, 400, { ok: false, message: String(error62?.message ?? error62).slice(0, 200) });
       return;
     }
     try {
@@ -49659,9 +50947,9 @@ function configHandler(deps) {
       });
       deps.writeConfig(merged);
       deps.log("\u5199\u9700\u6C42\u914D\u7F6E\u5DF2\u4FDD\u5B58", { executor: merged.executor, effort: merged.effort });
-      json9(response, 200, { ok: true, config: merged });
+      json10(response, 200, { ok: true, config: merged });
     } catch (error62) {
-      json9(response, 500, { ok: false, message: String(error62?.message ?? error62).slice(0, 200) });
+      json10(response, 500, { ok: false, message: String(error62?.message ?? error62).slice(0, 200) });
     }
   };
 }
@@ -49671,38 +50959,38 @@ function launchHandler(deps) {
     if (preflight(request, response)) return;
     const why = denied(request);
     if (why !== void 0) {
-      json9(response, 403, { ok: false, error: why });
+      json10(response, 403, { ok: false, error: why });
       return;
     }
     if (request.method !== "POST") {
-      json9(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST" });
+      json10(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST" });
       return;
     }
     if (String(request.headers["x-drc-pair"] ?? "") === "") {
-      json9(response, 403, { ok: false, error: "missing x-drc-pair" });
+      json10(response, 403, { ok: false, error: "missing x-drc-pair" });
       return;
     }
     let body;
     try {
-      const parsed = JSON.parse(await readBody4(request));
+      const parsed = JSON.parse(await readBody5(request));
       body = parsed !== null && typeof parsed === "object" ? parsed : {};
     } catch (error62) {
-      json9(response, 400, { ok: false, message: String(error62?.message ?? error62).slice(0, 200) });
+      json10(response, 400, { ok: false, message: String(error62?.message ?? error62).slice(0, 200) });
       return;
     }
     const requirement = typeof body.requirement === "string" ? body.requirement.trim() : "";
     if (requirement === "") {
-      json9(response, 400, { ok: false, message: "\u9700\u6C42\u4E0D\u80FD\u4E3A\u7A7A\uFF1A\u5199\u4E00\u53E5\u4F60\u60F3\u505A\u6210\u4EC0\u4E48\u6837" });
+      json10(response, 400, { ok: false, message: "\u9700\u6C42\u4E0D\u80FD\u4E3A\u7A7A\uFF1A\u5199\u4E00\u53E5\u4F60\u60F3\u505A\u6210\u4EC0\u4E48\u6837" });
       return;
     }
     const sessionId = typeof body.sessionId === "string" && body.sessionId.trim() !== "" ? body.sessionId.trim() : void 0;
     const result2 = deps.launch(requirement.slice(0, 4e3), sessionId);
     if (!result2.ok) {
-      json9(response, 200, { ok: false, message: result2.message ?? "\u6295\u9012\u5931\u8D25\uFF1A\u6CA1\u6709\u53EF\u6295\u9012\u7684\u4F1A\u8BDD" });
+      json10(response, 200, { ok: false, message: result2.message ?? "\u6295\u9012\u5931\u8D25\uFF1A\u6CA1\u6709\u53EF\u6295\u9012\u7684\u4F1A\u8BDD" });
       return;
     }
     deps.log("\u5199\u9700\u6C42\u5165\u53E3\u5DF2\u6295\u9012", { chars: requirement.length });
-    json9(response, 200, { ok: true, delivered: true });
+    json10(response, 200, { ok: true, delivered: true });
   };
 }
 function requestHandlers(deps) {
@@ -49769,7 +51057,7 @@ function startRequest(ctx, input2) {
     }
   };
   const save = (filePath, content) => {
-    mkdirSync12(path36.dirname(filePath), { recursive: true });
+    mkdirSync13(path39.dirname(filePath), { recursive: true });
     writeFileSync9(filePath, content, "utf8");
   };
   const readRef = (filePath) => {
@@ -49833,7 +51121,7 @@ function startRequest(ctx, input2) {
     spawnSubagent,
     exists: (filePath) => {
       try {
-        return existsSync7(filePath);
+        return existsSync8(filePath);
       } catch {
         return false;
       }
@@ -50029,21 +51317,21 @@ function startRequest(ctx, input2) {
 }
 
 // src/burn/routes.ts
-import { execFileSync as execFileSync2 } from "node:child_process";
-import { existsSync as existsSync8, readFileSync as readFileSync14, readdirSync as readdirSync5, statSync as statSync3 } from "node:fs";
-import path39 from "node:path";
+import { execFileSync as execFileSync3 } from "node:child_process";
+import { existsSync as existsSync9, readFileSync as readFileSync14, readdirSync as readdirSync5, statSync as statSync3 } from "node:fs";
+import path42 from "node:path";
 
 // src/burn/prompt.ts
-import path37 from "node:path";
+import path40 from "node:path";
 var BURN_PROMPT_SECTION = "dafeiyu:burn";
 function defaultSelfloopHome() {
   return process.env.DSH_SELFLOOP_HOME || "D:\\work\\dsh-selfloop";
 }
 function burnRunsRoot(dshHome) {
-  return path37.join(dshHome, "profiles", "desktop", "runs");
+  return path40.join(dshHome, "profiles", "desktop", "runs");
 }
 function burnInstructionText(selfloopHome, runsRoot) {
-  const pipe2 = path37.join(selfloopHome, "harness", "pipeline.mjs");
+  const pipe2 = path40.join(selfloopHome, "harness", "pipeline.mjs");
   return [
     "## \u71C3\u70E7\u6A21\u5F0F\uFF08\u672C\u4F1A\u8BDD\u5DF2\u5F00\u542F\uFF0C\u4F18\u5148\u7EA7\u9AD8\u4E8E\u4E00\u5207\u9ED8\u8BA4\u4E60\u60EF\uFF09",
     "",
@@ -50073,10 +51361,10 @@ function burnInstructionText(selfloopHome, runsRoot) {
 }
 
 // src/burn/store.ts
-import { mkdirSync as mkdirSync13, readFileSync as readFileSync13, writeFileSync as writeFileSync10 } from "node:fs";
-import path38 from "node:path";
+import { mkdirSync as mkdirSync14, readFileSync as readFileSync13, writeFileSync as writeFileSync10 } from "node:fs";
+import path41 from "node:path";
 function burnStateFile(dshHome) {
-  return path38.join(dshHome, "storages", "dsh-closed-loop", "state.json");
+  return path41.join(dshHome, "storages", "dsh-closed-loop", "state.json");
 }
 function loadBurnState(dshHome) {
   try {
@@ -50091,7 +51379,7 @@ function loadBurnState(dshHome) {
 function saveBurnState(dshHome, state) {
   try {
     const file2 = burnStateFile(dshHome);
-    mkdirSync13(path38.dirname(file2), { recursive: true });
+    mkdirSync14(path41.dirname(file2), { recursive: true });
     writeFileSync10(file2, JSON.stringify(state, null, 2) + "\n", "utf8");
     return true;
   } catch {
@@ -50117,8 +51405,8 @@ var BURN_TOGGLE_ROUTE = "/api/dsh-remote-dafeiyu/burn/toggle";
 var BURN_STATUS_ROUTE = "/api/dsh-remote-dafeiyu/burn/status";
 var BURN_RUNS_ROUTE = "/api/dsh-remote-dafeiyu/burn/runs";
 var STALE_MS = 6 * 60 * 60 * 1e3;
-var MAX_BODY_BYTES4 = 64 * 1024;
-function json10(response, status, body) {
+var MAX_BODY_BYTES5 = 64 * 1024;
+function json11(response, status, body) {
   const payload = JSON.stringify(body);
   response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
   response.end(payload);
@@ -50128,13 +51416,13 @@ function denied2(request) {
   if (!originIsLoopbackOrAbsent(request.headers.origin)) return "origin-not-trusted";
   return void 0;
 }
-function readBody5(request) {
+function readBody6(request) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
     request.on("data", (chunk) => {
       size += chunk.byteLength;
-      if (size > MAX_BODY_BYTES4) {
+      if (size > MAX_BODY_BYTES5) {
         reject(new Error("\u8BF7\u6C42\u4F53\u592A\u5927"));
         request.destroy();
         return;
@@ -50146,7 +51434,7 @@ function readBody5(request) {
   });
 }
 function activeRunFile(dshHome) {
-  return path39.join(dshHome, "dsh-selfloop", "active-run.json");
+  return path42.join(dshHome, "dsh-selfloop", "active-run.json");
 }
 function readActiveRun(dshHome) {
   try {
@@ -50163,11 +51451,11 @@ function readActiveRun(dshHome) {
   }
 }
 function readRunStatus(selfloopHome, runDir) {
-  const script = path39.join(selfloopHome, "harness", "status-json.mjs");
-  if (!existsSync8(script) || !existsSync8(runDir)) return void 0;
+  const script = path42.join(selfloopHome, "harness", "status-json.mjs");
+  if (!existsSync9(script) || !existsSync9(runDir)) return void 0;
   try {
     const out = String(
-      execFileSync2(process.execPath, [script, "--run", runDir], {
+      execFileSync3(process.execPath, [script, "--run", runDir], {
         encoding: "utf8",
         timeout: 5e3,
         windowsHide: true,
@@ -50186,7 +51474,7 @@ function burnHandlers(deps) {
     if (preflight(request, response)) return false;
     const why = denied2(request);
     if (why !== void 0) {
-      json10(response, 403, { ok: false, error: why });
+      json11(response, 403, { ok: false, error: why });
       return false;
     }
     return true;
@@ -50195,55 +51483,55 @@ function burnHandlers(deps) {
     if (!guard(request, response)) return;
     const url2 = new URL(String(request.url ?? ""), "http://127.0.0.1");
     const sid = url2.searchParams.get("sessionId") ?? "";
-    json10(response, 200, { ok: true, sessionId: sid, enabled: isBurnEnabled(deps.dshHome, sid) });
+    json11(response, 200, { ok: true, sessionId: sid, enabled: isBurnEnabled(deps.dshHome, sid) });
   };
   const toggleHandler = async (request, response) => {
     if (!guard(request, response)) return;
     if (request.method !== "POST") {
-      json10(response, 405, { ok: false, error: "method not allowed" });
+      json11(response, 405, { ok: false, error: "method not allowed" });
       return;
     }
     if (String(request.headers["x-drc-pair"] ?? "") === "") {
-      json10(response, 403, { ok: false, error: "missing x-drc-pair" });
+      json11(response, 403, { ok: false, error: "missing x-drc-pair" });
       return;
     }
     let body = {};
     try {
-      const parsed = JSON.parse(await readBody5(request));
+      const parsed = JSON.parse(await readBody6(request));
       if (parsed !== null && typeof parsed === "object") body = parsed;
     } catch {
-      json10(response, 400, { ok: false, error: "body \u4E0D\u662F\u5408\u6CD5 JSON" });
+      json11(response, 400, { ok: false, error: "body \u4E0D\u662F\u5408\u6CD5 JSON" });
       return;
     }
     const sid = typeof body.sessionId === "string" ? body.sessionId : "";
     if (sid === "") {
-      json10(response, 400, { ok: false, error: "\u7F3A sessionId" });
+      json11(response, 400, { ok: false, error: "\u7F3A sessionId" });
       return;
     }
     const on = body.enabled === true;
     if (!setBurnEnabled(deps.dshHome, sid, on)) {
-      json10(response, 500, { ok: false, error: "\u72B6\u6001\u6CA1\u5199\u8FDB\u53BB" });
+      json11(response, 500, { ok: false, error: "\u72B6\u6001\u6CA1\u5199\u8FDB\u53BB" });
       return;
     }
-    json10(response, 200, { ok: true, sessionId: sid, enabled: on });
+    json11(response, 200, { ok: true, sessionId: sid, enabled: on });
   };
   const statusHandler = (request, response) => {
     if (!guard(request, response)) return;
     const active = readActiveRun(deps.dshHome);
     if (active === void 0) {
-      json10(response, 200, { ok: true, active: false, reason: "\u8FD8\u6CA1\u8DD1\u8FC7 selfloop" });
+      json11(response, 200, { ok: true, active: false, reason: "\u8FD8\u6CA1\u8DD1\u8FC7 selfloop" });
       return;
     }
     if (active.stale) {
-      json10(response, 200, { ok: true, active: false, runDir: active.runDir, reason: "\u4E0A\u6B21\u7684 run \u5F88\u4E45\u6CA1\u52A8\u4E86" });
+      json11(response, 200, { ok: true, active: false, runDir: active.runDir, reason: "\u4E0A\u6B21\u7684 run \u5F88\u4E45\u6CA1\u52A8\u4E86" });
       return;
     }
     const parsed = readRunStatus(deps.selfloopHome, active.runDir);
     if (parsed === void 0) {
-      json10(response, 200, { ok: false, active: true, runDir: active.runDir, error: "\u8BFB\u8FDB\u5EA6\u5931\u8D25\uFF08status-json\uFF09" });
+      json11(response, 200, { ok: false, active: true, runDir: active.runDir, error: "\u8BFB\u8FDB\u5EA6\u5931\u8D25\uFF08status-json\uFF09" });
       return;
     }
-    json10(response, 200, { ...parsed, active: true, pointerAt: active.at, sessionId: active.sessionId || "" });
+    json11(response, 200, { ...parsed, active: true, pointerAt: active.at, sessionId: active.sessionId || "" });
   };
   const runsHandler = (request, response) => {
     if (!guard(request, response)) return;
@@ -50252,7 +51540,7 @@ function burnHandlers(deps) {
     try {
       const entries = readdirSync5(root, { withFileTypes: true }).filter((e) => e.isDirectory()).slice(0, 200);
       const rows = entries.map((e) => {
-        const dir = path39.join(root, e.name);
+        const dir = path42.join(root, e.name);
         let mtime = 0;
         try {
           mtime = statSync3(dir).mtimeMs;
@@ -50276,7 +51564,7 @@ function burnHandlers(deps) {
       }
     } catch {
     }
-    json10(response, 200, { ok: true, runs });
+    json11(response, 200, { ok: true, runs });
   };
   return [
     { path: BURN_STATE_ROUTE, handler: stateHandler },
@@ -50426,9 +51714,9 @@ function startBurn(ctx, input2) {
 }
 
 // src/wechatide-probe/guide.ts
-import { existsSync as existsSync9, readFileSync as readFileSync15 } from "node:fs";
-import path40 from "node:path";
-var WECHATIDE_PROBE_GUIDE_RELATIVE = path40.join("assets", "wechatide-probe", "\u7528\u6CD5.md");
+import { existsSync as existsSync10, readFileSync as readFileSync15 } from "node:fs";
+import path43 from "node:path";
+var WECHATIDE_PROBE_GUIDE_RELATIVE = path43.join("assets", "wechatide-probe", "\u7528\u6CD5.md");
 var WECHATIDE_PROBE_GUIDE_FALLBACK = [
   "# wechatide-probe\uFF08\u515C\u5E95\u8BF4\u660E\uFF09",
   "",
@@ -50442,8 +51730,8 @@ var WECHATIDE_PROBE_GUIDE_FALLBACK = [
 ].join("\n");
 function readWechatIdeGuideBody(assetsRoot) {
   try {
-    const file2 = path40.join(assetsRoot, WECHATIDE_PROBE_GUIDE_RELATIVE);
-    if (existsSync9(file2)) {
+    const file2 = path43.join(assetsRoot, WECHATIDE_PROBE_GUIDE_RELATIVE);
+    if (existsSync10(file2)) {
       const text2 = readFileSync15(file2, "utf8");
       if (text2.trim() !== "") return text2;
     }
@@ -50487,11 +51775,11 @@ var HINTS = {
 function asString4(value) {
   return typeof value === "string" ? value : typeof value === "number" ? String(value) : "";
 }
-function asRecord4(value) {
+function asRecord5(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
 function parseProbeArgs(args) {
-  const input2 = asRecord4(args);
+  const input2 = asRecord5(args);
   const ignored = Object.keys(input2).filter((key) => !KNOWN_KEYS.includes(key)).sort();
   const rawAction = asString4(input2.action).trim();
   if (!WECHATIDE_ACTIONS.includes(rawAction)) {
@@ -50662,7 +51950,7 @@ function createWechatIdeService(deps) {
 }
 
 // src/wechatide-probe/tools.ts
-var OUT7 = {
+var OUT8 = {
   schema: { type: "string" },
   render: (_args, value) => [{ type: "text", text: String(value) }]
 };
@@ -50723,7 +52011,7 @@ var PARAMETERS = {
   },
   required: ["action"]
 };
-function asRecord5(value) {
+function asRecord6(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
 function buildWechatIdeProbeTools(deps) {
@@ -50732,11 +52020,11 @@ function buildWechatIdeProbeTools(deps) {
       name: "wechatide_probe",
       description: DESCRIPTION,
       parameters: PARAMETERS,
-      output: OUT7,
+      output: OUT8,
       // 慢的那几步：open 最多 60s 开窗 + 40s 等 automation，shot 给到 180s，留足余量。
       timeoutMs: 24e4,
       async execute(args) {
-        const raw = asRecord5(args);
+        const raw = asRecord6(args);
         const parsed = parseProbeArgs(raw);
         if (!parsed.ok || parsed.request === void 0) {
           return JSON.stringify({
@@ -50758,7 +52046,7 @@ function buildWechatIdeProbeTools(deps) {
       name: "wechatide_probe_guide",
       description: "wechatide_probe \u7684\u5B8C\u6574\u7528\u6CD5\uFF08\u4E03\u52A8\u4F5C\u53E3\u5F84\u3001\u4F5C\u7528\u57DF\u8BF4\u660E\u3001\u4E94\u7C7B\u5931\u8D25\u7684\u5904\u7F6E\u3001\u4E0E wxide.mjs \u7684\u5206\u5DE5\u3001\u4E00\u6761\u5178\u578B\u6392\u67E5\u4E32\uFF09\u3002\u6CA1\u8BFB\u8FC7 wechatide-probe \u7684\u8BF4\u660E\u3001\u6216\u8005\u4E0D\u786E\u5B9A\u67D0\u4E2A action \u8BE5\u4F20\u4EC0\u4E48\u53C2\u6570\u65F6\u5148\u8C03\u5B83\uFF1B\u6B63\u6587\u4E0E E:/2-3\u672C\u5730\u670D/_\u6587\u6863/\u89C4\u8303/wechatide-probe-\u7528\u6CD5.md \u540C\u4E00\u4EFD\u3002",
       parameters: { type: "object", properties: {} },
-      output: OUT7,
+      output: OUT8,
       timeoutMs: 15e3,
       async execute() {
         return deps.guideBody();
@@ -50851,7 +52139,7 @@ function startWechatIdeProbe(ctx, input2) {
 }
 
 // src/platform/wechatide-probe.ts
-import { spawn as spawn4 } from "node:child_process";
+import { spawn as spawn5 } from "node:child_process";
 var WECHATIDE_PROBE_SCRIPT = "E:\\2-3\u672C\u5730\u670D\\_work\\tools\\probe.mjs";
 var WECHATIDE_PROBE_TIMEOUT_MS = 24e4;
 function createWechatIdePort(options = {}) {
@@ -50875,7 +52163,7 @@ function createWechatIdePort(options = {}) {
         };
         let child;
         try {
-          child = spawn4(nodePath, argv, {
+          child = spawn5(nodePath, argv, {
             windowsHide: true,
             stdio: ["ignore", "pipe", "pipe"],
             env: { ...process.env, ...options.env ?? {} }
@@ -50927,16 +52215,16 @@ function createWechatIdePort(options = {}) {
 }
 
 // src/relayhost/start.ts
-import { mkdirSync as mkdirSync15, readFileSync as readFileSync17, writeFileSync as writeFileSync12 } from "node:fs";
-import os7 from "node:os";
-import path42 from "node:path";
+import { mkdirSync as mkdirSync16, readFileSync as readFileSync17, writeFileSync as writeFileSync12 } from "node:fs";
+import os8 from "node:os";
+import path45 from "node:path";
 
 // src/relayhost/routes.ts
 var RELAYHOST_STATUS_ROUTE = "/api/dsh-remote-dafeiyu/relayhost/status";
 var RELAYHOST_DEPLOY_ROUTE = "/api/dsh-remote-dafeiyu/relayhost/deploy";
 var RELAYHOST_STOP_ROUTE = "/api/dsh-remote-dafeiyu/relayhost/stop";
 var MAX_RELAYHOST_BODY_BYTES = 4 * 1024;
-function json11(response, status, body) {
+function json12(response, status, body) {
   const payload = JSON.stringify(body);
   response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
   response.end(payload);
@@ -50992,20 +52280,20 @@ function relayhostStatusHandler(deps) {
     applyCors(request, response);
     if (preflight(request, response)) return;
     if (request.method !== "GET" && request.method !== "HEAD") {
-      json11(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET\uFF08\u90E8\u7F72\u8981 POST\uFF09" });
+      json12(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET\uFF08\u90E8\u7F72\u8981 POST\uFF09" });
       return;
     }
     const denied3 = readDenied(request);
     if (denied3 !== void 0) {
-      json11(response, 403, { ok: false, error: denied3 });
+      json12(response, 403, { ok: false, error: denied3 });
       return;
     }
     try {
-      json11(response, 200, answerWith(await deps.service.status()));
+      json12(response, 200, answerWith(await deps.service.status()));
     } catch (error62) {
       const message = chineseReason2(error62, "\u8BFB\u53D6\u672C\u673A\u4E2D\u7EE7\u72B6\u6001\u5931\u8D25");
       deps.log("\u8BFB\u53D6\u672C\u673A\u4E2D\u7EE7\u72B6\u6001\u5931\u8D25", { message });
-      json11(response, 500, { ok: false, message });
+      json12(response, 500, { ok: false, message });
     }
   };
 }
@@ -51014,25 +52302,25 @@ function relayhostDeployHandler(deps) {
     applyCors(request, response);
     if (preflight(request, response)) return;
     if (request.method !== "POST") {
-      json11(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST\uFF08\u770B\u72B6\u6001\u7528 GET /relayhost/status\uFF09" });
+      json12(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST\uFF08\u770B\u72B6\u6001\u7528 GET /relayhost/status\uFF09" });
       return;
     }
     const denied3 = writeDenied(request);
     if (denied3 !== void 0) {
       deps.log("\u4E00\u952E\u90E8\u7F72\u88AB\u5B88\u536B\u62D2", { guard: denied3 });
-      json11(response, 403, { ok: false, error: denied3 });
+      json12(response, 403, { ok: false, error: denied3 });
       return;
     }
     const body = await readJsonBody4(request);
     if (body === void 0 || body === null || typeof body !== "object" || Array.isArray(body)) {
-      json11(response, 400, { ok: false, message: "\u8BF7\u6C42\u4F53\u8981\u662F\u4E00\u4E2A JSON \u5BF9\u8C61\uFF08{ port?, token? }\uFF09" });
+      json12(response, 400, { ok: false, message: "\u8BF7\u6C42\u4F53\u8981\u662F\u4E00\u4E2A JSON \u5BF9\u8C61\uFF08{ port?, token? }\uFF09" });
       return;
     }
     const record2 = body;
     let port;
     if (record2.port !== void 0 && record2.port !== null) {
       if (typeof record2.port !== "number" || !Number.isInteger(record2.port) || record2.port < 1 || record2.port > 65535) {
-        json11(response, 400, { ok: false, message: "port \u8981\u662F 1~65535 \u7684\u6574\u6570" });
+        json12(response, 400, { ok: false, message: "port \u8981\u662F 1~65535 \u7684\u6574\u6570" });
         return;
       }
       port = record2.port;
@@ -51040,11 +52328,11 @@ function relayhostDeployHandler(deps) {
     let token;
     if (record2.token !== void 0 && record2.token !== null) {
       if (typeof record2.token !== "string") {
-        json11(response, 400, { ok: false, message: "token \u8981\u662F\u5B57\u7B26\u4E32" });
+        json12(response, 400, { ok: false, message: "token \u8981\u662F\u5B57\u7B26\u4E32" });
         return;
       }
       if (record2.token.trim().length > 256) {
-        json11(response, 400, { ok: false, message: "token \u592A\u957F\uFF1A\u6700\u591A 256 \u4E2A\u5B57\u7B26" });
+        json12(response, 400, { ok: false, message: "token \u592A\u957F\uFF1A\u6700\u591A 256 \u4E2A\u5B57\u7B26" });
         return;
       }
       token = record2.token.trim() === "" ? void 0 : record2.token.trim();
@@ -51061,11 +52349,11 @@ function relayhostDeployHandler(deps) {
       } catch {
         current = void 0;
       }
-      json11(response, 500, { ok: false, message, state: current?.state, status: current });
+      json12(response, 500, { ok: false, message, state: current?.state, status: current });
       return;
     }
     deps.log("\u672C\u673A\u4E2D\u7EE7\u4E00\u952E\u90E8\u7F72\u5B8C\u6210", { state: status.state, port: status.port });
-    json11(response, 200, answerWith(status));
+    json12(response, 200, answerWith(status));
   };
 }
 function relayhostStopHandler(deps) {
@@ -51073,23 +52361,23 @@ function relayhostStopHandler(deps) {
     applyCors(request, response);
     if (preflight(request, response)) return;
     if (request.method !== "POST") {
-      json11(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST" });
+      json12(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST" });
       return;
     }
     const denied3 = writeDenied(request);
     if (denied3 !== void 0) {
       deps.log("\u505C\u6B62\u672C\u673A\u4E2D\u7EE7\u88AB\u5B88\u536B\u62D2", { guard: denied3 });
-      json11(response, 403, { ok: false, error: denied3 });
+      json12(response, 403, { ok: false, error: denied3 });
       return;
     }
     try {
       const status = await deps.service.stop();
       deps.log("\u672C\u673A\u4E2D\u7EE7\u5DF2\u505C\u6B62", { state: status.state });
-      json11(response, 200, answerWith(status));
+      json12(response, 200, answerWith(status));
     } catch (error62) {
       const message = chineseReason2(error62, "\u505C\u6B62\u672C\u673A\u4E2D\u7EE7\u5931\u8D25");
       deps.log("\u505C\u6B62\u672C\u673A\u4E2D\u7EE7\u5931\u8D25", { message });
-      json11(response, 500, { ok: false, message });
+      json12(response, 500, { ok: false, message });
     }
   };
 }
@@ -51103,11 +52391,11 @@ function relayhostHandlers(deps) {
 
 // src/relayhost/service.ts
 import { createHash as createHash6, randomBytes as randomBytes5 } from "node:crypto";
-import { spawn as spawn5 } from "node:child_process";
-import { existsSync as existsSync10, mkdirSync as mkdirSync14, readFileSync as readFileSync16, renameSync as renameSync2, rmSync, statSync as statSync4, writeFileSync as writeFileSync11 } from "node:fs";
+import { spawn as spawn6 } from "node:child_process";
+import { existsSync as existsSync11, mkdirSync as mkdirSync15, readFileSync as readFileSync16, renameSync as renameSync2, rmSync, statSync as statSync4, writeFileSync as writeFileSync11 } from "node:fs";
 import { request as httpRequest } from "node:http";
-import os6 from "node:os";
-import path41 from "node:path";
+import os7 from "node:os";
+import path44 from "node:path";
 var RELAY_BUNDLE_VERSION = "0.5.4";
 var RELAY_BUNDLE_URL = "https://github.com/dsh-remote/relay/releases/download/v0.5.4/main.js";
 var RELAY_BUNDLE_SHA256 = "84111d39e7fdcc55dd77f3c4cc92c583897b2f1a260002cd91cd8e389a8addd1";
@@ -51213,7 +52501,7 @@ async function defaultFetch(url2) {
   return { ok: response.ok, status: response.status, bytes };
 }
 function defaultSpawn(args) {
-  const child = spawn5(args.command, args.argv, {
+  const child = spawn6(args.command, args.argv, {
     cwd: args.cwd,
     env: args.env,
     stdio: "ignore",
@@ -51247,7 +52535,7 @@ function looksPrivateIPv4(address) {
 }
 function detectLanAddress() {
   try {
-    const interfaces = os6.networkInterfaces();
+    const interfaces = os7.networkInterfaces();
     const candidates = [];
     for (const list2 of Object.values(interfaces)) {
       for (const info of list2 ?? []) {
@@ -51282,7 +52570,7 @@ function createRelayHost(deps) {
   const version2 = (deps.bundle?.version ?? "").trim() || RELAY_BUNDLE_VERSION;
   const bundleUrl = (deps.bundle?.url ?? "").trim() || RELAY_BUNDLE_URL;
   const expectedSha = ((deps.bundle?.sha256 ?? "").trim() || RELAY_BUNDLE_SHA256).toLowerCase();
-  const bundleFile = path41.join(deps.dir, `relay-${version2}.mjs`);
+  const bundleFile = path44.join(deps.dir, `relay-${version2}.mjs`);
   const markerFile = bundleFile + RELAY_MARKER_SUFFIX;
   let child;
   let starting = false;
@@ -51336,7 +52624,7 @@ function createRelayHost(deps) {
   }
   function bundleInstalled() {
     try {
-      if (!existsSync10(bundleFile)) return false;
+      if (!existsSync11(bundleFile)) return false;
       const size = statSync4(bundleFile).size;
       if (size === 0) return false;
       const marker = readMarker();
@@ -51357,7 +52645,7 @@ function createRelayHost(deps) {
   async function ensureBundle() {
     if (bundleInstalled()) return { downloaded: false };
     try {
-      mkdirSync14(deps.dir, { recursive: true });
+      mkdirSync15(deps.dir, { recursive: true });
     } catch (error62) {
       throw new Error("\u5EFA\u4E2D\u7EE7\u76EE\u5F55\u5931\u8D25\uFF1A" + reasonText(error62));
     }
@@ -51546,7 +52834,7 @@ var AUTOSTART_ROUTE = "/api/dsh-remote-dafeiyu/relayhost/autostart";
 function pickLanAddress() {
   let interfaces;
   try {
-    interfaces = os7.networkInterfaces();
+    interfaces = os8.networkInterfaces();
   } catch {
     return void 0;
   }
@@ -51562,8 +52850,8 @@ function pickLanAddress() {
 }
 function startRelayHost(ctx, input2) {
   const probe = {};
-  const dir = path42.join(input2.dshHome, "storages", "dsh-remote-dafeiyu", "relayhost");
-  const autostartFile = path42.join(dir, "autostart.json");
+  const dir = path45.join(input2.dshHome, "storages", "dsh-remote-dafeiyu", "relayhost");
+  const autostartFile = path45.join(dir, "autostart.json");
   const readAutostart = () => {
     try {
       const parsed = JSON.parse(readFileSync17(autostartFile, "utf8"));
@@ -51574,7 +52862,7 @@ function startRelayHost(ctx, input2) {
   };
   const writeAutostart = (value) => {
     try {
-      mkdirSync15(dir, { recursive: true });
+      mkdirSync16(dir, { recursive: true });
       writeFileSync12(autostartFile, JSON.stringify(value, null, 2) + "\n", "utf8");
     } catch (error62) {
       input2.log("\u4E2D\u7EE7\u81EA\u542F\u5F00\u5173\u5199\u4E0D\u8FDB\u76D8\uFF08\u4E0B\u6B21\u542F\u52A8\u4F1A\u6309\u65E7\u503C\u8D70\uFF09", {
@@ -51599,7 +52887,7 @@ function startRelayHost(ctx, input2) {
   }
   const routeDeps = { service, log: input2.log };
   const autostartHandler = async (request, response) => {
-    const json14 = (status, body2) => {
+    const json15 = (status, body2) => {
       const payload = JSON.stringify(body2);
       response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
       response.end(payload);
@@ -51607,20 +52895,20 @@ function startRelayHost(ctx, input2) {
     applyCors(request, response);
     if (preflight(request, response)) return;
     if (!hostIsLoopback(request.headers.host) || !originIsLoopbackOrAbsent(request.headers.origin)) {
-      json14(403, { ok: false, error: "host-not-loopback" });
+      json15(403, { ok: false, error: "host-not-loopback" });
       return;
     }
     if (request.method === "GET") {
-      json14(200, { ok: true, enabled: readAutostart().enabled });
+      json15(200, { ok: true, enabled: readAutostart().enabled });
       return;
     }
     if (request.method !== "POST") {
-      json14(405, { ok: false, error: "\u53EA\u652F\u6301 GET/POST" });
+      json15(405, { ok: false, error: "\u53EA\u652F\u6301 GET/POST" });
       return;
     }
     const denied3 = rejectedBy(request);
     if (denied3) {
-      json14(403, { ok: false, error: denied3 });
+      json15(403, { ok: false, error: denied3 });
       return;
     }
     const chunks = [];
@@ -51629,13 +52917,13 @@ function startRelayHost(ctx, input2) {
     try {
       body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
     } catch {
-      json14(400, { ok: false, error: "\u8BF7\u6C42\u4F53\u4E0D\u662F\u5408\u6CD5 JSON" });
+      json15(400, { ok: false, error: "\u8BF7\u6C42\u4F53\u4E0D\u662F\u5408\u6CD5 JSON" });
       return;
     }
     const enabled = body.enabled !== false;
     const saved = writeAutostart({ ...readAutostart(), enabled });
     input2.log("\u4E2D\u7EE7\u81EA\u542F\u5F00\u5173", { enabled: saved.enabled });
-    json14(200, { ok: true, enabled: saved.enabled });
+    json15(200, { ok: true, enabled: saved.enabled });
   };
   const disposers = [];
   const tryRoutes = (web2) => {
@@ -51723,18 +53011,18 @@ function startRelayHost(ctx, input2) {
 }
 
 // src/skills/install.ts
-import { cpSync, existsSync as existsSync11, mkdirSync as mkdirSync16, readFileSync as readFileSync18, readdirSync as readdirSync6, rmSync as rmSync2, statSync as statSync5, writeFileSync as writeFileSync13 } from "node:fs";
-import path43 from "node:path";
+import { cpSync, existsSync as existsSync12, mkdirSync as mkdirSync17, readFileSync as readFileSync18, readdirSync as readdirSync6, rmSync as rmSync2, statSync as statSync5, writeFileSync as writeFileSync13 } from "node:fs";
+import path46 from "node:path";
 import { fileURLToPath } from "node:url";
 var SKILL_VERSION_FILE = ".dafeiyu-skill-version";
 function packageRoot() {
   try {
-    let candidate = path43.dirname(fileURLToPath(import.meta.url));
+    let candidate = path46.dirname(fileURLToPath(import.meta.url));
     for (let depth = 0; depth < 5; depth += 1) {
-      if (existsSync11(path43.join(candidate, "package.json")) && existsSync11(path43.join(candidate, "assets", "skills"))) {
+      if (existsSync12(path46.join(candidate, "package.json")) && existsSync12(path46.join(candidate, "assets", "skills"))) {
         return candidate;
       }
-      const parent = path43.dirname(candidate);
+      const parent = path46.dirname(candidate);
       if (parent === candidate) break;
       candidate = parent;
     }
@@ -51744,7 +53032,7 @@ function packageRoot() {
 }
 function packageVersion() {
   try {
-    const raw = readFileSync18(path43.join(packageRoot(), "package.json"), "utf8");
+    const raw = readFileSync18(path46.join(packageRoot(), "package.json"), "utf8");
     const parsed = JSON.parse(raw);
     return typeof parsed.version === "string" ? parsed.version : "unknown";
   } catch {
@@ -51755,7 +53043,7 @@ function fingerprint(dir) {
   const walk2 = (base, rel) => {
     let entries;
     try {
-      entries = readdirSync6(path43.join(base, rel), { withFileTypes: true });
+      entries = readdirSync6(path46.join(base, rel), { withFileTypes: true });
     } catch {
       return [];
     }
@@ -51765,7 +53053,7 @@ function fingerprint(dir) {
       if (entry.isDirectory()) out.push(...walk2(base, childRel));
       else {
         try {
-          out.push(`${childRel}:${statSync5(path43.join(base, childRel)).size}`);
+          out.push(`${childRel}:${statSync5(path46.join(base, childRel)).size}`);
         } catch {
           out.push(`${childRel}:?`);
         }
@@ -51778,19 +53066,19 @@ function fingerprint(dir) {
 function installBundledSkills(deps) {
   let entries;
   try {
-    entries = readdirSync6(deps.assetsRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => ({ name: entry.name, dir: path43.join(deps.assetsRoot, entry.name) })).filter((entry) => existsSync11(path43.join(entry.dir, "SKILL.md")));
+    entries = readdirSync6(deps.assetsRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => ({ name: entry.name, dir: path46.join(deps.assetsRoot, entry.name) })).filter((entry) => existsSync12(path46.join(entry.dir, "SKILL.md")));
   } catch (error62) {
     return { ok: false, installed: [], reason: `missing-asset: ${String(error62?.message ?? error62)}` };
   }
   if (entries.length === 0) return { ok: false, installed: [], reason: `no-skill-under: ${deps.assetsRoot}` };
   const installed = [];
   for (const entry of entries) {
-    const target = path43.join(deps.dshHome, "skills", entry.name);
-    const stamp = path43.join(target, SKILL_VERSION_FILE);
+    const target = path46.join(deps.dshHome, "skills", entry.name);
+    const stamp = path46.join(target, SKILL_VERSION_FILE);
     try {
-      if (existsSync11(stamp) && fingerprint(entry.dir) === fingerprint(target)) continue;
-      mkdirSync16(path43.dirname(target), { recursive: true });
-      if (existsSync11(target)) rmSync2(target, { recursive: true, force: true });
+      if (existsSync12(stamp) && fingerprint(entry.dir) === fingerprint(target)) continue;
+      mkdirSync17(path46.dirname(target), { recursive: true });
+      if (existsSync12(target)) rmSync2(target, { recursive: true, force: true });
       cpSync(entry.dir, target, { recursive: true });
       writeFileSync13(stamp, `${deps.version}
 `, "utf8");
@@ -51810,7 +53098,7 @@ function installPackagedSkills(deps) {
   try {
     return installBundledSkills({
       dshHome: deps.dshHome,
-      assetsRoot: path43.join(packageRoot(), "assets", "skills"),
+      assetsRoot: path46.join(packageRoot(), "assets", "skills"),
       version: packageVersion(),
       log: deps.log
     });
@@ -51820,9 +53108,9 @@ function installPackagedSkills(deps) {
 }
 
 // src/extensions/service.ts
-import { spawn as spawn6 } from "node:child_process";
-import { existsSync as existsSync12, readFileSync as readFileSync19, renameSync as renameSync3, unlinkSync as unlinkSync3, writeFileSync as writeFileSync14 } from "node:fs";
-import path44 from "node:path";
+import { spawn as spawn7 } from "node:child_process";
+import { existsSync as existsSync13, readFileSync as readFileSync19, renameSync as renameSync3, unlinkSync as unlinkSync3, writeFileSync as writeFileSync14 } from "node:fs";
+import path47 from "node:path";
 
 // src/extensions/registry.ts
 var EXTENSIONS = [
@@ -51933,25 +53221,25 @@ function verdictFor(host, entry) {
   }
   return { level: "ok", message: "" };
 }
-function detectHostVersion(profileDir, fs9) {
+function detectHostVersion(profileDir, fs12) {
   const roots = ["dsh-app-boot", "dsh-official-bundles", "dsh-base"];
   for (const name2 of roots) {
     const file2 = [profileDir, "node_modules", "@deepseek-ai", name2, "package.json"].join("\\");
-    const version2 = readPackageVersion(file2, fs9);
+    const version2 = readPackageVersion(file2, fs12);
     if (version2 !== void 0) return version2;
   }
   const scopeDir = [profileDir, "node_modules", "@deepseek-ai"].join("\\");
-  if (typeof fs9.readdirSync !== "function") return void 0;
+  if (typeof fs12.readdirSync !== "function") return void 0;
   let names = [];
   try {
-    names = fs9.readdirSync(scopeDir);
+    names = fs12.readdirSync(scopeDir);
   } catch {
     return void 0;
   }
   const counts = /* @__PURE__ */ new Map();
   for (const name2 of names) {
     if (!name2.startsWith("dsh-")) continue;
-    const version2 = readPackageVersion([scopeDir, name2, "package.json"].join("\\"), fs9);
+    const version2 = readPackageVersion([scopeDir, name2, "package.json"].join("\\"), fs12);
     if (version2 === void 0) continue;
     counts.set(version2, (counts.get(version2) ?? 0) + 1);
   }
@@ -51965,17 +53253,17 @@ function detectHostVersion(profileDir, fs9) {
   }
   return best;
 }
-function readPackageVersion(file2, fs9) {
+function readPackageVersion(file2, fs12) {
   try {
-    if (!fs9.existsSync(file2)) return void 0;
-    const parsed = JSON.parse(fs9.readFileSync(file2, "utf8"));
+    if (!fs12.existsSync(file2)) return void 0;
+    const parsed = JSON.parse(fs12.readFileSync(file2, "utf8"));
     return typeof parsed?.version === "string" && parsed.version.trim() !== "" ? parsed.version.trim() : void 0;
   } catch {
     return void 0;
   }
 }
-function buildCompatReport(profileDir, fs9) {
-  const host = detectHostVersion(profileDir, fs9);
+function buildCompatReport(profileDir, fs12) {
+  const host = detectHostVersion(profileDir, fs12);
   const packages = COMPAT.map((entry) => {
     const verdict = verdictFor(host, entry);
     return { packageName: entry.packageName, label: entry.label, level: verdict.level, message: verdict.message };
@@ -51997,7 +53285,7 @@ function isExtensionAction(value) {
   return typeof value === "string" && EXTENSION_ACTIONS.includes(value);
 }
 var nodeFs = {
-  existsSync: (file2) => existsSync12(file2),
+  existsSync: (file2) => existsSync13(file2),
   // 包一层而不是直接传引用：node 的 readFileSync 是重载，直接传会被 TS 判成 Buffer 那个签名。
   readFileSync: (file2, encoding) => readFileSync19(file2, encoding),
   writeFileSync: (file2, data, encoding) => writeFileSync14(file2, data, encoding),
@@ -52005,17 +53293,17 @@ var nodeFs = {
   unlinkSync: (file2) => unlinkSync3(file2)
 };
 function profilePackageFile(profileDir) {
-  return path44.join(profileDir, "package.json");
+  return path47.join(profileDir, "package.json");
 }
-function asRecord6(value) {
+function asRecord7(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
-function readProfilePackage(profileDir, fs9 = nodeFs) {
+function readProfilePackage(profileDir, fs12 = nodeFs) {
   const file2 = profilePackageFile(profileDir);
-  if (!fs9.existsSync(file2)) return { kind: "missing", file: file2 };
+  if (!fs12.existsSync(file2)) return { kind: "missing", file: file2 };
   let text2;
   try {
-    text2 = fs9.readFileSync(file2, "utf8");
+    text2 = fs12.readFileSync(file2, "utf8");
   } catch (error62) {
     return { kind: "broken", file: file2, message: `\u8BFB\u4E0D\u51FA\u6765\uFF1A${String(error62?.message ?? error62).slice(0, 160)}` };
   }
@@ -52030,33 +53318,33 @@ function readProfilePackage(profileDir, fs9 = nodeFs) {
   }
 }
 function bundlesOf(doc) {
-  const profile = asRecord6(asRecord6(doc.dsh).profile);
+  const profile = asRecord7(asRecord7(doc.dsh).profile);
   const bundles = profile.bundles;
   return Array.isArray(bundles) ? bundles.filter((name2) => typeof name2 === "string") : [];
 }
 function dependenciesOf(doc) {
-  return asRecord6(doc.dependencies);
+  return asRecord7(doc.dependencies);
 }
 function installedPackageFile(profileDir, packageName) {
-  return path44.join(profileDir, "node_modules", ...packageName.split("/"), "package.json");
+  return path47.join(profileDir, "node_modules", ...packageName.split("/"), "package.json");
 }
-function readInstalledVersion(profileDir, spec, fs9) {
+function readInstalledVersion(profileDir, spec, fs12) {
   const file2 = installedPackageFile(profileDir, spec.packageName);
-  if (!fs9.existsSync(file2)) return void 0;
+  if (!fs12.existsSync(file2)) return void 0;
   try {
-    const parsed = JSON.parse(fs9.readFileSync(file2, "utf8"));
-    const version2 = asRecord6(parsed).version;
+    const parsed = JSON.parse(fs12.readFileSync(file2, "utf8"));
+    const version2 = asRecord7(parsed).version;
     return typeof version2 === "string" && version2 !== "" ? version2 : void 0;
   } catch {
     return void 0;
   }
 }
 function readExtensionStatus(profileDir, spec, options = {}) {
-  const fs9 = options.fs ?? nodeFs;
-  const read = readProfilePackage(profileDir, fs9);
+  const fs12 = options.fs ?? nodeFs;
+  const read = readProfilePackage(profileDir, fs12);
   const doc = read.kind === "ok" ? read.doc : {};
   const hasDependency = typeof dependenciesOf(doc)[spec.packageName] === "string";
-  const installed = hasDependency && fs9.existsSync(installedPackageFile(profileDir, spec.packageName));
+  const installed = hasDependency && fs12.existsSync(installedPackageFile(profileDir, spec.packageName));
   const enabled = bundlesOf(doc).includes(spec.packageName);
   const status = {
     id: spec.id,
@@ -52065,11 +53353,11 @@ function readExtensionStatus(profileDir, spec, options = {}) {
     installed,
     enabled
   };
-  const version2 = installed ? readInstalledVersion(profileDir, spec, fs9) : void 0;
+  const version2 = installed ? readInstalledVersion(profileDir, spec, fs12) : void 0;
   if (version2 !== void 0) status.version = version2;
   if (options.pendingRestart?.has(spec.id) === true) status.needsRestart = true;
   try {
-    const report = buildCompatReport(profileDir, fs9);
+    const report = buildCompatReport(profileDir, fs12);
     status.compat = verdictFor(report.host, entryOf(spec.packageName));
   } catch {
     status.compat = { level: "warn", message: "\u517C\u5BB9\u6027\u5224\u65AD\u5931\u8D25\uFF08\u5DF2\u5FFD\u7565\uFF0C\u6309\u672A\u9A8C\u8BC1\u5904\u7406\uFF09\u3002" };
@@ -52110,14 +53398,14 @@ function cloneDoc(doc) {
 function applyWrites(doc, writes, spec) {
   const next = cloneDoc(doc);
   if (writes.addDependency !== void 0 || writes.removeDependency === true) {
-    const dependencies = { ...asRecord6(next.dependencies) };
+    const dependencies = { ...asRecord7(next.dependencies) };
     if (writes.removeDependency === true) delete dependencies[spec.packageName];
     if (writes.addDependency !== void 0) dependencies[spec.packageName] = writes.addDependency;
     next.dependencies = dependencies;
   }
   if (writes.addBundle === true || writes.removeBundle === true) {
-    const dsh = { ...asRecord6(next.dsh) };
-    const profile = { ...asRecord6(dsh.profile) };
+    const dsh = { ...asRecord7(next.dsh) };
+    const profile = { ...asRecord7(dsh.profile) };
     const current = bundlesOf(next).filter((name2) => name2 !== spec.packageName);
     if (writes.removeBundle !== true && writes.addBundle === true) current.push(spec.packageName);
     profile.bundles = current;
@@ -52139,40 +53427,40 @@ function verifyWrites(doc, writes, spec) {
   if (writes.removeBundle === true && bundles.includes(spec.packageName)) return "bundles \u91CC\u6CA1\u79FB\u9664\u5B83";
   return void 0;
 }
-function restoreFile(file2, originalText, fs9) {
+function restoreFile(file2, originalText, fs12) {
   try {
     const tmp = `${file2}.dafeiyu-restore-${Date.now()}.tmp`;
-    fs9.writeFileSync(tmp, originalText, "utf8");
-    fs9.renameSync(tmp, file2);
+    fs12.writeFileSync(tmp, originalText, "utf8");
+    fs12.renameSync(tmp, file2);
     return true;
   } catch {
     try {
-      fs9.writeFileSync(file2, originalText, "utf8");
+      fs12.writeFileSync(file2, originalText, "utf8");
       return true;
     } catch {
       return false;
     }
   }
 }
-function writeProfilePackage(file2, nextDoc, originalText, writes, spec, fs9 = nodeFs) {
+function writeProfilePackage(file2, nextDoc, originalText, writes, spec, fs12 = nodeFs) {
   const text2 = `${JSON.stringify(nextDoc, null, 2)}
 `;
   const tmp = `${file2}.dafeiyu-${Date.now()}.tmp`;
   try {
     try {
-      fs9.writeFileSync(`${file2}.bak`, originalText, "utf8");
+      fs12.writeFileSync(`${file2}.bak`, originalText, "utf8");
     } catch (error62) {
       return { ok: false, message: `\u5907\u4EFD\u5931\u8D25\uFF0C\u6CA1\u6709\u52A8 profile\uFF1A${String(error62?.message ?? error62).slice(0, 160)}` };
     }
-    fs9.writeFileSync(tmp, text2, "utf8");
-    fs9.renameSync(tmp, file2);
+    fs12.writeFileSync(tmp, text2, "utf8");
+    fs12.renameSync(tmp, file2);
     let parsed;
     try {
-      parsed = JSON.parse(fs9.readFileSync(file2, "utf8"));
+      parsed = JSON.parse(fs12.readFileSync(file2, "utf8"));
     } catch (error62) {
-      const restored = restoreFile(file2, originalText, fs9);
+      const restored = restoreFile(file2, originalText, fs12);
       try {
-        fs9.unlinkSync?.(tmp);
+        fs12.unlinkSync?.(tmp);
       } catch {
       }
       return {
@@ -52181,9 +53469,9 @@ function writeProfilePackage(file2, nextDoc, originalText, writes, spec, fs9 = n
         message: `\u5199\u540E\u8BFB\u4E0D\u56DE\u6765\uFF08${String(error62?.message ?? error62).slice(0, 120)}\uFF09${restored ? "\uFF0C\u5DF2\u56DE\u6EDA" : "\uFF0C\u56DE\u6EDA\u4E5F\u5931\u8D25\u4E86\uFF0C\u8BF7\u770B package.json.bak"}`
       };
     }
-    const mismatch = verifyWrites(asRecord6(parsed), writes, spec);
+    const mismatch = verifyWrites(asRecord7(parsed), writes, spec);
     if (mismatch !== void 0) {
-      const restored = restoreFile(file2, originalText, fs9);
+      const restored = restoreFile(file2, originalText, fs12);
       return {
         ok: false,
         rolledBack: restored,
@@ -52192,9 +53480,9 @@ function writeProfilePackage(file2, nextDoc, originalText, writes, spec, fs9 = n
     }
     return { ok: true };
   } catch (error62) {
-    const restored = restoreFile(file2, originalText, fs9);
+    const restored = restoreFile(file2, originalText, fs12);
     try {
-      fs9.unlinkSync?.(tmp);
+      fs12.unlinkSync?.(tmp);
     } catch {
     }
     return {
@@ -52209,8 +53497,8 @@ function pnpmInstallArgs(pnpmScript) {
   return [pnpmScript, "install"];
 }
 function resolveRuntimeDir(env = process.env, options = {}) {
-  const exists = options.exists ?? existsSync12;
-  const hasPnpm = (dir) => exists(path44.join(dir, "dependencies", "pnpm", "bin", "pnpm.mjs"));
+  const exists = options.exists ?? existsSync13;
+  const hasPnpm = (dir) => exists(path47.join(dir, "dependencies", "pnpm", "bin", "pnpm.mjs"));
   const candidates = [];
   const explicit = (env.DSH_RUNTIME_DIR ?? "").trim();
   if (explicit !== "") candidates.push(explicit);
@@ -52218,17 +53506,17 @@ function resolveRuntimeDir(env = process.env, options = {}) {
   if (installDir !== "") {
     let current = installDir;
     for (let depth = 0; depth < 8; depth += 1) {
-      const parent = path44.dirname(current);
+      const parent = path47.dirname(current);
       if (parent === current) break;
       current = parent;
-      if (path44.basename(current).toLowerCase() === "resources") {
-        candidates.push(path44.join(current, "runtime", "primary-runtime"), path44.join(current, "runtime"));
+      if (path47.basename(current).toLowerCase() === "resources") {
+        candidates.push(path47.join(current, "runtime", "primary-runtime"), path47.join(current, "runtime"));
         break;
       }
     }
   }
   const resources = (options.resourcesPath ?? process.resourcesPath ?? "").trim();
-  if (resources !== "") candidates.push(path44.join(resources, "runtime", "primary-runtime"), path44.join(resources, "runtime"));
+  if (resources !== "") candidates.push(path47.join(resources, "runtime", "primary-runtime"), path47.join(resources, "runtime"));
   for (const dir of candidates) if (hasPnpm(dir)) return dir;
   return void 0;
 }
@@ -52246,9 +53534,9 @@ function runPnpmInstall(input2) {
   if (runtimeDir === void 0) {
     return Promise.resolve({ ok: false, message: "\u627E\u4E0D\u5230\u5BBF\u4E3B\u81EA\u5E26\u7684 pnpm\uFF08\u8FD0\u884C\u65F6\u76EE\u5F55\u672A\u5B9A\u4F4D\uFF09\uFF0C\u6CA1\u6CD5\u5B89\u88C5\uFF1B\u8BF7\u7528\u684C\u9762\u7248\u5B89\u88C5\u5668\u91CD\u88C5\u540E\u518D\u8BD5" });
   }
-  const pnpmScript = path44.join(runtimeDir, "dependencies", "pnpm", "bin", "pnpm.mjs");
-  const nodeExe = path44.join(runtimeDir, "dependencies", "node", "bin", process.platform === "win32" ? "node.exe" : "node");
-  const useBundledNode = existsSync12(nodeExe);
+  const pnpmScript = path47.join(runtimeDir, "dependencies", "pnpm", "bin", "pnpm.mjs");
+  const nodeExe = path47.join(runtimeDir, "dependencies", "node", "bin", process.platform === "win32" ? "node.exe" : "node");
+  const useBundledNode = existsSync13(nodeExe);
   const command = useBundledNode ? nodeExe : process.execPath;
   const env = useBundledNode ? { ...process.env } : { ...process.env, ELECTRON_RUN_AS_NODE: "1" };
   return new Promise((resolve) => {
@@ -52262,7 +53550,7 @@ function runPnpmInstall(input2) {
     };
     let child;
     try {
-      child = spawn6(command, pnpmInstallArgs(pnpmScript), {
+      child = spawn7(command, pnpmInstallArgs(pnpmScript), {
         cwd: input2.profileDir,
         env,
         windowsHide: true,
@@ -52303,15 +53591,15 @@ var ACTION_VERB = {
   uninstall: "\u5DF2\u5378\u8F7D"
 };
 async function applyAction(profileDir, spec, action, options = {}) {
-  const fs9 = options.fs ?? nodeFs;
-  const read = readProfilePackage(profileDir, fs9);
+  const fs12 = options.fs ?? nodeFs;
+  const read = readProfilePackage(profileDir, fs12);
   if (read.kind === "missing") {
     return { ok: false, changed: false, needsRestart: false, message: `\u627E\u4E0D\u5230 profile \u7684 package.json\uFF08${read.file}\uFF09` };
   }
   if (read.kind === "broken") {
     return { ok: false, changed: false, needsRestart: false, message: `profile \u7684 package.json \u8BFB\u4E0D\u51FA\u6765\uFF1A${read.message}\uFF08\u5148\u4FEE\u597D\u5B83\uFF0C\u8FD9\u91CC\u4E0D\u8986\u76D6\u574F\u6587\u4EF6\uFF09` };
   }
-  const status = readExtensionStatus(profileDir, spec, { fs: fs9 });
+  const status = readExtensionStatus(profileDir, spec, { fs: fs12 });
   if (action === "install" && status.compat?.level === "block") {
     options.log?.("\u6269\u5C55\u5B89\u88C5\u88AB\u517C\u5BB9\u6027\u62E6\u4E0B", { id: spec.id, message: status.compat.message });
     return { ok: false, changed: false, needsRestart: false, message: status.compat.message };
@@ -52326,7 +53614,7 @@ async function applyAction(profileDir, spec, action, options = {}) {
     return { ok: true, changed: false, needsRestart: false, message: plan.message };
   }
   const nextDoc = applyWrites(read.doc, plan.writes, spec);
-  const written = writeProfilePackage(read.file, nextDoc, read.text, plan.writes, spec, fs9);
+  const written = writeProfilePackage(read.file, nextDoc, read.text, plan.writes, spec, fs12);
   if (!written.ok) {
     options.log?.("\u6269\u5C55 profile \u5199\u5165\u5931\u8D25", { id: spec.id, action, message: written.message ?? "" });
     return { ok: false, changed: false, needsRestart: false, message: written.message };
@@ -52335,7 +53623,7 @@ async function applyAction(profileDir, spec, action, options = {}) {
     const runner = options.runPnpm ?? runPnpmInstall;
     const result2 = await runner({ profileDir, timeoutMs: options.timeoutMs ?? PNPM_TIMEOUT_MS });
     if (!result2.ok) {
-      const restored = restoreFile(read.file, read.text, fs9);
+      const restored = restoreFile(read.file, read.text, fs12);
       options.log?.("\u6269\u5C55 pnpm \u5931\u8D25\uFF0Cprofile \u5DF2\u56DE\u6EDA", { id: spec.id, action, message: result2.message });
       return {
         ok: false,
@@ -52346,7 +53634,7 @@ async function applyAction(profileDir, spec, action, options = {}) {
     }
   }
   options.pendingRestart?.add(spec.id);
-  const after = readExtensionStatus(profileDir, spec, { fs: fs9, pendingRestart: options.pendingRestart });
+  const after = readExtensionStatus(profileDir, spec, { fs: fs12, pendingRestart: options.pendingRestart });
   options.log?.("\u6269\u5C55\u52A8\u4F5C\u5B8C\u6210\uFF08\u9700\u91CD\u542F\u751F\u6548\uFF09", { id: spec.id, action, version: after.version ?? "" });
   return {
     ok: true,
@@ -52358,12 +53646,12 @@ async function applyAction(profileDir, spec, action, options = {}) {
   };
 }
 function createExtensionsService(deps) {
-  const fs9 = deps.fs ?? nodeFs;
+  const fs12 = deps.fs ?? nodeFs;
   const pendingRestart = deps.pendingRestart ?? /* @__PURE__ */ new Set();
   return {
     profileDir: deps.profileDir,
     list() {
-      return readExtensions(deps.profileDir, { fs: fs9, pendingRestart });
+      return readExtensions(deps.profileDir, { fs: fs12, pendingRestart });
     },
     async act(id, action) {
       const spec = findExtension(id);
@@ -52374,7 +53662,7 @@ function createExtensionsService(deps) {
         return { ok: false, changed: false, needsRestart: false, message: `\u4E0D\u652F\u6301\u7684\u52A8\u4F5C\uFF1A${String(action ?? "").slice(0, 40)}` };
       }
       return applyAction(deps.profileDir, spec, action, {
-        fs: fs9,
+        fs: fs12,
         runPnpm: deps.runPnpm,
         log: deps.log,
         pendingRestart,
@@ -52387,19 +53675,19 @@ function resolveProfileDir2(env = process.env, dshHome) {
   const explicit = (env.DSH_PROFILE_DIR ?? "").trim();
   if (explicit !== "") return explicit;
   const profile = (env.DSH_PROFILE ?? "").trim() || "desktop";
-  return path44.join(dshHome, "profiles", profile);
+  return path47.join(dshHome, "profiles", profile);
 }
 
 // src/extensions/routes.ts
 var EXTENSIONS_ROUTE = "/api/dsh-remote-control/extensions";
 var EXTENSIONS_ACTION_ROUTE = "/api/dsh-remote-control/extensions/action";
 var COMPAT_ROUTE = "/api/dsh-remote-dafeiyu/compat";
-function json12(response, status, body) {
+function json13(response, status, body) {
   const payload = JSON.stringify(body);
   response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
   response.end(payload);
 }
-function rejected5(request) {
+function rejected6(request) {
   if (!hostIsLoopback(request.headers.host)) return "host-not-loopback";
   if (!originIsLoopbackOrAbsent(request.headers.origin)) return "origin-not-trusted";
   return void 0;
@@ -52408,7 +53696,7 @@ var GUARD_MESSAGE = {
   "host-not-loopback": "\u53EA\u63A5\u53D7\u672C\u673A\u56DE\u73AF\u8BF7\u6C42",
   "origin-not-trusted": "\u8BF7\u6C42\u6765\u6E90\u4E0D\u53EF\u4FE1\uFF08\u53EA\u8BA4\u5BBF\u4E3B\u81EA\u5DF1\uFF09"
 };
-function readBody6(request) {
+function readBody7(request) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
@@ -52429,22 +53717,22 @@ function extensionsListHandler(deps) {
   return (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied3 = rejected5(request);
+    const denied3 = rejected6(request);
     if (denied3 !== void 0) {
       deps.log("\u6269\u5C55\u5217\u8868\u8BF7\u6C42\u88AB\u5B88\u536B\u62D2", { guard: denied3 });
-      json12(response, 403, { ok: false, error: denied3, message: GUARD_MESSAGE[denied3] ?? "\u8BF7\u6C42\u4E0D\u53EF\u4FE1" });
+      json13(response, 403, { ok: false, error: denied3, message: GUARD_MESSAGE[denied3] ?? "\u8BF7\u6C42\u4E0D\u53EF\u4FE1" });
       return;
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
-      json12(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET" });
+      json13(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET" });
       return;
     }
     try {
-      json12(response, 200, { ok: true, extensions: deps.list() });
+      json13(response, 200, { ok: true, extensions: deps.list() });
     } catch (error62) {
       const message = String(error62?.message ?? error62).slice(0, 200);
       deps.log("\u6269\u5C55\u5217\u8868\u8BFB\u4E0D\u51FA\u6765", { message });
-      json12(response, 500, { ok: false, message: `\u8BFB\u4E0D\u51FA\u6765\uFF1A${message}`, extensions: [] });
+      json13(response, 500, { ok: false, message: `\u8BFB\u4E0D\u51FA\u6765\uFF1A${message}`, extensions: [] });
     }
   };
 }
@@ -52452,21 +53740,21 @@ function compatHandler(deps) {
   return (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied3 = rejected5(request);
+    const denied3 = rejected6(request);
     if (denied3 !== void 0) {
-      json12(response, 403, { ok: false, error: denied3, message: GUARD_MESSAGE[denied3] ?? "\u8BF7\u6C42\u4E0D\u53EF\u4FE1" });
+      json13(response, 403, { ok: false, error: denied3, message: GUARD_MESSAGE[denied3] ?? "\u8BF7\u6C42\u4E0D\u53EF\u4FE1" });
       return;
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
-      json12(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET" });
+      json13(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET" });
       return;
     }
     try {
-      json12(response, 200, { ok: true, ...deps.report() });
+      json13(response, 200, { ok: true, ...deps.report() });
     } catch (error62) {
       const message = String(error62?.message ?? error62).slice(0, 200);
       deps.log("\u517C\u5BB9\u62A5\u544A\u7B97\u4E0D\u51FA\u6765", { message });
-      json12(response, 200, { ok: true, packages: [], blockedRooms: [], warnRooms: [], message });
+      json13(response, 200, { ok: true, packages: [], blockedRooms: [], warnRooms: [], message });
     }
   };
 }
@@ -52474,30 +53762,30 @@ function extensionsActionHandler(deps) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied3 = rejected5(request);
+    const denied3 = rejected6(request);
     if (denied3 !== void 0) {
       deps.log("\u6269\u5C55\u52A8\u4F5C\u8BF7\u6C42\u88AB\u5B88\u536B\u62D2", { guard: denied3 });
-      json12(response, 403, { ok: false, error: denied3, message: GUARD_MESSAGE[denied3] ?? "\u8BF7\u6C42\u4E0D\u53EF\u4FE1" });
+      json13(response, 403, { ok: false, error: denied3, message: GUARD_MESSAGE[denied3] ?? "\u8BF7\u6C42\u4E0D\u53EF\u4FE1" });
       return;
     }
     if (request.method !== "POST") {
-      json12(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST" });
+      json13(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST" });
       return;
     }
     if (String(request.headers["x-drc-pair"] ?? "") === "") {
-      json12(response, 403, { ok: false, error: "missing x-drc-pair", message: "\u7F3A\u5C11 x-drc-pair \u5934\uFF08\u53EA\u6709\u672C\u673A\u9875\u9762\u80FD\u6539\u6269\u5C55\uFF09" });
+      json13(response, 403, { ok: false, error: "missing x-drc-pair", message: "\u7F3A\u5C11 x-drc-pair \u5934\uFF08\u53EA\u6709\u672C\u673A\u9875\u9762\u80FD\u6539\u6269\u5C55\uFF09" });
       return;
     }
     let body;
     try {
-      const text2 = await readBody6(request);
+      const text2 = await readBody7(request);
       const parsed = JSON.parse(text2 === "" ? "{}" : text2);
       if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("\u8BF7\u6C42\u4F53\u4E0D\u662F JSON \u5BF9\u8C61");
       body = parsed;
     } catch (error62) {
       const message = String(error62?.message ?? error62).slice(0, 160);
       deps.log("\u6269\u5C55\u52A8\u4F5C\u7684\u8BF7\u6C42\u4F53\u8BFB\u4E0D\u51FA\u6765", { message });
-      json12(response, 400, { ok: false, message: `\u8BF7\u6C42\u4F53\u4E0D\u5BF9\uFF1A${message}` });
+      json13(response, 400, { ok: false, message: `\u8BF7\u6C42\u4F53\u4E0D\u5BF9\uFF1A${message}` });
       return;
     }
     const id = typeof body.id === "string" ? body.id : "";
@@ -52515,7 +53803,7 @@ function extensionsActionHandler(deps) {
     } catch (error62) {
       deps.log("\u6269\u5C55\u52A8\u4F5C\u540E\u5217\u8868\u5237\u65B0\u5931\u8D25", { message: String(error62?.message ?? error62).slice(0, 160) });
     }
-    json12(response, 200, {
+    json13(response, 200, {
       ok: result2.ok === true,
       changed: result2.changed === true,
       needsRestart: result2.needsRestart === true,
@@ -52659,17 +53947,17 @@ function startExtensions(ctx, deps) {
 
 // src/memory/routes.ts
 var MEMORY_ROUTE = "/api/dsh-remote-dafeiyu/memory";
-function json13(response, status, body) {
+function json14(response, status, body) {
   const payload = JSON.stringify(body);
   response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
   response.end(payload);
 }
-function rejected6(request) {
+function rejected7(request) {
   if (!hostIsLoopback(request.headers.host)) return "host-not-loopback";
   if (!originIsLoopbackOrAbsent(request.headers.origin)) return "origin-not-trusted";
   return void 0;
 }
-function readBody7(request) {
+function readBody8(request) {
   return new Promise((resolve) => {
     const chunks = [];
     let size = 0;
@@ -52703,39 +53991,39 @@ function personaOf(request) {
 }
 function memoryHandler(deps) {
   return async (request, response) => {
-    const denied3 = rejected6(request);
+    const denied3 = rejected7(request);
     if (denied3) {
-      json13(response, 403, { ok: false, error: denied3 });
+      json14(response, 403, { ok: false, error: denied3 });
       return;
     }
     if (request.method === "GET" || request.method === "HEAD") {
       const persona2 = personaOf(request);
       if (persona2 === "") {
-        json13(response, 400, { ok: false, error: "\u7F3A\u5C11 persona \u53C2\u6570" });
+        json14(response, 400, { ok: false, error: "\u7F3A\u5C11 persona \u53C2\u6570" });
         return;
       }
-      json13(response, 200, { ok: true, persona: persona2, entries: deps.service.list(persona2) });
+      json14(response, 200, { ok: true, persona: persona2, entries: deps.service.list(persona2) });
       return;
     }
     if (request.method !== "POST") {
-      json13(response, 405, { ok: false, error: "\u53EA\u652F\u6301 GET / POST" });
+      json14(response, 405, { ok: false, error: "\u53EA\u652F\u6301 GET / POST" });
       return;
     }
-    const body = await readBody7(request);
+    const body = await readBody8(request);
     if (!body.ok) {
-      json13(response, body.status, { ok: false, error: body.error });
+      json14(response, body.status, { ok: false, error: body.error });
       return;
     }
     let parsed;
     try {
       parsed = body.text === "" ? {} : JSON.parse(body.text);
     } catch {
-      json13(response, 400, { ok: false, error: "\u8BF7\u6C42\u4F53\u4E0D\u662F\u5408\u6CD5 JSON" });
+      json14(response, 400, { ok: false, error: "\u8BF7\u6C42\u4F53\u4E0D\u662F\u5408\u6CD5 JSON" });
       return;
     }
     const persona = typeof parsed.persona === "string" ? parsed.persona.trim() : "";
     if (persona === "") {
-      json13(response, 400, { ok: false, error: "\u7F3A\u5C11 persona" });
+      json14(response, 400, { ok: false, error: "\u7F3A\u5C11 persona" });
       return;
     }
     const action = typeof parsed.action === "string" ? parsed.action : "add";
@@ -52743,39 +54031,39 @@ function memoryHandler(deps) {
       const text2 = typeof parsed.text === "string" ? parsed.text : "";
       const result2 = deps.service.add(persona, text2, { importance: parsed.importance, source: "manual" });
       if (!result2.ok) {
-        json13(response, 400, { ok: false, error: result2.error });
+        json14(response, 400, { ok: false, error: result2.error });
         return;
       }
-      json13(response, 200, { ok: true, entries: deps.service.list(persona) });
+      json14(response, 200, { ok: true, entries: deps.service.list(persona) });
       return;
     }
     if (action === "remove") {
       const id = typeof parsed.id === "string" ? parsed.id : "";
       if (id === "" || !deps.service.remove(persona, id)) {
-        json13(response, 400, { ok: false, error: "\u6CA1\u6709\u8FD9\u6761\u8BB0\u5FC6" });
+        json14(response, 400, { ok: false, error: "\u6CA1\u6709\u8FD9\u6761\u8BB0\u5FC6" });
         return;
       }
-      json13(response, 200, { ok: true, entries: deps.service.list(persona) });
+      json14(response, 200, { ok: true, entries: deps.service.list(persona) });
       return;
     }
     if (action === "update") {
       const id = typeof parsed.id === "string" ? parsed.id : "";
       if (id === "" || !deps.service.update(persona, id, { text: parsed.text, importance: parsed.importance })) {
-        json13(response, 400, { ok: false, error: "\u6CA1\u6709\u8FD9\u6761\u8BB0\u5FC6" });
+        json14(response, 400, { ok: false, error: "\u6CA1\u6709\u8FD9\u6761\u8BB0\u5FC6" });
         return;
       }
-      json13(response, 200, { ok: true, entries: deps.service.list(persona) });
+      json14(response, 200, { ok: true, entries: deps.service.list(persona) });
       return;
     }
     if (action === "clear") {
       if (!deps.service.clear(persona)) {
-        json13(response, 500, { ok: false, error: "\u6E05\u7A7A\u5931\u8D25" });
+        json14(response, 500, { ok: false, error: "\u6E05\u7A7A\u5931\u8D25" });
         return;
       }
-      json13(response, 200, { ok: true, entries: [] });
+      json14(response, 200, { ok: true, entries: [] });
       return;
     }
-    json13(response, 400, { ok: false, error: `\u672A\u77E5\u52A8\u4F5C\uFF1A${action}` });
+    json14(response, 400, { ok: false, error: `\u672A\u77E5\u52A8\u4F5C\uFF1A${action}` });
   };
 }
 function registerMemoryRoutes(webServer, deps) {
@@ -53058,12 +54346,12 @@ function startMemory(ctx, deps) {
 }
 
 // src/backup/service.ts
-import { existsSync as existsSync15, mkdirSync as mkdirSync18, readdirSync as readdirSync8, readFileSync as readFileSync22, renameSync as renameSync4, rmSync as rmSync4, statSync as statSync7, writeFileSync as writeFileSync16 } from "node:fs";
-import path47 from "node:path";
+import { existsSync as existsSync16, mkdirSync as mkdirSync19, readdirSync as readdirSync8, readFileSync as readFileSync22, renameSync as renameSync4, rmSync as rmSync4, statSync as statSync7, writeFileSync as writeFileSync16 } from "node:fs";
+import path50 from "node:path";
 
 // src/backup/config.ts
-import { existsSync as existsSync13, readFileSync as readFileSync20 } from "node:fs";
-import path45 from "node:path";
+import { existsSync as existsSync14, readFileSync as readFileSync20 } from "node:fs";
+import path48 from "node:path";
 var DEFAULT_BACKUP_CONFIG = {
   enabled: false,
   repoUrl: "",
@@ -53075,19 +54363,19 @@ var DEFAULT_BACKUP_CONFIG = {
   restoreBackupSuffix: "before-restore"
 };
 function backupDir(dshHome) {
-  return path45.join(dshHome, "dsh-backup-git");
+  return path48.join(dshHome, "dsh-backup-git");
 }
 function configFile(dshHome) {
-  return path45.join(backupDir(dshHome), "config.json");
+  return path48.join(backupDir(dshHome), "config.json");
 }
 function credentialFile(dshHome) {
-  return path45.join(backupDir(dshHome), "credential.json");
+  return path48.join(backupDir(dshHome), "credential.json");
 }
 function statusFile(dshHome) {
-  return path45.join(backupDir(dshHome), "status.json");
+  return path48.join(backupDir(dshHome), "status.json");
 }
 function cosStatusFile(dshHome) {
-  return path45.join(dshHome, "cos-backup", "status.json");
+  return path48.join(dshHome, "cos-backup", "status.json");
 }
 function readCosStatus(dshHome) {
   try {
@@ -53100,11 +54388,11 @@ function readCosStatus(dshHome) {
   }
 }
 function workDir(dshHome) {
-  return path45.join(backupDir(dshHome), "work");
+  return path48.join(backupDir(dshHome), "work");
 }
 function readBackupConfig(dshHome) {
   const file2 = configFile(dshHome);
-  if (!existsSync13(file2)) return { config: { ...DEFAULT_BACKUP_CONFIG } };
+  if (!existsSync14(file2)) return { config: { ...DEFAULT_BACKUP_CONFIG } };
   let parsed;
   try {
     parsed = JSON.parse(readFileSync20(file2, "utf8"));
@@ -53220,7 +54508,7 @@ function writeBackupConfig(dshHome, config2) {
 }
 function readToken(dshHome) {
   const file2 = credentialFile(dshHome);
-  if (!existsSync13(file2)) return "";
+  if (!existsSync14(file2)) return "";
   try {
     const parsed = JSON.parse(readFileSync20(file2, "utf8"));
     return typeof parsed.token === "string" ? parsed.token.trim() : "";
@@ -53245,7 +54533,7 @@ function redactToken(token) {
 }
 
 // src/backup/git.ts
-import { spawn as spawn7, spawnSync } from "node:child_process";
+import { spawn as spawn8, spawnSync } from "node:child_process";
 var DEFAULT_TIMEOUT_MS = 12e4;
 var MAX_BUFFER = 32 * 1024 * 1024;
 function baseEnv(extra) {
@@ -53305,7 +54593,7 @@ function runGitAsync(args, options) {
     };
     let timer = setTimeout(() => void 0, 0);
     try {
-      const child = spawn7("git", args, {
+      const child = spawn8("git", args, {
         cwd: options.cwd,
         env: baseEnv(options.env),
         windowsHide: true,
@@ -53334,19 +54622,19 @@ function runGitAsync(args, options) {
 
 // src/backup/pack.ts
 import { createHash as createHash7 } from "node:crypto";
-import { existsSync as existsSync14, readdirSync as readdirSync7, readFileSync as readFileSync21, statSync as statSync6 } from "node:fs";
+import { existsSync as existsSync15, readdirSync as readdirSync7, readFileSync as readFileSync21, statSync as statSync6 } from "node:fs";
 import { chmod, copyFile, mkdir, readFile, readdir, rename, rm, stat as stat2, writeFile } from "node:fs/promises";
 import { hostname as hostname3 } from "node:os";
-import path46 from "node:path";
+import path49 from "node:path";
 function scanSessions(sessionsRoot) {
   const entries = [];
   for (const slug of safeDirs(sessionsRoot)) {
-    const slugDir = path46.join(sessionsRoot, slug);
+    const slugDir = path49.join(sessionsRoot, slug);
     for (const dirName of safeDirs(slugDir)) {
-      const sessionDir = path46.join(slugDir, dirName);
+      const sessionDir = path49.join(slugDir, dirName);
       for (const fileName of safeFiles(sessionDir)) {
         if (!isSessionFile(fileName)) continue;
-        const file2 = path46.join(sessionDir, fileName);
+        const file2 = path49.join(sessionDir, fileName);
         let stat3;
         try {
           stat3 = statSync6(file2);
@@ -53358,7 +54646,7 @@ function scanSessions(sessionsRoot) {
           dirName,
           fileName,
           file: file2,
-          relPath: path46.posix.join(slug, dirName, fileName),
+          relPath: path49.posix.join(slug, dirName, fileName),
           mtimeMs: stat3.mtimeMs,
           size: stat3.size
         });
@@ -53407,11 +54695,11 @@ function classify(input2) {
   return { hot: [...hot, ...revived], cooling, resting, revived };
 }
 async function buildHotTree(input2) {
-  const staging = path46.join(input2.stagingDir, "latest");
+  const staging = path49.join(input2.stagingDir, "latest");
   await resetDir(staging);
   const sessionList = [];
   for (const entry of input2.hot) {
-    const target = path46.join(staging, "sessions", entry.relPath);
+    const target = path49.join(staging, "sessions", entry.relPath);
     await copyFileFresh(entry.file, target);
     sessionList.push({
       key: sessionKey(entry),
@@ -53420,20 +54708,20 @@ async function buildHotTree(input2) {
       sha256: await sha256Of(entry.file)
     });
   }
-  const storages = await copyFlat(input2.storagesDir, path46.join(staging, "storages"));
+  const storages = await copyFlat(input2.storagesDir, path49.join(staging, "storages"));
   const profiles = [];
   if (input2.profileDir !== "") {
-    const target = path46.join(staging, "profiles", path46.basename(input2.profileDir));
+    const target = path49.join(staging, "profiles", path49.basename(input2.profileDir));
     for (const name2 of ["package.json", "cordis.patch.yml", "cordis.yml", "pnpm-workspace.yaml"]) {
-      const source = path46.join(input2.profileDir, name2);
-      if (!existsSync14(source)) continue;
-      await copyFileFresh(source, path46.join(target, name2));
+      const source = path49.join(input2.profileDir, name2);
+      if (!existsSync15(source)) continue;
+      await copyFileFresh(source, path49.join(target, name2));
       profiles.push(name2);
     }
   }
   let attachments = null;
   if (input2.includeAttachments) {
-    const counted = await copyTree(input2.attachmentsDir, path46.join(staging, "attachments"));
+    const counted = await copyTree(input2.attachmentsDir, path49.join(staging, "attachments"));
     if (counted.count > 0) attachments = counted;
   }
   const newestMtime = input2.hot.reduce((max, entry) => Math.max(max, entry.mtimeMs), 0);
@@ -53449,18 +54737,18 @@ async function buildHotTree(input2) {
     profiles,
     attachments
   };
-  await writeFile(path46.join(staging, "MANIFEST.json"), `${JSON.stringify(manifest, null, 2)}
+  await writeFile(path49.join(staging, "MANIFEST.json"), `${JSON.stringify(manifest, null, 2)}
 `, "utf8");
   return manifest;
 }
 async function buildArchiveTree(stagingDir, cooling) {
-  const root = path46.join(stagingDir, "archive");
+  const root = path49.join(stagingDir, "archive");
   let written = 0;
   let bytes = 0;
   const keys = [];
   for (const entry of cooling) {
-    const target = path46.join(root, entry.relPath);
-    if (existsSync14(target)) continue;
+    const target = path49.join(root, entry.relPath);
+    if (existsSync15(target)) continue;
     await copyFileFresh(entry.file, target);
     written += 1;
     bytes += entry.size;
@@ -53473,7 +54761,7 @@ async function resetDir(dir) {
   await mkdir(dir, { recursive: true });
 }
 async function removeDir(dir) {
-  if (!existsSync14(dir)) return;
+  if (!existsSync15(dir)) return;
   const options = { recursive: true, force: true, maxRetries: 5, retryDelay: 120 };
   try {
     await rm(dir, options);
@@ -53505,7 +54793,7 @@ async function stripReadOnly(dir) {
     return;
   }
   for (const entry of entries) {
-    const full = path46.join(dir, entry.name);
+    const full = path49.join(dir, entry.name);
     if (entry.isDirectory()) {
       await stripReadOnly(full);
       await chmod(full, 493).catch(() => void 0);
@@ -53516,8 +54804,8 @@ async function stripReadOnly(dir) {
   }
 }
 async function copyFileFresh(source, target) {
-  await mkdir(path46.dirname(target), { recursive: true });
-  if (existsSync14(target)) {
+  await mkdir(path49.dirname(target), { recursive: true });
+  if (existsSync15(target)) {
     await chmod(target, 420).catch(() => void 0);
     await rm(target, { force: true }).catch(() => void 0);
   }
@@ -53525,25 +54813,25 @@ async function copyFileFresh(source, target) {
   await chmod(target, 420).catch(() => void 0);
 }
 async function copyFlat(sourceDir, targetDir) {
-  if (!existsSync14(sourceDir)) return [];
+  if (!existsSync15(sourceDir)) return [];
   const names = [];
   for (const name2 of safeFiles(sourceDir)) {
     if (!/\.json$/.test(name2)) continue;
-    await copyFileFresh(path46.join(sourceDir, name2), path46.join(targetDir, name2));
+    await copyFileFresh(path49.join(sourceDir, name2), path49.join(targetDir, name2));
     names.push(name2);
   }
   return names;
 }
 async function copyTree(sourceDir, targetDir) {
   const total = { count: 0, bytes: 0 };
-  if (!existsSync14(sourceDir)) return total;
+  if (!existsSync15(sourceDir)) return total;
   await walk(sourceDir, targetDir, total);
   return total;
 }
 async function walk(sourceDir, targetDir, total) {
   for (const entry of await readdir(sourceDir, { withFileTypes: true })) {
-    const source = path46.join(sourceDir, entry.name);
-    const target = path46.join(targetDir, entry.name);
+    const source = path49.join(sourceDir, entry.name);
+    const target = path49.join(targetDir, entry.name);
     if (entry.isDirectory()) {
       await walk(source, target, total);
       continue;
@@ -53575,12 +54863,12 @@ function safeHostname() {
   }
 }
 function findProfileDir(profilesRoot, packageNames) {
-  if (!existsSync14(profilesRoot)) return "";
+  if (!existsSync15(profilesRoot)) return "";
   let best = { dir: "", mtimeMs: 0 };
   for (const name2 of safeDirs(profilesRoot)) {
-    const dir = path46.join(profilesRoot, name2);
-    const manifest = path46.join(dir, "package.json");
-    if (!existsSync14(manifest)) continue;
+    const dir = path49.join(profilesRoot, name2);
+    const manifest = path49.join(dir, "package.json");
+    if (!existsSync15(manifest)) continue;
     try {
       const parsed = JSON.parse(readFileSync21(manifest, "utf8"));
       const bundles = Array.isArray(parsed.dsh?.profile?.bundles) ? parsed.dsh.profile.bundles : [];
@@ -53744,7 +55032,7 @@ var BackupService = class {
     this.status.running = true;
     try {
       const dirs = this.layout();
-      mkdirSync18(dirs.base, { recursive: true });
+      mkdirSync19(dirs.base, { recursive: true });
       const archiveRemote = await this.fetchBranch(dirs.archiveRepo, this.config.archiveBranch);
       const archivedKeys = archivedKeysFromLsTree(archiveRemote.stdout);
       const sessions = scanSessions(dirs.sessionsRoot);
@@ -53831,13 +55119,13 @@ var BackupService = class {
     return {
       base,
       work: workDir(this.deps.dshHome),
-      staging: path47.join(base, "staging"),
-      hotRepo: path47.join(workDir(this.deps.dshHome), "hot"),
-      archiveRepo: path47.join(workDir(this.deps.dshHome), "archive"),
-      sessionsRoot: path47.join(this.deps.dshHome, "sessions"),
-      storagesDir: path47.join(this.deps.dshHome, "storages"),
-      profilesRoot: path47.join(this.deps.dshHome, "profiles"),
-      attachmentsDir: path47.join(this.deps.dshHome, "attachments")
+      staging: path50.join(base, "staging"),
+      hotRepo: path50.join(workDir(this.deps.dshHome), "hot"),
+      archiveRepo: path50.join(workDir(this.deps.dshHome), "archive"),
+      sessionsRoot: path50.join(this.deps.dshHome, "sessions"),
+      storagesDir: path50.join(this.deps.dshHome, "storages"),
+      profilesRoot: path50.join(this.deps.dshHome, "profiles"),
+      attachmentsDir: path50.join(this.deps.dshHome, "attachments")
     };
   }
   /**
@@ -53859,8 +55147,8 @@ var BackupService = class {
     return runGitAsync(["ls-tree", "-r", "--name-only", "HEAD"], { cwd: repo, env: this.gitEnv() });
   }
   async prepareRepo(repo) {
-    mkdirSync18(repo, { recursive: true });
-    if (!existsSync15(path47.join(repo, ".git"))) {
+    mkdirSync19(repo, { recursive: true });
+    if (!existsSync16(path50.join(repo, ".git"))) {
       await runGitAsync(["init", "-q"], { cwd: repo, env: this.gitEnv() });
       await runGitAsync(["config", "user.name", "dsh-backup"], { cwd: repo, env: this.gitEnv() });
       await runGitAsync(["config", "user.email", "dsh-backup@localhost"], { cwd: repo, env: this.gitEnv() });
@@ -53880,8 +55168,8 @@ var BackupService = class {
     if (tracked.code !== 0) return { ok: false, reason: briefGitError(tracked), commit: "" };
     const keep = new Set(tracked.stdout.split("\n").map((line) => line.trim()).filter((line) => line !== ""));
     clearExceptGit(repo);
-    const source = path47.join(this.layout().staging, branch === this.config.latestBranch ? "latest" : "archive");
-    if (!existsSync15(source)) return { ok: false, reason: "\u6682\u5B58\u76EE\u5F55\u662F\u7A7A\u7684\uFF08\u8FD9\u4E00\u6B65\u4E0D\u8BE5\u5931\u8D25\uFF09", commit: "" };
+    const source = path50.join(this.layout().staging, branch === this.config.latestBranch ? "latest" : "archive");
+    if (!existsSync16(source)) return { ok: false, reason: "\u6682\u5B58\u76EE\u5F55\u662F\u7A7A\u7684\uFF08\u8FD9\u4E00\u6B65\u4E0D\u8BE5\u5931\u8D25\uFF09", commit: "" };
     await copyTree(source, repo);
     const added = await runGitAsync(["add", "-A"], { cwd: repo, env: this.gitEnv() });
     if (added.code !== 0) return { ok: false, reason: briefGitError(added), commit: "" };
@@ -53924,14 +55212,14 @@ var BackupService = class {
   }
   askpassScript() {
     const base = backupDir(this.deps.dshHome);
-    mkdirSync18(base, { recursive: true });
+    mkdirSync19(base, { recursive: true });
     if (process.platform === "win32") {
-      const file3 = path47.join(base, "askpass.cmd");
-      if (!existsSync15(file3)) writeFileSync16(file3, "@echo off\r\n<NUL set /p =%DSH_BACKUP_TOKEN%\r\n", "utf8");
+      const file3 = path50.join(base, "askpass.cmd");
+      if (!existsSync16(file3)) writeFileSync16(file3, "@echo off\r\n<NUL set /p =%DSH_BACKUP_TOKEN%\r\n", "utf8");
       return file3;
     }
-    const file2 = path47.join(base, "askpass.sh");
-    if (!existsSync15(file2)) {
+    const file2 = path50.join(base, "askpass.sh");
+    if (!existsSync16(file2)) {
       writeFileSync16(file2, '#!/bin/sh\nprintf "%s" "$DSH_BACKUP_TOKEN"\n', { encoding: "utf8", mode: 448 });
     }
     return file2;
@@ -53954,32 +55242,32 @@ var BackupService = class {
       await resetDir(staging);
       const latest = await this.fetchBranch(dirs.hotRepo, this.config.latestBranch);
       if (latest.code !== 0) return this.restoreDone(false, `\u62C9\u53D6\u5931\u8D25\uFF1A${briefGitError(latest)}`);
-      await copyTree(dirs.hotRepo, path47.join(staging, "latest"));
+      await copyTree(dirs.hotRepo, path50.join(staging, "latest"));
       const archiveRepoDir = dirs.archiveRepo;
       const archive = await this.fetchBranch(archiveRepoDir, this.config.archiveBranch);
       let archivedSessions = 0;
       if (archive.code === 0 && archive.stdout.trim() !== "") {
-        await copyTree(archiveRepoDir, path47.join(staging, "archive"));
-        archivedSessions = countSessionFiles(path47.join(staging, "archive"));
+        await copyTree(archiveRepoDir, path50.join(staging, "archive"));
+        archivedSessions = countSessionFiles(path50.join(staging, "archive"));
       }
       const stamp = new Date(this.now()).toISOString().replace(/[:.]/g, "-");
       const sessionsRoot = dirs.sessionsRoot;
-      const restoreLatest = path47.join(staging, "latest");
-      const restoredHot = existsSync15(path47.join(restoreLatest, "sessions")) ? countSessionFiles(path47.join(restoreLatest, "sessions")) : 0;
+      const restoreLatest = path50.join(staging, "latest");
+      const restoredHot = existsSync16(path50.join(restoreLatest, "sessions")) ? countSessionFiles(path50.join(restoreLatest, "sessions")) : 0;
       for (const name2 of ["sessions", "storages", "attachments"]) {
-        const target = path47.join(this.deps.dshHome, name2);
-        if (existsSync15(target)) {
+        const target = path50.join(this.deps.dshHome, name2);
+        if (existsSync16(target)) {
           renameSync4(target, `${target}.${this.config.restoreBackupSuffix}-${stamp}`);
         }
       }
-      await mergeTree(path47.join(restoreLatest, "sessions"), sessionsRoot);
-      await mergeTree(path47.join(restoreLatest, "storages"), path47.join(this.deps.dshHome, "storages"));
-      if (existsSync15(path47.join(restoreLatest, "attachments"))) {
-        await mergeTree(path47.join(restoreLatest, "attachments"), path47.join(this.deps.dshHome, "attachments"));
+      await mergeTree(path50.join(restoreLatest, "sessions"), sessionsRoot);
+      await mergeTree(path50.join(restoreLatest, "storages"), path50.join(this.deps.dshHome, "storages"));
+      if (existsSync16(path50.join(restoreLatest, "attachments"))) {
+        await mergeTree(path50.join(restoreLatest, "attachments"), path50.join(this.deps.dshHome, "attachments"));
       }
-      await mergeTree(path47.join(staging, "archive"), sessionsRoot);
-      const profiles = path47.join(restoreLatest, "profiles");
-      if (existsSync15(profiles)) await mergeProfiles(profiles, dirs.profilesRoot);
+      await mergeTree(path50.join(staging, "archive"), sessionsRoot);
+      const profiles = path50.join(restoreLatest, "profiles");
+      if (existsSync16(profiles)) await mergeProfiles(profiles, dirs.profilesRoot);
       return this.restoreDone(
         true,
         `\u6062\u590D\u4E86 ${restoredHot} \u4E2A\u70ED\u4F1A\u8BDD + ${archivedSessions} \u4E2A\u5F52\u6863\u4F1A\u8BDD\uFF0C\u91CD\u542F\u98DE\u9C7C\u540E\u751F\u6548\uFF08\u65E7\u76EE\u5F55\u5DF2\u6539\u540D\u4E3A *-${this.config.restoreBackupSuffix}-${stamp}\uFF09`
@@ -54015,36 +55303,36 @@ ${result2.stdout}`.toLowerCase();
 function clearExceptGit(repo) {
   for (const entry of readdirSync8(repo, { withFileTypes: true })) {
     if (entry.name === ".git") continue;
-    const target = path47.join(repo, entry.name);
+    const target = path50.join(repo, entry.name);
     rmSync4(target, { recursive: true, force: true });
   }
 }
 async function mergeTree(source, target) {
-  if (!existsSync15(source)) return;
+  if (!existsSync16(source)) return;
   for (const entry of readdirSync8(source, { withFileTypes: true })) {
-    const from = path47.join(source, entry.name);
-    const to = path47.join(target, entry.name);
+    const from = path50.join(source, entry.name);
+    const to = path50.join(target, entry.name);
     if (entry.isDirectory()) {
-      mkdirSync18(to, { recursive: true });
+      mkdirSync19(to, { recursive: true });
       await mergeTree(from, to);
       continue;
     }
     if (!entry.isFile()) continue;
-    if (existsSync15(to)) continue;
-    mkdirSync18(target, { recursive: true });
+    if (existsSync16(to)) continue;
+    mkdirSync19(target, { recursive: true });
     await copyFileFresh(from, to);
   }
 }
 async function mergeProfiles(source, profilesRoot) {
-  if (!existsSync15(profilesRoot)) return;
+  if (!existsSync16(profilesRoot)) return;
   for (const entry of readdirSync8(source, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
-    const from = path47.join(source, entry.name);
-    const to = path47.join(profilesRoot, entry.name);
-    if (!existsSync15(to)) continue;
+    const from = path50.join(source, entry.name);
+    const to = path50.join(profilesRoot, entry.name);
+    if (!existsSync16(to)) continue;
     for (const file2 of readdirSync8(from, { withFileTypes: true })) {
       if (!file2.isFile()) continue;
-      await copyFileFresh(path47.join(from, file2.name), path47.join(to, file2.name));
+      await copyFileFresh(path50.join(from, file2.name), path50.join(to, file2.name));
     }
   }
 }
@@ -54058,12 +55346,12 @@ function countSessionFiles(root) {
       return;
     }
     for (const entry of entries) {
-      const full = path47.join(dir, entry.name);
+      const full = path50.join(dir, entry.name);
       if (entry.isDirectory()) walk2(full);
       else if (/^session.*\.jsonl(\.zstd)?$/.test(entry.name)) count += 1;
     }
   };
-  if (existsSync15(root)) walk2(root);
+  if (existsSync16(root)) walk2(root);
   return count;
 }
 function formatBytes(bytes) {
@@ -54074,7 +55362,7 @@ function formatBytes(bytes) {
 
 // src/shell/claim-token.ts
 import { readFileSync as readFileSync23 } from "node:fs";
-import path48 from "node:path";
+import path51 from "node:path";
 var CLAIM_PATH = "/api/claim-token";
 var CLAIMED_TOKEN_PATTERN = /^[0-9a-f]{48}$/;
 var CLAIM_TIMEOUT_MS = 8e3;
@@ -54104,8 +55392,8 @@ function claimUrlFor(serverUrl) {
   return url2.toString();
 }
 function resolveHostTokenFile(statusFile2) {
-  const base = statusFile2 ? path48.dirname(statusFile2) : dataDir();
-  return path48.join(base, HOST_TOKEN_FILE);
+  const base = statusFile2 ? path51.dirname(statusFile2) : dataDir();
+  return path51.join(base, HOST_TOKEN_FILE);
 }
 function readStoredHostToken(file2, serverUrl, hostId, log) {
   if (!file2) return void 0;
@@ -54119,12 +55407,12 @@ function readStoredHostToken(file2, serverUrl, hostId, log) {
   try {
     parsed = JSON.parse(raw);
   } catch {
-    log?.("host-token file is not JSON, ignoring it", { file: path48.basename(file2) });
+    log?.("host-token file is not JSON, ignoring it", { file: path51.basename(file2) });
     return void 0;
   }
   const shape = storedSchema.safeParse(parsed);
   if (!shape.success) {
-    log?.("host-token file has an unknown shape, ignoring it", { file: path48.basename(file2) });
+    log?.("host-token file has an unknown shape, ignoring it", { file: path51.basename(file2) });
     return void 0;
   }
   if (shape.data.serverUrl !== serverUrl) {
@@ -54163,7 +55451,7 @@ function writeStoredHostToken(file2, entry, log) {
     hostId: entry.hostId
   };
   try {
-    ensureSecureDir(path48.dirname(file2));
+    ensureSecureDir(path51.dirname(file2));
     writeSecure(file2, JSON.stringify(body, null, 2) + "\n");
     return true;
   } catch (error62) {
@@ -54356,7 +55644,7 @@ function applyInner(ctx, injected, clock) {
   const config2 = readConfig(injected, process.env, userOverrides);
   const oneShot = createOneShotTimers(clock);
   const status = new StatusFile(config2.statusFile, clock);
-  const hostId = resolveHostId(config2.statusFile ? path49.dirname(config2.statusFile) : "", config2.hostId);
+  const hostId = resolveHostId(config2.statusFile ? path52.dirname(config2.statusFile) : "", config2.hostId);
   const hostTokenFile = resolveHostTokenFile(config2.statusFile);
   const envToken = (config2.hostTokenEnv ? process.env[config2.hostTokenEnv] ?? "" : "").trim();
   const patchToken = typeof injected?.hostToken === "string" ? injected.hostToken.trim() : "";
@@ -54379,7 +55667,7 @@ function applyInner(ctx, injected, clock) {
     if (stored) {
       claimedToken = stored;
       claimedForUrl = config2.serverUrl;
-      log("host token restored from disk", { file: path49.basename(hostTokenFile), tokenLength: stored.length });
+      log("host token restored from disk", { file: path52.basename(hostTokenFile), tokenLength: stored.length });
     } else {
       claimState = "pending";
     }
@@ -54928,7 +56216,7 @@ function applyInner(ctx, injected, clock) {
           claim: claimState,
           claimReason: claimState === "failed" ? claimReason : "",
           claimStatus: claimState === "failed" ? claimStatus : 0,
-          file: hostTokenFile ? path49.basename(hostTokenFile) : "",
+          file: hostTokenFile ? path52.basename(hostTokenFile) : "",
           heals: healTotal,
           healFailedInRow: healAttempts,
           healReason
@@ -55131,7 +56419,7 @@ function applyInner(ctx, injected, clock) {
     config2.hostToken = fresh.hostToken;
     return { ok: true };
   };
-  const dshHome = config2.statusFile !== "" ? path49.dirname(path49.dirname(config2.statusFile)) : path49.join(process.env.USERPROFILE ?? process.env.HOME ?? "", ".dsh");
+  const dshHome = config2.statusFile !== "" ? path52.dirname(path52.dirname(config2.statusFile)) : path52.join(process.env.USERPROFILE ?? process.env.HOME ?? "", ".dsh");
   let backup;
   try {
     backup = new BackupService({ dshHome, log });
