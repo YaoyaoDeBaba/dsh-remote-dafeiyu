@@ -1,3 +1,13 @@
+## 0.9.0-dafeiyu.227 —— 全站分栏 / 悬浮菜单统一「肥鱼」命名；撤掉「肥鱼写需求」分栏
+
+2026-12-17 用户拍板。
+
+- 设置页分栏改名：远程控制→**肥鱼远控**、人设→**肥鱼人设**、Agent 团队→**肥鱼派活**、群→**肥鱼拉群**、搜索→**肥鱼搜索**；
+  「肥鱼写需求」分栏撤掉（工具早前已要求卸掉——`src/request/` 模块保留但没有任何 UI 入口，模型工具表里也早已不注册）；
+  「燃烧吧肥鱼」「肥鱼识图」「序列帧」保持。
+- 住客分栏（各自包内改）：形象→**肥鱼Avatar**（dafeiyu-avatar 0.4.6）；鲸鱼做梦→**肥鱼做梦**（dafeiyu-vision 0.17.3，含 skill / guidance / 面板标题）。
+- 形象悬浮菜单改名：派活助手→**肥鱼派活**、鲸鱼做梦→**肥鱼做梦**（dafeiyu-avatar）。
+- 判据：主仓 1468 项；vision 170/170；avatar 35/35。
 ## 0.9.0-dafeiyu.226 —— 悬浮窗标题改「燃烧冲程」+ 进度条改黄→橙→红渐变
 
 - 右下角进度悬浮窗标题「selfloop 进度」→「燃烧冲程」；设置页「燃烧吧肥鱼」栏内卡片同步改名「当前燃烧冲程」。
@@ -681,7 +691,3 @@ compose 里原来是 `collectCitations([])`——四段调研白跑，文末「�
 
 - **聊天页形象小窗**：左下角 132px 的鲸鱼娘 sprite，点一下暂停/继续；
 - **按 agent 状态自动切动作**：干活 → 动脑（think）；回复到达 → 讲话（talk，2.5 秒）；空闲 → 待机（idle）；
-  状态来自新路由 `GET /api/dsh-remote-dafeiyu/avatar/state?sessionId=`（`agents.get(id).status`）；
-- **协议**：`@dsh-remote/protocol` 升到 `67149a6`，新增 `cmd.avatar_manifest` / `cmd.avatar_sheet`
-  （手机端可按需拉 webp；PC 走回环 HTTP）；
-- **手机端**：悬浮鲸鱼升级为 8 动作素材里的 idle/think/talk 三态（新 webp 替换旧的占位图），

@@ -50,7 +50,6 @@ import { buildExtensionsPanel } from './extensions-panel.js'
 import { buildAgentTeamTab, type AgentTeamHandoffKind } from './agent-team-tab.js'
 import { buildGroupsTab } from './groups-tab.js'
 import { buildWebsearchTab } from './websearch-tab.js'
-import { buildRequestTab } from './request-tab.js'
 import { buildBurnTab } from './burn-tab.js'
 import { card, columnStyle, hintStyle } from './panel-kit.js'
 import { listRooms, onRoomsChange, type DafeiyuRoom } from './rooms.js'
@@ -76,13 +75,10 @@ export const DAFEIYU_TAB_GROUPS = 'groups'
  * 本包没有它们的实现；联网搜索的四个工具就在本包里，token 也是本包工具在用的。
  */
 export const DAFEIYU_TAB_SEARCH = 'search'
-/**
- * 「肥鱼写需求」那一栏（2026-12-01）：执行者 / 模型 / 努力 / 四段调查 / 是否跑初版。
- *
- * 与「搜索」同一类：工具与两条路由都在本包（`src/request/`），所以是本体自带的分栏，
- * 不是住客房间。入口二（对话框下方那颗「肥鱼写需求」）读的也是这一栏存下的配置。
+/*
+ * 2026-12-17：「肥鱼写需求」分栏从设置页撤掉（用户要求：这个工具早已要求卸掉，不该还在）。
+ * 底层 `src/request/` 模块与路由保留，只是设置页不再有这一栏、也没有任何入口按钮。
  */
-export const DAFEIYU_TAB_REQUEST = 'request'
 /**
  * 「燃烧吧肥鱼」那一栏（2026-12-16）：selfloop 自循环引擎（原独立插件 dsh-closed-loop 并入）。
  * 只展示当前 run 进度与最近运行；开关在会话输入框下方（按会话）。
@@ -90,12 +86,12 @@ export const DAFEIYU_TAB_REQUEST = 'request'
 export const DAFEIYU_TAB_BURN = 'burn'
 
 const TAB_LABELS: Record<string, string> = {
-  [DAFEIYU_TAB_REMOTE]: '远程控制',
-  [DAFEIYU_TAB_PERSONA]: '人设',
-  [DAFEIYU_TAB_TEAM]: 'Agent 团队',
-  [DAFEIYU_TAB_GROUPS]: '群',
-  [DAFEIYU_TAB_SEARCH]: '搜索',
-  [DAFEIYU_TAB_REQUEST]: '肥鱼写需求',
+  // 2026-12-17 用户拍板改名：全站分栏统一「肥鱼」前缀；「肥鱼写需求」那栏已撤（工具早前已要求卸掉）。
+  [DAFEIYU_TAB_REMOTE]: '肥鱼远控',
+  [DAFEIYU_TAB_PERSONA]: '肥鱼人设',
+  [DAFEIYU_TAB_TEAM]: '肥鱼派活',
+  [DAFEIYU_TAB_GROUPS]: '肥鱼拉群',
+  [DAFEIYU_TAB_SEARCH]: '肥鱼搜索',
   [DAFEIYU_TAB_BURN]: '燃烧吧肥鱼',
   // ⚠️ 2026-11-16 起这个表里**只剩本体自带的三栏**，其余全是住客：
   //   · 「形象」→ `dsh-avatar-dafeiyu`（order10）
@@ -158,8 +154,6 @@ export function mountDafeiyuSettings(deps: DafeiyuPageDeps): boolean {
   const groupsTab = buildGroupsTab({ createElement, hooks: reactHooks })
   // 「搜索」那一栏（2026-11-20）：GitHub / OpenAlex 两个 token + 测一下（`websearch-tab.ts`）。
   const websearchTab = buildWebsearchTab({ createElement, hooks: reactHooks })
-  // 「肥鱼写需求」那一栏（2026-12-01）：执行预算（`request-tab.ts`）。
-  const requestTab = buildRequestTab({ createElement, hooks: reactHooks })
   // 「燃烧吧肥鱼」那一栏（2026-12-16）：selfloop 进度与最近运行（burn-tab.ts）
   const burnTab = buildBurnTab({ createElement, hooks: reactHooks })
   // 扩展列表（2026-11-16）：「远程控制」分栏里、配对码那块**下面**。
@@ -446,10 +440,7 @@ export function mountDafeiyuSettings(deps: DafeiyuPageDeps): boolean {
       body = websearchTab
         ? createElement(websearchTab, {})
         : fallbackLine(createElement, '搜索面板起不来（宿主没给 react hooks）。')
-    } else if (activeTab === DAFEIYU_TAB_REQUEST) {
-      body = requestTab
-        ? createElement(requestTab, {})
-        : fallbackLine(createElement, '肥鱼写需求面板起不来（宿主没给 react hooks）。')
+
     } else if (activeTab === DAFEIYU_TAB_BURN) {
       body = burnTab
         ? createElement(burnTab, {})

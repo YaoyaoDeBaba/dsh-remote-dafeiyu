@@ -958,12 +958,10 @@ test('0.8.0 合页：设置页只有一格、id 是 dafeiyu，渲染出来含各
   }
   const root = render(component()) as { type: unknown; props: { children?: unknown[] } }
   const text = JSON.stringify(root)
-  assert.ok(text.includes('远程控制'), '分栏一：远程控制')
-  assert.ok(text.includes('人设'), '分栏二：人设')
-  // ⚠️ 「派活助手」2026-11-16 改名「Agent 团队」：这一栏除了派活助手设置，还多了
-  // 转生/分身入口与「给 Agent 的调用入口」表，旧名字已经名不副实（设计说明见
-  // `dafeiyu-page.ts` 里 `DAFEIYU_TAB_TEAM` 的注释）。内容没有丢，见下面那条按栏判据。
-  assert.ok(text.includes('Agent 团队'), '分栏三：Agent 团队')
+  // 2026-12-17 用户拍板统一「肥鱼」前缀：远程控制→肥鱼远控、人设→肥鱼人设、Agent 团队→肥鱼派活
+  assert.ok(text.includes('肥鱼远控'), '分栏一：肥鱼远控')
+  assert.ok(text.includes('肥鱼人设'), '分栏二：肥鱼人设')
+  assert.ok(text.includes('肥鱼派活'), '分栏三：肥鱼派活')
   // ⚠️ 「形象」自 2026-11-16 起**不在本体**：它搬去 `dsh-avatar-dafeiyu`，
   // 由那个包通过房间协议 `registerRoom({ id:'avatar', label:'形象' })` 领一间房。
   // 所以这里断言的是"**没有形象时**页面上不该出现它"——这正是房间协议要的效果。
@@ -3779,8 +3777,9 @@ test('大肥鱼合页：有「Agent 团队」分栏（派活助手设置的入�
   const labels = flatten(tree, [])
   // ⚠️ 改名而不是删栏：「派活助手」这三件配置（规范提示 / 派活风格 / 闲置阈值）没有丢，
   // 它们现在是「Agent 团队」栏里的第一块，见下面那条"按栏渲染"的判据（会真的把栏画出来查）。
-  assert.ok(labels.includes('Agent 团队'), `分栏必须有「Agent 团队」，实际：${labels.join(' / ')}`)
-  assert.ok(!labels.includes('派活助手'), `旧栏名「派活助手」不该还在（已并入 Agent 团队），实际：${labels.join(' / ')}`)
+  assert.ok(labels.includes('肥鱼派活'), `分栏必须有「肥鱼派活」，实际：${labels.join(' / ')}`)
+  assert.ok(!labels.includes('派活助手'), `旧栏名「派活助手」不该还在，实际：${labels.join(' / ')}`)
+  assert.ok(!labels.includes('Agent 团队'), `旧栏名「Agent 团队」不该还在，实际：${labels.join(' / ')}`)
 })
 
 test('大肥鱼合页：人设分栏拿到的 t 是「中文优先」（宿主语言 en 也拦不住面板汉化）', () => {
@@ -3988,25 +3987,17 @@ function findElement(
  * 位置单独断言，所以"它插到别的栏中间"照样红。
  */
 function withoutRequestTab(labels: string[]): string[] {
-  // 2026-12-16（225）再加「燃烧吧肥鱼」（燃烧模式并入，紧贴「肥鱼写需求」之后）
-  let next = labels
-  const atBurn = next.indexOf('燃烧吧肥鱼')
-  if (atBurn >= 0) {
-    assert.equal(
-      atBurn,
-      next.indexOf('肥鱼写需求') + 1,
-      '「燃烧吧肥鱼」必须紧贴「肥鱼写需求」之后（本体分栏顺序固定）：' + labels.join(' / '),
-    )
-    next = [...next.slice(0, atBurn), ...next.slice(atBurn + 1)]
-  }
-  const at = next.indexOf('肥鱼写需求')
-  if (at < 0) return next
+  // 2026-12-17：「肥鱼写需求」分栏撤掉；「燃烧吧肥鱼」紧贴「肥鱼搜索」之后。
+  // 这个 helper 只管把「燃烧吧肥鱼」摘出来（验完位置再比其余栏），名字保留免得改一堆引用。
+  assert.ok(!labels.includes('肥鱼写需求'), '「肥鱼写需求」分栏已撤（工具早已要求卸掉）：' + labels.join(' / '))
+  const at = labels.indexOf('燃烧吧肥鱼')
+  if (at < 0) return labels
   assert.equal(
     at,
-    next.indexOf('搜索') + 1,
-    '「肥鱼写需求」必须紧贴「搜索」之后（本体分栏顺序固定）：' + labels.join(' / '),
+    labels.indexOf('肥鱼搜索') + 1,
+    '「燃烧吧肥鱼」必须紧贴「肥鱼搜索」之后（本体分栏顺序固定）：' + labels.join(' / '),
   )
-  return [...next.slice(0, at), ...next.slice(at + 1)]
+  return [...labels.slice(0, at), ...labels.slice(at + 1)]
 }
 
 /**
@@ -4025,7 +4016,7 @@ function withoutRequestTab(labels: string[]): string[] {
  *      那两个包定，这里用它们真实的值 40/50/60 演一遍）；
  *   ② 产物里**不许**再出现 `/api/dsh-remote-dafeiyu/vision` 与 `/xyq` 前缀（文件末尾那条）。
  */
-test('分栏①：本体自带的几栏（远程控制 → 人设 → Agent 团队 → 群 → 搜索），住客按 order 排最后', () => {
+test('分栏①：本体自带的几栏（肥鱼远控 → 肥鱼人设 → 肥鱼派活 → 肥鱼拉群 → 肥鱼搜索），住客按 order 排最后', () => {
   // 没住客：只有本体那几栏。空 tab 是缺陷（没装那个包就不该有那一栏）。
   // 2026-11-20 加「搜索」：联网搜索的两个 token（GitHub / OpenAlex）在设置页填，
   // 它用的工具与路由都在本包，所以是本体自带的栏，不是住客房间。
@@ -4033,14 +4024,14 @@ test('分栏①：本体自带的几栏（远程控制 → 人设 → Agent 团�
   const bare = load({ react: FAKE_REACT as never, slots: true })
   assert.deepEqual(
     withoutRequestTab(dafeiyuTabLabels(bare)),
-    ['远程控制', '人设', 'Agent 团队', '群', '搜索'],
-    '本体自带的五栏：远程控制 → 人设 → Agent 团队 → 群 → 搜索（肥鱼识图/小云雀/序列帧/形象都由住客注册）',
+    ['肥鱼远控', '肥鱼人设', '肥鱼派活', '肥鱼拉群', '肥鱼搜索'],
+    '本体自带的五栏：肥鱼远控 → 肥鱼人设 → 肥鱼派活 → 肥鱼拉群 → 肥鱼搜索（肥鱼识图/肥鱼做梦/序列帧/Avatar 都由住客注册）',
   )
   // 有住客：房间排在**本体那几栏之后**，栏名字由住客自己定
   const withRoom = load({ react: FAKE_REACT as never, slots: true, rooms: [{ id: 'avatar', label: '形象', order: 10 }] })
   assert.deepEqual(
     withoutRequestTab(dafeiyuTabLabels(withRoom)),
-    ['远程控制', '人设', 'Agent 团队', '群', '搜索', '形象'],
+    ['肥鱼远控', '肥鱼人设', '肥鱼派活', '肥鱼拉群', '肥鱼搜索', '形象'],
     '住客的房间必须排在本体写死的分栏**之后**（本体不许被住客插到中间）',
   )
   // 三个已迁出的包（识图+小云雀同一个包、序列帧另一个包）：order 生效，且都不插队
@@ -4055,7 +4046,7 @@ test('分栏①：本体自带的几栏（远程控制 → 人设 → Agent 团�
   })
   assert.deepEqual(
     withoutRequestTab(dafeiyuTabLabels(full)),
-    ['远程控制', '人设', 'Agent 团队', '群', '搜索', '肥鱼识图', '小云雀', '序列帧'],
+    ['肥鱼远控', '肥鱼人设', '肥鱼派活', '肥鱼拉群', '肥鱼搜索', '肥鱼识图', '小云雀', '序列帧'],
     '住客之间按 order 升序（vision40 → xyq50 → sprite60），且整组都在本体那几栏之后',
   )
 })

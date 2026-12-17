@@ -594,8 +594,9 @@ test('「搜索」栏的文案契约：两个占位符、三颗按钮、额度�
   assert.ok(!/value:\s*String\(view\./.test(tab), '输入框的 value 不许拿服务端掩码去填：真 token 不该有第二份副本')
 
   // 分栏本身要注册进「大肥鱼」合页（否则这一栏根本不存在）
-  assert.ok(page.includes('DAFEIYU_TAB_SEARCH'), '合页要注册「搜索」这一栏')
-  assert.ok(page.includes("DAFEIYU_TAB_SEARCH]: '搜索'"), '标签得是「搜索」')
+  assert.ok(page.includes('DAFEIYU_TAB_SEARCH'), '合页要注册搜索这一栏')
+  // 2026-12-17 改名：搜索 → 肥鱼搜索
+  assert.ok(page.includes("DAFEIYU_TAB_SEARCH]: '肥鱼搜索'"), '标签得是「肥鱼搜索」')
   // 起不来时要有一行中文（不许空白格）
   assert.ok(page.includes('搜索面板起不来'), '面板起不来时要画一行中文说明')
 })
