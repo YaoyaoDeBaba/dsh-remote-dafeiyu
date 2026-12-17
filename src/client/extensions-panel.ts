@@ -48,6 +48,8 @@ export interface ExtensionRow {
   needsRestart?: boolean
   /** 与宿主版本的兼容判级（2026-11-17）：非 ok 的那一行要显式说出来。 */
   compat?: { level: 'ok' | 'warn' | 'block'; message: string }
+  /** 2026-12-17：内置扩展（如「燃烧模式」）——随本体已启用，不显示任何按钮。 */
+  builtin?: boolean
 }
 
 /** 注入式 fetch：`body` 有值就是 POST（带 `x-drc-pair`），返回宿主那份 JSON。 */
@@ -80,6 +82,7 @@ export function readExtensionsResult(result: Record<string, unknown> | null | un
     }
     if (typeof item.version === 'string' && item.version !== '') row.version = item.version
     if (item.needsRestart === true) row.needsRestart = true
+    if (item.builtin === true) row.builtin = true
     const compat = item.compat
     if (compat !== null && typeof compat === 'object') {
       const level = (compat as { level?: unknown }).level
@@ -96,6 +99,8 @@ export function readExtensionsResult(result: Record<string, unknown> | null | un
 export type RowState = 'not-installed' | 'enabled' | 'disabled'
 
 export function rowStateOf(row: ExtensionRow): RowState {
+  // 内置扩展（燃烧模式）随大肥鱼本体一直启用，永远不是「未安装」
+  if (row.builtin === true) return 'enabled'
   if (!row.installed) return 'not-installed'
   return row.enabled ? 'enabled' : 'disabled'
 }
@@ -109,6 +114,8 @@ export interface RowButton {
 
 /** 一行该有哪几个按钮。纯函数：状态机全在这里，判据不用起 DOM。 */
 export function buttonsOf(row: ExtensionRow): RowButton[] {
+  // 2026-12-17：内置扩展不给按钮（它在主插件里，装不了也禁不掉）
+  if (row.builtin === true) return []
   const state = rowStateOf(row)
   // 兼容性明确不达标时**不给安装按钮**：装了也起不来，按钮在那儿只会让人反复点（2026-11-17）
   if (state === 'not-installed') {
@@ -128,6 +135,7 @@ export function buttonsOf(row: ExtensionRow): RowButton[] {
 
 /** 版本/状态徽标：`已启用 v0.1.2` / `已禁用 v0.1.2` / `未安装`。 */
 export function badgeOf(row: ExtensionRow): string {
+  if (row.builtin === true) return '已启用（内置）'
   const version = row.version ? ` v${row.version}` : ''
   const state = rowStateOf(row)
   if (state === 'not-installed') return '未安装'

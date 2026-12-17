@@ -46,6 +46,8 @@ export interface ExtensionStatus {
   needsRestart?: boolean
   /** 与宿主版本的兼容判级（2026-11-17）：block 时安装按钮要禁用并说明原因。 */
   compat?: { level: CompatLevel; message: string }
+  /** 2026-12-17：内置扩展（随大肥鱼插件本体装好，如「燃烧模式」）——面板显示已启用（内置）、无按钮。 */
+  builtin?: boolean
 }
 
 /** 动作对 profile 的改动（纯数据，`planAction` 的返回值）。 */
@@ -168,6 +170,10 @@ export function readExtensionStatus(
   spec: ExtensionSpec,
   options: { fs?: FsLike; pendingRestart?: ReadonlySet<string> } = {},
 ): ExtensionStatus {
+  // 2026-12-17：内置扩展（燃烧模式）随大肥鱼插件本体装好，不查 profile 依赖、不进兼容判级。
+  if (spec.builtin === true) {
+    return { id: spec.id, label: spec.label, description: spec.description, installed: true, enabled: true, builtin: true }
+  }
   const fs = options.fs ?? nodeFs
   const read = readProfilePackage(profileDir, fs)
   const doc = read.kind === 'ok' ? read.doc : {}
@@ -222,6 +228,10 @@ export function readExtensions(
  * 不认的动作直接 `throw`：路由那层先用 `isExtensionAction` 挡一次，走到这里是编程错误。
  */
 export function planAction(spec: ExtensionSpec, action: ExtensionAction, status: ExtensionStatus): PlanResult {
+  // 2026-12-17：内置扩展（燃烧模式）不归扩展管理器管：装不了、禁不了、卸不了，动作直接回一句人话。
+  if (spec.builtin === true) {
+    return { changed: false, message: spec.label + '已内置在大肥鱼插件里：不用安装/启用/禁用/卸载（随本体一起生效）' }
+  }
   switch (action) {
     case 'install': {
       if (status.installed && status.enabled) return { changed: false, message: '已经是这个状态' }

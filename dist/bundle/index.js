@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.231" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.232" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -53143,12 +53143,13 @@ var EXTENSIONS = [
     commit: "91def4e0df15a4c00c2ee09f8a5ad3a85c0b5308"
   },
   {
-    id: "selfloop",
-    packageName: "dsh-selfloop",
-    label: "\u80A5\u9C7C\u81EA\u6CBB\uFF08Selfloop\uFF09",
-    description: "\u628A\u300C\u6539\u53C2\u6570 \u2192 \u89C2\u6D4B \u2192 \u5224\u636E \u2192 \u641C\u7D22\u300D\u7684\u95ED\u73AF\u8DD1\u8D77\u6765\uFF0C\u4EA7\u51FA\u53EF\u590D\u9A8C\u7684\u8BC1\u636E\u5305\u3002",
-    gitUrl: "https://github.com/YaoyaoDeBaba/dafeiyu-harness-plugin",
-    commit: "ae16fde9926edfb4fbc785992931abf9eeda69d1"
+    // 2026-12-17：旧「肥鱼自治（Selfloop）」是旧骸（独立插件已并入大肥鱼本体，改叫「燃烧模式」）。
+    // 换成内置条目：面板显示「燃烧模式 已启用（内置）」，没有安装按钮。
+    id: "burn",
+    packageName: "dsh-remote-dafeiyu",
+    label: "\u71C3\u70E7\u6A21\u5F0F",
+    description: "\u5927\u80A5\u9C7C\u63D2\u4EF6\u5185\u7F6E\u7684\u81EA\u5FAA\u73AF\u5F15\u64CE\uFF08\u539F\u300C\u80A5\u9C7C\u81EA\u6CBB\u300Dselfloop\uFF09\uFF1A\u5728\u4F1A\u8BDD\u8F93\u5165\u6846\u4E0B\u5F00\u542F\u300C\u71C3\u70E7\u6A21\u5F0F\u300D\uFF0C\u53D1\u4E00\u6761\u8BB8\u613F\u5C31\u5148\u8DD1 selfloop \u6D41\u6C34\u7EBF\uFF08\u51C6\u5907 \u2192 \u8C03\u67E5/\u53CC\u987E\u95EE \u2192 \u5B9A\u7A3F \u2192 \u6267\u884C \u2192 \u81EA\u68C0 \u2192 \u95ED\u73AF \u2192 \u6536\u5C3E\uFF09\u518D\u4EA4\u4ED8\uFF1B\u53F3\u4E0B\u89D2\u6709\u71C3\u70E7\u51B2\u7A0B\u60AC\u6D6E\u7A97\u3002",
+    builtin: true
   },
   {
     id: "vision",
@@ -53173,6 +53174,8 @@ function findExtension(id) {
   return EXTENSIONS.find((spec) => spec.id === needle);
 }
 function dependencyOf(spec) {
+  if (spec.builtin === true) throw new Error(spec.label + " \u5DF2\u5185\u7F6E\u5728\u5927\u80A5\u9C7C\u63D2\u4EF6\u91CC\uFF1A\u6CA1\u6709\u53EF\u5B89\u88C5\u7684\u4F9D\u8D56\u5730\u5740");
+  if (!spec.gitUrl || !spec.commit) throw new Error("\u767D\u540D\u5355\u6761\u76EE " + spec.id + " \u7F3A gitUrl/commit");
   return `git+${spec.gitUrl}#${spec.commit}`;
 }
 
@@ -53210,8 +53213,8 @@ var COMPAT = [
   { packageName: "dsh-remote-dafeiyu", label: "\u672C\u4F53", minHost: "0.2.1", testedHost: "0.2.2-rc.3" },
   { packageName: "dsh-avatar-dafeiyu", label: "\u5F62\u8C61", minHost: "0.2.1", testedHost: "0.2.2-rc.3" },
   { packageName: "dsh-vision-dafeiyu", label: "\u8BC6\u56FE / \u5C0F\u4E91\u96C0", minHost: "0.2.1", testedHost: "0.2.2-rc.3" },
-  { packageName: "dsh-dev-kit-dafeiyu", label: "\u5E8F\u5217\u5E27", minHost: "0.2.1", testedHost: "0.2.2-rc.3" },
-  { packageName: "dsh-selfloop", label: "\u80A5\u9C7C\u81EA\u6CBB", minHost: "0.2.1", testedHost: "0.2.2-rc.3" }
+  { packageName: "dsh-dev-kit-dafeiyu", label: "\u5E8F\u5217\u5E27", minHost: "0.2.1", testedHost: "0.2.2-rc.3" }
+  // 2026-12-17：旧 dsh-selfloop / 肥鱼自治 条目撤掉 —— 闭环引擎已并入本体（燃烧模式），不再单独装包。
 ];
 var ROOM_PACKAGES = {
   avatar: "dsh-avatar-dafeiyu",
@@ -53360,6 +53363,9 @@ function readInstalledVersion(profileDir, spec, fs12) {
   }
 }
 function readExtensionStatus(profileDir, spec, options = {}) {
+  if (spec.builtin === true) {
+    return { id: spec.id, label: spec.label, description: spec.description, installed: true, enabled: true, builtin: true };
+  }
   const fs12 = options.fs ?? nodeFs;
   const read = readProfilePackage(profileDir, fs12);
   const doc = read.kind === "ok" ? read.doc : {};
@@ -53390,6 +53396,9 @@ function readExtensions(profileDir, options = {}) {
   );
 }
 function planAction(spec, action, status) {
+  if (spec.builtin === true) {
+    return { changed: false, message: spec.label + "\u5DF2\u5185\u7F6E\u5728\u5927\u80A5\u9C7C\u63D2\u4EF6\u91CC\uFF1A\u4E0D\u7528\u5B89\u88C5/\u542F\u7528/\u7981\u7528/\u5378\u8F7D\uFF08\u968F\u672C\u4F53\u4E00\u8D77\u751F\u6548\uFF09" };
+  }
   switch (action) {
     case "install": {
       if (status.installed && status.enabled) return { changed: false, message: "\u5DF2\u7ECF\u662F\u8FD9\u4E2A\u72B6\u6001" };

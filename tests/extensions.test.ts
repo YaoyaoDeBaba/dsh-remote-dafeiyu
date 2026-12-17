@@ -96,12 +96,39 @@ const STATUS_BASE: Omit<ExtensionStatus, 'installed' | 'enabled'> = {
 
 // ── ① 白名单 ─────────────────────────────────────────────────────────
 
+test('2026-12-17：旧「肥鱼自治（Selfloop）」条目换成内置「燃烧模式」（已启用·内置，无按钮、动作回已内置）', async (t) => {
+  assert.equal(findExtension('selfloop'), undefined, '旧 selfloop 条目要撤掉')
+  const burn = findExtension('burn')
+  assert.ok(burn, '要有燃烧模式条目')
+  assert.equal(burn.builtin, true)
+  assert.equal(burn.label, '燃烧模式')
+  const dir = makeProfile(t, {})
+  const status = readExtensionStatus(dir, burn)
+  assert.equal(status.installed, true, '内置扩展不需要装 → 不能显示未安装')
+  assert.equal(status.enabled, true)
+  assert.equal(status.builtin, true)
+  // 动作：回「已内置」，不改 profile、不跑 pnpm
+  let pnpmRuns = 0
+  const service = createExtensionsService({
+    profileDir: dir,
+    log: () => undefined,
+    runPnpm: async () => { pnpmRuns += 1; return { ok: true, message: '不该跑' } },
+  })
+  for (const action of ['install', 'enable', 'disable', 'uninstall']) {
+    const r = await service.act('burn', action)
+    assert.equal(r.ok, true)
+    assert.equal(r.changed, false, action + ' 不该改任何东西')
+    assert.match(String(r.message), /已内置/, '要告诉用户它已内置')
+  }
+  assert.equal(pnpmRuns, 0, '内置扩展不该触发 pnpm')
+})
+
 test('白名单：只认 registry 里的 id，非法 id 在碰盘之前就被拒', async (t) => {
   assert.equal(EXTENSIONS.length >= 1, true)
   assert.equal(AVATAR.id, 'avatar')
   assert.equal(AVATAR.packageName, 'dsh-avatar-dafeiyu')
-  assert.match(AVATAR.gitUrl, /^https:\/\/github\.com\//, 'gitUrl 必须是 https 仓库地址（拼 git+ 用）')
-  assert.match(AVATAR.commit, /^[0-9a-f]{40}$/, 'commit 必须是固定 40 位 sha，不许写分支名')
+  assert.match(AVATAR.gitUrl ?? '', /^https:\/\/github\.com\//, 'gitUrl 必须是 https 仓库地址（拼 git+ 用）')
+  assert.match(AVATAR.commit ?? '', /^[0-9a-f]{40}$/, 'commit 必须是固定 40 位 sha，不许写分支名')
   assert.equal(PINNED, `git+${AVATAR.gitUrl}#${AVATAR.commit}`)
 
   assert.equal(findExtension('avatar')?.id, 'avatar')
@@ -634,9 +661,15 @@ test('白名单每条都必须是 40 位真 sha + https 地址（占位符/分�
   const { EXTENSIONS } = await import('../src/extensions/registry.js')
   assert.ok(EXTENSIONS.length > 0, '白名单不能是空的')
   for (const spec of EXTENSIONS) {
-    assert.match(spec.commit, /^[0-9a-f]{40}$/, `${spec.id} 的 commit 不是 40 位小写 sha：${spec.commit}`)
-    assert.match(spec.gitUrl, /^https:\/\/github\.com\/[^/]+\/[^/]+$/, `${spec.id} 的 gitUrl 形状不对：${spec.gitUrl}`)
-    assert.match(spec.packageName, /^[a-z0-9][a-z0-9-]*$/, `${spec.id} 的包名不合法`)
     assert.ok(spec.label.trim() !== '' && spec.description.trim() !== '', `${spec.id} 缺中文名或说明`)
+    assert.match(spec.packageName, /^[a-z0-9][a-z0-9-]*$/, `${spec.id} 的包名不合法`)
+    // 2026-12-17：内置扩展（燃烧模式）随本体走，没有 gitUrl/commit（面板不给安装按钮）
+    if (spec.builtin === true) {
+      assert.equal(spec.commit, undefined, `${spec.id} 是内置条目，不该有 commit`)
+      assert.equal(spec.gitUrl, undefined, `${spec.id} 是内置条目，不该有 gitUrl`)
+      continue
+    }
+    assert.match(spec.commit ?? '', /^[0-9a-f]{40}$/, `${spec.id} 的 commit 不是 40 位小写 sha：${spec.commit}`)
+    assert.match(spec.gitUrl ?? '', /^https:\/\/github\.com\/[^/]+\/[^/]+$/, `${spec.id} 的 gitUrl 形状不对：${spec.gitUrl}`)
   }
 })

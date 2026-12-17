@@ -1,3 +1,15 @@
+## 0.9.0-dafeiyu.232 —— 扩展面板：旧骸「肥鱼自治（Selfloop）·未安装」换成内置「燃烧模式」
+
+2026-12-17 用户反馈：设置页大肥鱼 → 扩展面板里还挂着旧的「肥鱼自治（Selfloop）」（显示未安装）；
+闭环/自循环引擎早已并入大肥鱼插件本体（src/burn/，0.9.0-dafeiyu.225 起叫「燃烧模式」）。
+
+- `src/extensions/registry.ts`：撤掉 `selfloop` 条目，换成 `burn`（label「燃烧模式」，builtin:true）；
+  ExtensionSpec 增 `builtin` 字段（gitUrl/commit 变可选；dependencyOf 对 builtin 抛中文错）。
+- `src/extensions/service.ts`：builtin 条目的状态恒为 installed:true / enabled:true / builtin:true（不查 profile、不进兼容判级）；
+  planAction 对 builtin 的动作一律回「已内置在大肥鱼插件里：不用安装/启用/禁用/卸载」，不改文件不跑 pnpm。
+- `src/client/extensions-panel.ts`：builtin 行显示「已启用（内置）」、无任何按钮（rowStateOf→enabled、buttonsOf→[]）。
+- `src/compat/index.ts`：COMPAT 表撤掉 dsh-selfloop（肥鱼自治）旧包条目。
+- 判据：扩展测试 30/30（新增内置燃烧模式判据 + 面板 builtin 判据）；真机 profile：burn → installed/enabled/builtin=true，selfloop 已不在白名单。
 ## 0.9.0-dafeiyu.231 —— 多会话并发燃烧：悬浮窗按会话取自己的 run，不再时有时无
 
 2026-12-17 用户反馈：两个会话同时跑燃烧模式时悬浮进度窗时有时无。
@@ -662,14 +674,3 @@ compose 里原来是 `collectCitations([])`——四段调研白跑，文末「�
 - 判据：全量 813 项（796 通过 / 17 跳过 / 0 失败），客户端包 279KB。
 
 ## 0.9.0-dafeiyu.22 —— 修复「推送到所有在线会话」
-
-- 根因 1：`startSubagents` 里 `pushGuidance` 的接线没落地（类型修完后那段替换没匹配上），路由存在但 `deps.pushGuidance` 为空 → 503；
-- 根因 2：设置页用 `${BASE}/../guidance/push`，`..` 归一化后请求没打到宿主 → 浏览器报 `Failed to fetch`；
-- 现在：push 用绝对路径 `/api/dsh-remote-dafeiyu/guidance/push`；宿主侧真正接上 `createGuidancePusher`（懒取 `ctx.get('agents')`，逐个 `agent.inject`），并带「已推送 N/M」回执；
-- 失败提示改成「网络错误（…）——宿主可能还没重启到最新插件」。
-
-## 0.9.0-dafeiyu.21 —— 形象切换不再闪白（双层交叉 + 小图）
-
-- 闪白的根因不是没预加载，而是**单层元素替换 background-image 时浏览器要重新光栅化**
-  （2400×2400 大图 + drop-shadow 更明显），中间会有一帧空白。
-- 改成双图层：新动作先画在后台层并抬到最上层，**下一帧**再隐藏旧层——旧帧一直可见；

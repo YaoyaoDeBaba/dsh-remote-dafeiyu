@@ -242,6 +242,15 @@ test('状态机：三种状态的按钮组合、徽标、忙碌文案', async ()
   assert.equal(mod.badgeOf(ROW_AVATAR_ON as never), '已启用 v0.1.2')
   assert.equal(mod.badgeOf(ROW_AVATAR_OFF as never), '已禁用 v0.1.2')
 
+  // 2026-12-17：内置扩展（燃烧模式）—— 永远已启用、无按钮、徽标写「已启用（内置）」，且 builtin 字段要带出来
+  const ROW_BURN = { id: 'burn', label: '燃烧模式', description: 'x', installed: true, enabled: true, builtin: true }
+  assert.equal(mod.rowStateOf(ROW_BURN), 'enabled')
+  assert.equal(Array.from(mod.buttonsOf(ROW_BURN)).length, 0, '内置扩展不给任何按钮')
+  assert.equal(mod.badgeOf(ROW_BURN), '已启用（内置）')
+  const parsedBurn = mod.readExtensionsResult({ ok: true, extensions: [ROW_BURN] }) as { kind?: string; rows?: Array<{ builtin?: boolean }> }
+  assert.equal(parsedBurn.kind, 'ready')
+  assert.equal(parsedBurn.rows?.[0]?.builtin, true, 'readExtensionsResult 要带出 builtin 字段')
+
   // 归一：ok:false / 非数组 / 网络错兜成的 {ok:false} 都算"不可用"，空数组算"没有扩展"
   for (const result of [
     { ok: false, error: '宿主返回了非 JSON（HTTP 404）' },

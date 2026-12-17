@@ -77,14 +77,14 @@ export interface CompatEntry {
  * 兼容表（**每次发版 / 每次升宿主都要回头改**）。
  *
  * 2026-11-17 实测：五个包在 0.2.2-rc.3 上装、跑、测试全绿 ⇒ testedHost 记到 0.2.2-rc.3。
- * 2026-12-02（195）：selfloop 装回来（189 下架、195 恢复），表里回到五个包。
+ * 2026-12-02（195）：selfloop 装回来；2026-12-17：selfloop 并入本体（燃烧模式），表回到四个包。
  */
 export const COMPAT: readonly CompatEntry[] = [
   { packageName: 'dsh-remote-dafeiyu', label: '本体', minHost: '0.2.1', testedHost: '0.2.2-rc.3' },
   { packageName: 'dsh-avatar-dafeiyu', label: '形象', minHost: '0.2.1', testedHost: '0.2.2-rc.3' },
   { packageName: 'dsh-vision-dafeiyu', label: '识图 / 小云雀', minHost: '0.2.1', testedHost: '0.2.2-rc.3' },
   { packageName: 'dsh-dev-kit-dafeiyu', label: '序列帧', minHost: '0.2.1', testedHost: '0.2.2-rc.3' },
-  { packageName: 'dsh-selfloop', label: '肥鱼自治', minHost: '0.2.1', testedHost: '0.2.2-rc.3' },
+  // 2026-12-17：旧 dsh-selfloop / 肥鱼自治 条目撤掉 —— 闭环引擎已并入本体（燃烧模式），不再单独装包。
 ]
 
 /** 房间 id → 归属包（住客领房时用；没有的工具箱房间返回 undefined）。 */

@@ -28,24 +28,27 @@ export interface ExtensionSpec {
   label: string
   /** 一句话说明（面板上名字下面那一行）。 */
   description: string
-  /** git 仓库地址（`https://`，不带 `git+` 前缀；拼依赖时再加）。 */
-  gitUrl: string
-  /** 固定 sha。**不许写分支名 / tag**，理由见文件头。 */
-  commit: string
+  /** git 仓库地址（`https://`，不带 `git+` 前缀；拼依赖时再加）。builtin 条目没有。 */
+  gitUrl?: string
+  /** 固定 sha。**不许写分支名 / tag**，理由见文件头。builtin 条目没有。 */
+  commit?: string
+  /**
+   * 2026-12-17：内置扩展 —— 已经随大肥鱼插件本体装好（燃烧模式并入本体，旧「肥鱼自治」独立插件已撤）。
+   * 面板上只展示「已启用（内置）」，没有安装/禁用/卸载按钮；动作路由对它一律回「已内置」。
+   */
+  builtin?: boolean
 }
 
 /**
- * 可安装扩展。四条：形象 + 肥鱼自治（selfloop）+ 识图/小云雀 + 序列帧。
+ * 扩展条目：形象 + 燃烧模式（内置）+ 识图/小云雀 + 序列帧。
  *
- * 形象是房间协议（`src/client/rooms.ts`）的第一个住客，装上之后设置页多出「形象」那一栏；
- * selfloop 没有 `dsh.client`（UI 由它自己的静态服托管），所以装上**不会有 tab**，
- * 但它仍是可安装/启用/禁用的资产。
+ * 形象是房间协议（`src/client/rooms.ts`）的第一个住客，装上之后设置页多出「形象」那一栏。
  *
- * 2026-12-02（195）**把 selfloop 装回来**：189 以「闭环引擎被证伪」为由下架，
- * 但同一天定位到真正的问题是验收判据靠模型自述（缓存/网关那轮排查顺带证明：可测量的
- * oracle 才管用）。先恢复资产、由用户决定要不要用；引擎本身要改成「oracle + 差值」再谈跑。
+ * 2026-12-17：旧「肥鱼自治（Selfloop）」独立插件条目已撤 —— 闭环/自循环引擎早前并入大肥鱼插件本体
+ * （`src/burn/`，0.9.0-dafeiyu.225 起叫「燃烧模式」）。这里换成**内置**的「燃烧模式」条目（builtin:true）：
+ * 面板只展示「已启用（内置）」，不给安装/禁用/卸载；随本体一起发版，不单独装包。
  *
- * ⚠️ `commit` 必须是**该版本已发布的完整 40 位 sha**：从 UI 重装会按这条重新钉版本，
+ * ⚠️ 可安装条目的 `commit` 必须是**该版本已发布的完整 40 位 sha**：从 UI 重装会按这条重新钉版本，
  * 写旧了就是"点安装把包降级"。
  */
 export const EXTENSIONS: readonly ExtensionSpec[] = [
@@ -58,12 +61,13 @@ export const EXTENSIONS: readonly ExtensionSpec[] = [
     commit: '91def4e0df15a4c00c2ee09f8a5ad3a85c0b5308',
   },
   {
-    id: 'selfloop',
-    packageName: 'dsh-selfloop',
-    label: '肥鱼自治（Selfloop）',
-    description: '把「改参数 → 观测 → 判据 → 搜索」的闭环跑起来，产出可复验的证据包。',
-    gitUrl: 'https://github.com/YaoyaoDeBaba/dafeiyu-harness-plugin',
-    commit: 'ae16fde9926edfb4fbc785992931abf9eeda69d1',
+    // 2026-12-17：旧「肥鱼自治（Selfloop）」是旧骸（独立插件已并入大肥鱼本体，改叫「燃烧模式」）。
+    // 换成内置条目：面板显示「燃烧模式 已启用（内置）」，没有安装按钮。
+    id: 'burn',
+    packageName: 'dsh-remote-dafeiyu',
+    label: '燃烧模式',
+    description: '大肥鱼插件内置的自循环引擎（原「肥鱼自治」selfloop）：在会话输入框下开启「燃烧模式」，发一条许愿就先跑 selfloop 流水线（准备 → 调查/双顾问 → 定稿 → 执行 → 自检 → 闭环 → 收尾）再交付；右下角有燃烧冲程悬浮窗。',
+    builtin: true,
   },
   {
     id: 'vision',
@@ -97,5 +101,7 @@ export function findExtension(id: string | undefined | null): ExtensionSpec | un
  * （见 `C:\Users\htsd\.dsh\profiles\desktop\package.json`）。
  */
 export function dependencyOf(spec: ExtensionSpec): string {
+  if (spec.builtin === true) throw new Error(spec.label + ' 已内置在大肥鱼插件里：没有可安装的依赖地址')
+  if (!spec.gitUrl || !spec.commit) throw new Error('白名单条目 ' + spec.id + ' 缺 gitUrl/commit')
   return `git+${spec.gitUrl}#${spec.commit}`
 }
