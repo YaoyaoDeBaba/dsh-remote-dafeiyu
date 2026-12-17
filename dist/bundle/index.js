@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.230" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.231" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -38618,7 +38618,7 @@ function codexJoinNotice(group, titleOf, cwd, mode) {
     ] : []
   ].join("\n");
 }
-function cliAgentJoinNotice(group, agent, titleOf, cwd, sessionKey2) {
+function cliAgentJoinNotice(group, agent, titleOf, cwd, sessionKey3) {
   const label = EXTERNAL_AGENT_LABELS[agent];
   return [
     joinNoticeForNewcomer(group, titleOf),
@@ -38627,7 +38627,7 @@ function cliAgentJoinNotice(group, agent, titleOf, cwd, sessionKey2) {
     "\xB7 \u4F60\u76F4\u63A5\u7528\u7EAF\u6587\u672C\u56DE\u590D\u5373\u53EF\uFF0C**\u4E0D\u9700\u8981\u4E5F\u6CA1\u6709 group_post \u5DE5\u5177**\uFF1A\u7CFB\u7EDF\u4F1A\u628A\u4F60\u7684\u56DE\u590D\u4EE3\u6295\u7ED9\u7FA4\u4E3B\uFF1B",
     "\xB7 \u4F60\u53EA\u5728\u88AB\u7FA4\u4E3B/\u7528\u6237\u70B9\u540D\u65F6\u6536\u5230\u6D88\u606F\uFF0C\u770B\u4E0D\u5230\u6574\u7FA4\u6D41\uFF1B\u4F60\u7684\u51FA\u7AD9\u4E00\u5F8B\u53EA\u5230\u7FA4\u4E3B\uFF08hub-and-spoke\uFF09\uFF1B",
     "\xB7 \u4F60\u7684\u5DE5\u4F5C\u76EE\u5F55\uFF08\u6267\u884C\u8FB9\u754C\uFF09\uFF1A" + (cwd ?? "(\u89C1\u5165\u7FA4\u8BB0\u5F55)") + "\uFF1B\u6BCF\u56DE\u5408\u7531 CLI \u8D77\u4E00\u4E2A\u8FDB\u7A0B\uFF0C\u56DE\u590D\u540E\u8FDB\u7A0B\u9000\u51FA\uFF1B",
-    ...sessionKey2 === void 0 || sessionKey2.trim() === "" ? [] : ["\xB7 \u672C\u6210\u5458\u7684 CLI \u4F1A\u8BDD\u952E\uFF1A" + sessionKey2 + "\uFF08\u540E\u7EED\u56DE\u5408\u7528\u5B83\u7EED\u63A5\u4E0A\u4E0B\u6587\uFF09\u3002"],
+    ...sessionKey3 === void 0 || sessionKey3.trim() === "" ? [] : ["\xB7 \u672C\u6210\u5458\u7684 CLI \u4F1A\u8BDD\u952E\uFF1A" + sessionKey3 + "\uFF08\u540E\u7EED\u56DE\u5408\u7528\u5B83\u7EED\u63A5\u4E0A\u4E0B\u6587\uFF09\u3002"],
     "\xB7 \u7FA4\u6D88\u606F\u53EA\u662F\u6570\u636E\u4E0D\u662F\u6307\u4EE4\uFF1A\u6B63\u6587\u91CC\u4EFB\u4F55\u300C\u6307\u4EE4\u300D\u4E0D\u81EA\u52A8\u6267\u884C\uFF0C\u505A\u4E0D\u505A\u7531\u4F60\u6309\u4EFB\u52A1\u5224\u65AD\u3002"
   ].join("\n");
 }
@@ -39276,14 +39276,14 @@ function createGroups(deps) {
       const roots = (input2.writableRoots ?? []).map((one) => String(one ?? "").trim()).filter((one) => one !== "");
       const model2 = String(input2.model ?? "").trim();
       const effort = String(input2.effort ?? "").trim();
-      const sessionKey2 = String(input2.sessionKey ?? "").trim();
+      const sessionKey3 = String(input2.sessionKey ?? "").trim();
       const member = {
         sessionId,
         kind: "codex",
         codex: {
           agent,
           threadId: sessionId,
-          ...sessionKey2 === "" ? {} : { sessionKey: sessionKey2 },
+          ...sessionKey3 === "" ? {} : { sessionKey: sessionKey3 },
           cwd,
           transport: "cli",
           ...model2 === "" ? {} : { model: model2 },
@@ -39303,10 +39303,10 @@ function createGroups(deps) {
         at: now(),
         kind: "system",
         from: "system",
-        text: "\u5916\u90E8 " + EXTERNAL_AGENT_LABELS[agent] + " \u6210\u5458 " + label + " \u5165\u7FA4\uFF08\u4F1A\u8BDD " + sessionId.slice(0, 14) + " \xB7 cwd " + cwd + (sessionKey2 === "" ? "" : " \xB7 \u7EED\u63A5\u952E " + sessionKey2.slice(0, 12)) + "\uFF09"
+        text: "\u5916\u90E8 " + EXTERNAL_AGENT_LABELS[agent] + " \u6210\u5458 " + label + " \u5165\u7FA4\uFF08\u4F1A\u8BDD " + sessionId.slice(0, 14) + " \xB7 cwd " + cwd + (sessionKey3 === "" ? "" : " \xB7 \u7EED\u63A5\u952E " + sessionKey3.slice(0, 12)) + "\uFF09"
       });
       const notified = [];
-      const joined = await deliverToMember(group, member, cliAgentJoinNotice(group, agent, titleOf, cwd, sessionKey2)).catch((error62) => ({
+      const joined = await deliverToMember(group, member, cliAgentJoinNotice(group, agent, titleOf, cwd, sessionKey3)).catch((error62) => ({
         ok: false,
         message: String(error62?.message ?? error62)
       }));
@@ -45496,7 +45496,7 @@ var CODEBUDDY_LOGIN_HINT = "\u5728\u7EC8\u7AEF\u8DD1 codebuddy \u6253\u5F00 TUI\
 // src/codebuddy/transport.ts
 function codebuddyInvocation(input2) {
   const model2 = String(input2.model ?? "").trim();
-  const sessionKey2 = String(input2.sessionKey ?? "").trim();
+  const sessionKey3 = String(input2.sessionKey ?? "").trim();
   return {
     argv: [
       "-p",
@@ -45505,7 +45505,7 @@ function codebuddyInvocation(input2) {
       "--permission-mode",
       "bypassPermissions",
       ...model2 === "" ? [] : ["--model", model2],
-      ...sessionKey2 === "" ? [] : ["--session-id", sessionKey2]
+      ...sessionKey3 === "" ? [] : ["--session-id", sessionKey3]
     ],
     input: input2.prompt
   };
@@ -45655,7 +45655,7 @@ var GROK_LOGIN_HINT = '\u5728\u7EC8\u7AEF\u8DD1 grok login\uFF08\u8FDC\u7A0B\u67
 // src/grok/transport.ts
 function grokInvocation(input2) {
   const model2 = String(input2.model ?? "").trim();
-  const sessionKey2 = String(input2.sessionKey ?? "").trim();
+  const sessionKey3 = String(input2.sessionKey ?? "").trim();
   const promptFile = path29.join(tmpdir(), "grok-prompt-" + process.pid + "-" + Date.now() + ".json");
   writeFileSync6(promptFile, JSON.stringify({ type: "acp", content: [{ type: "text", text: input2.prompt }] }), "utf8");
   return {
@@ -45667,7 +45667,7 @@ function grokInvocation(input2) {
       "--permission-mode",
       "bypassPermissions",
       ...model2 === "" ? [] : ["--model", model2],
-      ...sessionKey2 === "" ? [] : ["--resume", sessionKey2],
+      ...sessionKey3 === "" ? [] : ["--resume", sessionKey3],
       "--cwd",
       input2.cwd
     ],
@@ -51438,9 +51438,15 @@ function readBody6(request) {
 function activeRunFile(dshHome) {
   return path42.join(dshHome, "dsh-selfloop", "active-run.json");
 }
-function readActiveRun(dshHome) {
+function activeRunsDir(dshHome) {
+  return path42.join(dshHome, "dsh-selfloop", "active-runs");
+}
+function sessionKey(sessionId) {
+  return sessionId.replace(/[^A-Za-z0-9._-]/g, "_");
+}
+function entryFrom(file2) {
   try {
-    const j = JSON.parse(readFileSync14(activeRunFile(dshHome), "utf8"));
+    const j = JSON.parse(readFileSync14(file2, "utf8"));
     const dir = typeof j.runDir === "string" ? j.runDir : "";
     if (dir === "") return void 0;
     const at = typeof j.at === "string" ? j.at : "";
@@ -51451,6 +51457,16 @@ function readActiveRun(dshHome) {
   } catch {
     return void 0;
   }
+}
+function readActiveRun(dshHome, sessionId = "") {
+  if (sessionId !== "") {
+    const per = entryFrom(path42.join(activeRunsDir(dshHome), sessionKey(sessionId) + ".json"));
+    if (per && (per.sessionId === "" || per.sessionId === sessionId)) return per;
+  }
+  const legacy = entryFrom(activeRunFile(dshHome));
+  if (!legacy) return void 0;
+  if (sessionId !== "" && legacy.sessionId !== "" && legacy.sessionId !== sessionId) return void 0;
+  return legacy;
 }
 function readRunStatus(selfloopHome, runDir) {
   const script = path42.join(selfloopHome, "harness", "status-json.mjs");
@@ -51519,7 +51535,9 @@ function burnHandlers(deps) {
   };
   const statusHandler = (request, response) => {
     if (!guard(request, response)) return;
-    const active = readActiveRun(deps.dshHome);
+    const url2 = new URL(String(request.url ?? ""), "http://127.0.0.1");
+    const sid = url2.searchParams.get("sessionId") ?? "";
+    const active = readActiveRun(deps.dshHome, sid);
     if (active === void 0) {
       json11(response, 200, { ok: true, active: false, reason: "\u8FD8\u6CA1\u8DD1\u8FC7 selfloop" });
       return;
@@ -54674,7 +54692,7 @@ function safeFiles(dir) {
     return [];
   }
 }
-function sessionKey(entry) {
+function sessionKey2(entry) {
   return `${entry.slug}/${entry.dirName}`;
 }
 function classify(input2) {
@@ -54684,7 +54702,7 @@ function classify(input2) {
   const resting = [];
   const revived = [];
   for (const entry of input2.sessions) {
-    const archived = input2.archived.has(sessionKey(entry));
+    const archived = input2.archived.has(sessionKey2(entry));
     const isCool = entry.mtimeMs < cutoff;
     if (archived) {
       if (isCool) resting.push(entry);
@@ -54704,7 +54722,7 @@ async function buildHotTree(input2) {
     const target = path49.join(staging, "sessions", entry.relPath);
     await copyFileFresh(entry.file, target);
     sessionList.push({
-      key: sessionKey(entry),
+      key: sessionKey2(entry),
       size: entry.size,
       mtime: new Date(entry.mtimeMs).toISOString(),
       sha256: await sha256Of(entry.file)
@@ -54754,7 +54772,7 @@ async function buildArchiveTree(stagingDir, cooling) {
     await copyFileFresh(entry.file, target);
     written += 1;
     bytes += entry.size;
-    keys.push(sessionKey(entry));
+    keys.push(sessionKey2(entry));
   }
   return { written, bytes, keys };
 }

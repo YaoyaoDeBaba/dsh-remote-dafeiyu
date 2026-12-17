@@ -316,7 +316,9 @@ export function buildProgressOverlay(el: HTMLElement, resolveSession?: () => str
   const tick = (): void => {
     if (!alive) return
     const curSid = (() => { try { return String(resolveSession?.() ?? '') } catch { return '' } })()
-    void fetch(resolveHostUrl(BURN_STATUS_ROUTE), { cache: 'no-store', headers: { 'x-drc-pair': '1' } })
+    // 2026-12-17 多会话并发：带上本会话 sessionId —— 宿主按会话返回各自 run 的进度（不再共用被互相覆盖的单指针）
+    const statusUrl = curSid === '' ? BURN_STATUS_ROUTE : BURN_STATUS_ROUTE + '?sessionId=' + encodeURIComponent(curSid)
+    void fetch(resolveHostUrl(statusUrl), { cache: 'no-store', headers: { 'x-drc-pair': '1' } })
       .then((res) => readJson(res))
       .then((data) => {
         if (!alive) return

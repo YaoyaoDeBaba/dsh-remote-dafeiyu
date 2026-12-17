@@ -3,7 +3,9 @@
  *
  * - GET  /api/dsh-remote-dafeiyu/burn/state?sessionId=   某会话开没开
  * - POST /api/dsh-remote-dafeiyu/burn/toggle              改开关（{sessionId, enabled}）
- * - GET  /api/dsh-remote-dafeiyu/burn/status              当前 run 的进度（给悬浮窗/设置栏）
+ * - GET  /api/dsh-remote-dafeiyu/burn/status[?sessionId=]  当前 run 的进度（给悬浮窗/设置栏）
+ *   2026-12-17 多会话并发燃烧：带 sessionId 时优先读按会话分开的 active-runs/<sessionId>.json，
+ *   不再被另一会话覆盖的单指针 active-run.json 搅得时有时无；不带 sessionId 仍读最新单指针（设置栏用）。
  * - GET  /api/dsh-remote-dafeiyu/burn/runs                最近几条 run 的摘要（设置栏历史）
  *
  * 守卫照 request/routes.ts 那一套：回环 host + Origin 只认宿主 + 写路由多要一道 x-drc-pair。
@@ -66,6 +68,15 @@ function activeRunFile(dshHome: string): string {
   return path.join(dshHome, 'dsh-selfloop', 'active-run.json')
 }
 
+function activeRunsDir(dshHome: string): string {
+  return path.join(dshHome, 'dsh-selfloop', 'active-runs')
+}
+
+/** 会话 id → 文件名的安全字符（与 selfloop pipeline.mjs 的写法一致）。 */
+function sessionKey(sessionId: string): string {
+  return sessionId.replace(/[^A-Za-z0-9._-]/g, '_')
+}
+
 interface ActiveRun {
   runDir: string
   at: string
@@ -73,9 +84,9 @@ interface ActiveRun {
   sessionId: string
 }
 
-function readActiveRun(dshHome: string): ActiveRun | undefined {
+function entryFrom(file: string): ActiveRun | undefined {
   try {
-    const j = JSON.parse(readFileSync(activeRunFile(dshHome), 'utf8')) as Record<string, unknown>
+    const j = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
     const dir = typeof j.runDir === 'string' ? j.runDir : ''
     if (dir === '') return undefined
     const at = typeof j.at === 'string' ? j.at : ''
@@ -86,6 +97,25 @@ function readActiveRun(dshHome: string): ActiveRun | undefined {
   } catch {
     return undefined
   }
+}
+
+/**
+ * 取「这个会话」当前该显示的 run（2026-12-17 多会话并发燃烧修复）：
+ *   - 带 sessionId：先读按会话分开的 active-runs/<sessionId>.json（selfloop 每次 step/done 覆盖写自己那份，
+ *     两个会话各写各的互不覆盖）；没有才退回老单指针 active-run.json（仅当它属于本会话、或它没带 sessionId 的老数据）。
+ *   - 不带 sessionId（设置页「燃烧冲程」卡）：仍旧读最新单指针。
+ * 修复前只有一个单指针，A/B 两会话各自 step 时互相覆盖 → A 的悬浮窗看到 B 的 sessionId 就隐藏 → 时有时无。
+ */
+function readActiveRun(dshHome: string, sessionId = ''): ActiveRun | undefined {
+  if (sessionId !== '') {
+    const per = entryFrom(path.join(activeRunsDir(dshHome), sessionKey(sessionId) + '.json'))
+    if (per && (per.sessionId === '' || per.sessionId === sessionId)) return per
+  }
+  const legacy = entryFrom(activeRunFile(dshHome))
+  if (!legacy) return undefined
+  // 老单指针若是别的会话的（sessionId 非空且对不上）→ 不属于本会话，不能拿来显示
+  if (sessionId !== '' && legacy.sessionId !== '' && legacy.sessionId !== sessionId) return undefined
+  return legacy
 }
 
 /** 跑 status-json.mjs 拿某 run 的结构化进度。Electron 的 process.execPath 需 ELECTRON_RUN_AS_NODE。 */
@@ -160,7 +190,9 @@ export function burnHandlers(deps: BurnRouteDeps): Array<{ path: string; handler
 
   const statusHandler = (request: IncomingMessage, response: ServerResponse): void => {
     if (!guard(request, response)) return
-    const active = readActiveRun(deps.dshHome)
+    const url = new URL(String(request.url ?? ''), 'http://127.0.0.1')
+    const sid = url.searchParams.get('sessionId') ?? ''
+    const active = readActiveRun(deps.dshHome, sid)
     if (active === undefined) {
       json(response, 200, { ok: true, active: false, reason: '还没跑过 selfloop' })
       return
