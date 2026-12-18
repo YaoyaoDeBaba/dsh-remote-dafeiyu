@@ -2777,6 +2777,126 @@
           "engines": {
             "dsh": ">=0.2.1"
           }
+        },
+        {
+          "version": "0.9.0-dafeiyu.223",
+          "publishTimestamp": 1797338992,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/YaoyaoDeBaba/dsh-remote-dafeiyu",
+            "commit": "96cb86c6b6c372f7f92885dd8d48ac2ab449faf7"
+          },
+          "engines": {
+            "dsh": ">=0.2.1"
+          }
+        },
+        {
+          "version": "0.9.0-dafeiyu.224",
+          "publishTimestamp": 1797390095,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/YaoyaoDeBaba/dsh-remote-dafeiyu",
+            "commit": "582b9c95793fc6a7b3957200fc8244107e7fbba2"
+          },
+          "engines": {
+            "dsh": ">=0.2.1"
+          }
+        },
+        {
+          "version": "0.9.0-dafeiyu.225",
+          "publishTimestamp": 1797433434,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/YaoyaoDeBaba/dsh-remote-dafeiyu",
+            "commit": "3b6bd7bc4562504a5a13e011a1bd79518b16e8d7"
+          },
+          "engines": {
+            "dsh": ">=0.2.1"
+          }
+        },
+        {
+          "version": "0.9.0-dafeiyu.226",
+          "publishTimestamp": 1797433538,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/YaoyaoDeBaba/dsh-remote-dafeiyu",
+            "commit": "3ae0f3084eff3037cf9a40bda50e04bb3b048c0a"
+          },
+          "engines": {
+            "dsh": ">=0.2.1"
+          }
+        },
+        {
+          "version": "0.9.0-dafeiyu.227",
+          "publishTimestamp": 1797478400,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/YaoyaoDeBaba/dsh-remote-dafeiyu",
+            "commit": "ee46dfeee3fa1249d9086e49e09bf7cc78ce1944"
+          },
+          "engines": {
+            "dsh": ">=0.2.1"
+          }
+        },
+        {
+          "version": "0.9.0-dafeiyu.228",
+          "publishTimestamp": 1797480465,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/YaoyaoDeBaba/dsh-remote-dafeiyu",
+            "commit": "8173dee1b69b6ba9c60eb4489501626e896d169a"
+          },
+          "engines": {
+            "dsh": ">=0.2.1"
+          }
+        },
+        {
+          "version": "0.9.0-dafeiyu.229",
+          "publishTimestamp": 1797482639,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/YaoyaoDeBaba/dsh-remote-dafeiyu",
+            "commit": "54b9679e24a866e2054065294faa9d8bf5781971"
+          },
+          "engines": {
+            "dsh": ">=0.2.1"
+          }
+        },
+        {
+          "version": "0.9.0-dafeiyu.230",
+          "publishTimestamp": 1797483468,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/YaoyaoDeBaba/dsh-remote-dafeiyu",
+            "commit": "a4988bf98f51890a021b717b5fc39a7eb6597a35"
+          },
+          "engines": {
+            "dsh": ">=0.2.1"
+          }
+        },
+        {
+          "version": "0.9.0-dafeiyu.231",
+          "publishTimestamp": 1797489897,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/YaoyaoDeBaba/dsh-remote-dafeiyu",
+            "commit": "be0fc484fa0c28a53638a8b29103d5b911719e58"
+          },
+          "engines": {
+            "dsh": ">=0.2.1"
+          }
+        },
+        {
+          "version": "0.9.0-dafeiyu.232",
+          "publishTimestamp": 1797490368,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/YaoyaoDeBaba/dsh-remote-dafeiyu",
+            "commit": "f00996dcafcbdf6a0279e98f4dd538351fbc0b11"
+          },
+          "engines": {
+            "dsh": ">=0.2.1"
+          }
         }
       ]
     }
