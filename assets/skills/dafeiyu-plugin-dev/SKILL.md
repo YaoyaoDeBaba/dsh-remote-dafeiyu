@@ -115,3 +115,35 @@ description: 给「大肥鱼」DSH 桌面插件（dsh-remote-dafeiyu）新增工
 - 取证方法：读该会话日志里 `request/header` 事件的 `data.header.tools`；正常应只有 `run_code`。
 - 任何走 `ensureRunnable` 的路径（群投递、手机发指令、转生）都会踩；改这类代码时先看一眼这条。
 - 已经在跑的坏 agent 只能靠重启重建，改代码救不了现成的那一个。
+
+## 近期口径（2026-12-18 更新；0.9.0-dafeiyu.225–232 实操）
+
+### 发版链（现行）
+1. 改 `package.json` 版本 + `CHANGELOG.md` 条目 → `pnpm build`。
+2. 全量测试：`node --test --test-force-exit --test-reporter=tap dist\tests\*.test.js`（Windows cmd 通配可用；**必须 `--test-force-exit`**，否则 codex-service 等文件测完会挂住不退）。
+3. `git commit` → `git tag v0.9.0-dafeiyu.N` → `git push origin main` + push tag。
+4. 改 `C:\Users\htsd\.dsh\profiles\desktop\package.json` 的 `dependencies["dsh-remote-dafeiyu"] = git+...#<新 sha>` → 在 profile 目录 `pnpm install` → 核对装上的 `package.json` 版本。
+5. `pwsh -NoProfile -File C:\Users\htsd\.dsh\cos-publish\publish.ps1`（COS-pkg 桶只留最新版、自动清本地旧 tgz；自检应全 200）。
+6. 告诉用户重启 DSH——**别自己重启**。
+7. `market/index.json` 也要补一条：`node %TEMP%\add-market-version.mjs market/index.json <版本> <epoch> <commit全sha>`。
+   ⚠️ 223–232 曾漏更，2026-12-18 已补齐（commit 21e33ae）；以后每次发版顺手补，别让索引停在旧版。
+
+### 三兄弟（dafeiyu-vision / dafeiyu-avatar / dafeiyu-dev-kit）发版
+- `npm test`（= build + 测试）→ bump 版本 → commit → push 各自分支（vision/avatar 是 `feat/route-auth-212`，**不是 main**）→ profile pin 改 `git+...#<新 sha>` → `pnpm install` → COS `publish.ps1`。
+- 装好之后 grep 一眼已装 `dist/bundle`（esbuild 会把中文转成 **大写** `\uXXXX`，直接 includes 中文会 false）。
+
+### 测试坑（flaky 与联动）
+- 全量并发高负载下偶发 flaky：`handoff.test.ts` 的时序闸、`pill-isolation.test.ts` 的 retry 计数（expected N / actual N+2~3）；判法=单跑该文件（`node --test --test-force-exit dist\tests\<file>`）过就按 flake 记。
+- 动路由/分栏要同步更新：`tests/route-auth-212.test.ts`（动态路由清单）、`tests/pill-isolation.test.ts`（注册计数 57 / 异常路径 12 等）、`tests/client-bundle.test.ts`（分栏标签顺序）。
+
+### 功能/设计口径（本轮定稿）
+- 设置页分栏：`肥鱼远控 / 肥鱼人设 / 肥鱼派活 / 肥鱼拉群 / 肥鱼搜索 / 燃烧吧肥鱼 / 肥鱼Avatar / 肥鱼识图 / 肥鱼做梦 / 序列帧`；「肥鱼写需求」分栏已撤（`src/request/` 模块保留、无 UI 入口）。
+- 网页版（白嫖豆包/Gemini）归「肥鱼搜索」：`src/websearch/web/`；路由 `/api/dsh-remote-dafeiyu/websearch/web/{status,login,ask}`；工具 `web_ai_status` / `web_ai_login` / `web_image_gen`；登录态在 `~/.dsh/storages/dsh-remote-dafeiyu/webvision/<site>`；肥鱼识图只留外挂模型（`freeDoubao`/`webSite`/识图 `web-*` 协议已删）。
+- 燃烧模式（原 dsh-closed-loop）在主插件 `src/burn/` + `src/client/burn-dock.ts` / `burn-tab.ts`：4 路由 state/toggle/status/runs；节点表共用 `src/client/burn-nodes.ts`（准备/调查/定稿/执行/收尾 5 组 19 个非 gate 节点，`-rN` 取最新轮、`-gate` 隐藏、`optional` 条件节点、未登记落「其他」）；多会话并发：selfloop 按会话写 `active-runs/<sessionId>.json`，`/burn/status?sessionId=` 按会话取自己的 run（legacy 单指针 active-run.json 仅兜底）。
+- 扩展白名单 `src/extensions/registry.ts`：旧 `selfloop` 条目已删，换成 `builtin:true` 的 `burn`（燃烧模式）：面板「已启用（内置）」、无按钮；动作回「已内置…」不改盘不跑 pnpm；`EXTENSIONS` 的 `gitUrl/commit` 变可选（builtin 条目没有）。
+- vision 设置页「肥鱼做梦」= `src/client/xyq-panel.ts`：5 张 toolCard（通用 / 小云雀 / 即梦·画布 / Tripo 3D / OpenBone），别再塞回混杂卡片；判据 `tests/xyq-panel-cards.test.ts`。
+- selfloop（`D:\work\dsh-selfloop`，harness 实时读仓库、改完不用重启 DSH）：
+  - 双顾问并行 `advisor-dual.mjs` / `advisor-merge.mjs`：stages.advisor=豆包 / advisorGemini=Gemini / advisorMerged=两路合流；prompt 只吃前四段（reality/domain/frontier/env）互不可见；`advisor.mjs` 支持 `--site/--stage/--out`；`extractSteps` 三档（编号式≥3 只认编号 → 「短标签：正文」→ 段落兜底，表格行/图片 caption/细节小节不当步骤）。
+  - 2.5-decide 新规矩（2026-12-17 用户拍板）：`criteriaVerdict` 从 `verify.measured/ manualEvidence/ manualSignoff / review.vsCriteria` 算判据达标；**全部达标 → 直接 stop（不问用户）**；**有判据不达标/没量 → 必须问用户是否下一轮**（`next-round.question-rN.json` → 跑 `step` 等用户 exit 11 → 用户回答后写 `next-round.answers-rN.json` + `decide.json{askedUser:true, action 与用户选择一致}`；`askedUser/答案/一致性` 由 `decided` 闸核）。轮次不再受 budget.maxRounds 封顶（`plannedRounds`：decide=next 自动多排一轮，硬上限 50 仅防失控；maxRounds 只是旧起始排程字段）。
+  - 2.6-knowledge-rN / 2.7-absorb-rN 触发：`budget.resupply !== false`（默认 true）+ 本轮 decide=next（带 nextRoundOrders）；decide=stop 时 status-json 标 skipped（悬浮窗「补调研 — / 下一轮 —」）。
+  - 顾问闸：1.3e-advisor（program 节点）要求两路 rawText/≥3 steps/≥2 inputsFrom + 合流产物都在；单路不完整只补跑那一路。
