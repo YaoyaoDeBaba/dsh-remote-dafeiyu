@@ -16,7 +16,7 @@
  *
  * 1. 先落盘再投递：送失败还能 read 补发，不会凭空消失；
  * 2. 送不到不许静默：逐条带回 failed（谁没收到、为什么）；
- * 3. 只投给成员；上限 12 人、单条 4000 字；
+ * 3. 只投给成员；上限 20 人、单条 4000 字；
  * 4. 投递正文带**当时的名单**与「怎么回复」——这就是成员「实时知道群里有谁」的唯一来源；
  * 5. 机制层**不再有互吹闸**（2026-11-26 用户口径：闸会误杀正常协作，删机制、只留纪律）——
  *    剩下的是 `ECHO_DISCIPLINE` 那套文案：照旧拼进投递正文与常驻 system 段；
@@ -318,7 +318,7 @@ export interface DeliveryResult {
   skipped?: string
 }
 
-export const MAX_MEMBERS = 12
+export const MAX_MEMBERS = 20
 export const MAX_MESSAGE_CHARS = 4_000
 /** 群公告上限（2026-11-26）：超了按 500 截断，不报错——省得用户被字数卡住。 */
 export const MAX_ANNOUNCEMENT_CHARS = 500
@@ -331,8 +331,12 @@ export const MAX_ANNOUNCEMENT_CHARS = 500
 export const ANNOUNCEMENT_BRIEF_CHARS = 60
 /** 精简版公告被截断后那句提示（group_read 是真叫人去读，不是装饰）。 */
 export const ANNOUNCEMENT_BRIEF_HINT = '……（完整公告见 group_read）'
-/** 群主一轮最多派几个活（防它一次把整群人点一遍）。 */
-export const MAX_DISPATCH_TARGETS = 5
+/**
+ * 群主单条消息最多同时发给几个成员（通知/派活都算，防它一次把整群人点一遍）。
+ * 2026-12-21 用户口径：单次最多向 4 人发消息，超过 4 人按对象优先度和必要性分批；
+ * 系统 @全员（raw 成品广播 / 成员变动等系统通知）不受此限。
+ */
+export const MAX_DISPATCH_TARGETS = 4
 /**
  * 外部 codex 成员往返闸（2026-12-08 用户拍板，规则 2；**2026-12-09 203 放宽可配**）：
  * 同一群同一 codex 成员，连续 agent↔agent 投递（owner→codex 与 codex→owner 都算）达
@@ -884,7 +888,8 @@ export function dispatchText(
     '',
     '原话：' + text.trim(),
     '',
-    '你来安排分工：用 group_post(groupId=' + group.id + '，text=...，to=[...]) 派活（一轮最多 5 个）。',
+    '你来安排分工：用 group_post(groupId=' + group.id + '，text=...，to=[...]) 派活。',
+    '群主通知/派活单条最多向 ' + MAX_DISPATCH_TARGETS + ' 人发消息；需要发给超过 ' + MAX_DISPATCH_TARGETS + ' 人时，按对象优先度和必要性分批发送（系统 @全员不受限）。',
     '派完在群里回一条摘要（首行「摘要：…」）。',
     '90 秒内没人派活，系统会直接把原话投给他们，并记一笔「群主未分工」。',
   ].join('\n')
@@ -2463,9 +2468,10 @@ export function createGroups(deps: GroupsDeps) {
       } else if (kind === 'agent' && asked.length === 0 && owner !== undefined && owner !== from) {
         targets = [owner]
       }
-      // raw 是「成品整段话」（转生预告/交接完成），不是派活，不该受派活个数上限约束。
+      // 群主通知/派活纪律（2026-12-21）：单条最多向 4 人发消息，超过 4 人由群主按优先度/必要性分批。
+      // raw 是「成品整段话」（转生预告/交接完成等系统广播），不是派活，不该受群发个数上限约束（系统 @全员不受限）。
       if (kind === 'agent' && from === owner && targets.length > MAX_DISPATCH_TARGETS && input.raw !== true) {
-        return { ok: false, message: '群主一次最多派 ' + MAX_DISPATCH_TARGETS + ' 个活：拆成几轮。' }
+        return { ok: false, message: '群主单条最多向 ' + MAX_DISPATCH_TARGETS + ' 人发消息（通知/派活都算）：按对象优先度和必要性分批发送；系统 @全员不受此限。' }
       }
 
       /*

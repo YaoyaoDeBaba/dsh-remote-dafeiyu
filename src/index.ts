@@ -64,7 +64,7 @@ import { startCodex, type CodexHandle } from './codex/start.js'
 // CLI 外部成员（2026-12-10，206）：minimax（mcode）/ qoder；与 codex 共用 kind:'codex' + codex.agent。
 import { startCliAgents, type CliAgentsHandle } from './cliagent/start.js'
 import { createExternalAgentBridge } from './cliagent/bridge.js'
-import { externalAgentOf } from './groups/service.js'
+import { externalAgentOf, MAX_MEMBERS } from './groups/service.js'
 // 联网搜索（2026-11-20）：五个工具（web_search_fy / paper_search / paper_read / repo_search /
 // websearch_guide），只软探测 tools 服务，没有路由也没有后台任务。
 import { startWebsearch, type WebsearchHandle } from './websearch/start.js'
@@ -1763,14 +1763,14 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
             const invited = await service.invite({ id: groupId, members: ids })
             if (!invited.ok) return { ok: false, message: invited.message ?? '邀请被拒绝' }
             /*
-             * invite 在「群满 12 人」时也是 ok:true（只是没加进去），
+             * invite 在「群满 20 人」时也是 ok:true（只是没加进去），
              * 所以要回头核对成员表——不然 S6 会对着一个根本没进群的人说"由他接手"。
              */
             const members = invited.group?.members ?? []
             const missing = ids.filter((id) => !members.some((row) => row.sessionId === id))
             return missing.length === 0
               ? { ok: true }
-              : { ok: false, message: '没进群（群满 12 人或会话不可用）：' + missing.join('、') }
+              : { ok: false, message: '没进群（群满 ' + MAX_MEMBERS + ' 人或会话不可用）：' + missing.join('、') }
           } catch (error) {
             return { ok: false, message: String((error as Error)?.message ?? error).slice(0, 160) }
           }

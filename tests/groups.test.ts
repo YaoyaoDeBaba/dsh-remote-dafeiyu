@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { createGroups, deliveryText, MAX_MEMBERS } from '../src/groups/service.js'
+import { createGroups, deliveryText, dispatchText, MAX_DISPATCH_TARGETS, MAX_MEMBERS } from '../src/groups/service.js'
 import { buildGroupTools } from '../src/groups/tools.js'
 
 function makeDeps(over: { failFor?: string[] } = {}) {
@@ -26,7 +26,7 @@ function makeDeps(over: { failFor?: string[] } = {}) {
   return { dir, sent, groups }
 }
 
-test('建群：发起方自动入群，成员去重，名字必填', () => {
+test('建群：发起方自动入群，成员去重，名字必填；上限 20 人', () => {
   const { dir, groups } = makeDeps()
   try {
     const created = groups.create({ name: '前后端联调', me: 'session-front', members: ['session-back', 'session-back'] })
@@ -37,6 +37,10 @@ test('建群：发起方自动入群，成员去重，名字必填', () => {
       '自己在前、重复的去重',
     )
     assert.equal(groups.create({ name: '  ' }).ok, false, '没有名字要拒')
+    assert.equal(MAX_MEMBERS, 20, '群员上限 20')
+    const full = groups.create({ name: 'x', me: 'a', members: Array.from({ length: MAX_MEMBERS - 1 }, (_, i) => 's' + i) })
+    assert.equal(full.ok, true, '20 人正好可以建')
+    assert.equal(full.group!.members.length, 20)
     assert.equal(groups.create({ name: 'x', me: 'a', members: Array.from({ length: MAX_MEMBERS }, (_, i) => 's' + i) }).ok, false, '超员要拒')
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -108,6 +112,25 @@ test('拉人：已在不重复加，未知群直接拒', async () => {
   }
 })
 
+test('拉人：上限 20 人，满员后多出的不再加', async () => {
+  const { dir, groups } = makeDeps()
+  try {
+    const created = groups.create({ name: '满员', me: 'session-owner' })
+    const id = created.group!.id
+    const many = Array.from({ length: MAX_MEMBERS }, (_, i) => 'session-m' + i)
+    const added = await groups.invite({ id, members: many })
+    assert.equal(added.ok, true)
+    assert.equal(added.added!.length, MAX_MEMBERS - 1, '主人在群里，再加 19 人到满员')
+    assert.equal(groups.get(id)!.members.length, MAX_MEMBERS)
+    const over = await groups.invite({ id, members: ['session-extra'] })
+    assert.equal(over.ok, true)
+    assert.deepEqual(over.added, [], '满员后第 21 人不加入')
+    assert.equal(groups.get(id)!.members.length, MAX_MEMBERS)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('读消息：默认 20 条、limit 夹在 1..100', () => {
   const { dir, groups } = makeDeps()
   try {
@@ -168,7 +191,7 @@ test('群主：agent 不带 to 时默认回给群主；用户 @ 多人时先只�
   }
 })
 
-test('群主派活：只派成员、最多 5 个；派了活就不再降级', async () => {
+test('群主派活：只派成员、单条最多 4 人；派了活就不再降级', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'drc-groups-dispatch-'))
   const sent: Array<{ sessionId: string; text: string }> = []
   const groups = createGroups({
@@ -196,6 +219,65 @@ test('群主派活：只派成员、最多 5 个；派了活就不再降级', as
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('群主群发纪律：单条最多向 4 人发消息，超 4 人分批；系统 @全员 不受限', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'drc-groups-broadcast-limit-'))
+  const sent: Array<{ sessionId: string; text: string }> = []
+  const groups = createGroups({
+    dir,
+    deliver: async (sessionId, text) => {
+      sent.push({ sessionId, text })
+      return { ok: true }
+    },
+    dispatchTimeoutMs: 80,
+    cooldownMs: 0,
+    log: () => {},
+  })
+  try {
+    assert.equal(MAX_DISPATCH_TARGETS, 4, '群主单条最多 4 人')
+    const others = Array.from({ length: MAX_MEMBERS - 1 }, (_, i) => 'session-m' + String(i + 1).padStart(2, '0'))
+    const created = groups.create({ name: '满员大群', me: 'session-lead', members: others })
+    assert.equal(created.ok, true)
+    assert.equal(created.group!.members.length, MAX_MEMBERS)
+    const id = created.group!.id
+    sent.length = 0
+
+    const tooMany = await groups.post({ id, from: 'session-lead', text: '全体注意', targets: others.slice(0, 5), kind: 'agent' })
+    assert.equal(tooMany.ok, false, '群主单条 5 人要拒')
+    assert.match(String(tooMany.message), /最多向 4 人发消息/)
+    assert.match(String(tooMany.message), /分批/)
+    assert.equal(sent.length, 0, '被拒不能偷投')
+    assert.equal((groups.read({ id }).messages ?? []).filter((row) => row.kind === 'agent').length, 0, '被拒消息不入记录')
+
+    for (let i = 0; i < others.length; i += MAX_DISPATCH_TARGETS) {
+      const batch = others.slice(i, i + MAX_DISPATCH_TARGETS)
+      const posted = await groups.post({ id, from: 'session-lead', text: '批次 ' + (i / MAX_DISPATCH_TARGETS + 1), targets: batch, kind: 'agent' })
+      assert.equal(posted.ok, true, '每批不超过 4 人可以发')
+      assert.equal(sent.length, Math.min(i + MAX_DISPATCH_TARGETS, others.length), '按批累计投递')
+    }
+    assert.deepEqual(sent.map((row) => row.sessionId), others, '19 人按 4+4+4+4+3 分批全部收到且无重复')
+
+    sent.length = 0
+    const rawAll = await groups.post({ id, from: 'session-lead', text: '【交接完成 · 只读】', targets: others, kind: 'agent', raw: true })
+    assert.equal(rawAll.ok, true, '系统 @全员 raw 广播不受 4 人限制')
+    assert.equal(sent.length, others.length, 'raw 全员广播 19 人一次全收到')
+
+    sent.length = 0
+    const announced = await groups.announce({ id, except: 'session-lead' })
+    assert.equal(announced.ok, true, '系统成员通知不受 4 人限制')
+    assert.equal(sent.length, others.length, 'announce 一次通知其余 19 人')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('分工请求文案：告知群主单条最多 4 人、超过要按优先度与必要性分批', () => {
+  const group = { version: 2 as const, id: 'g-dispatch', name: '联调', members: [], createdAt: 0, updatedAt: 0 }
+  const text = dispatchText(group, ['session-aaaa1111'], '把接口和页面接起来')
+  assert.match(text, /最多向 4 人发消息/)
+  assert.match(text, /优先度/)
+  assert.match(text, /分批/)
 })
 test('投递正文口径：群名 + 群 id + 发送方短号 + 回复方式', () => {
   const group = { version: 2 as const, id: 'g-abc', name: '联调', members: [], createdAt: 0, updatedAt: 0 }

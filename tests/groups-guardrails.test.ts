@@ -26,8 +26,8 @@ const ANCHORS: Record<string, string[]> = {
   group_rename: ['群主'],
   // 成本与边界
   group_set_avatar: ['data URL', '12KB', '经济档', 'xyq_balance', '60', '28 日'],
-  group_create: ['12'],
-  group_invite: ['12'],
+  group_create: ['20'],
+  group_invite: ['20'],
   group_read: ['20', '100'],
   group_remove: ['不再可用'],
   group_dissolve: ['不再可用'],
@@ -41,6 +41,11 @@ const POST_ANCHORS = [
   '4000',
   '请求',
   '结果',
+  // 群主群发纪律（2026-12-21）：单条最多 4 人、分批；系统 @全员 不受限
+  '最多向 4 人',
+  '优先度',
+  '分批',
+  '系统@全员',
 ]
 
 /** 参数形状快照：瘦身只许动描述，参数名/类型/必填一个字都不许变。 */

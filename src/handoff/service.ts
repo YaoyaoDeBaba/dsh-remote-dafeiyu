@@ -533,7 +533,7 @@ export function createHandoffService(deps: HandoffDeps): HandoffService {
     }
     /*
      * 没拉进来就别宣布交接完成、也别退群：
-     * 群满 12 人时 invite 会 ok:false 但**前世还在群里**——这时先把原因说清楚，
+     * 群满 20 人时 invite 会 ok:false 但**前世还在群里**——这时先把原因说清楚，
      * 用户手动腾个位置再拉；要是这时把前世退了，群里就成了「没人接手」的空档。
      */
     if (!invitedOk) {

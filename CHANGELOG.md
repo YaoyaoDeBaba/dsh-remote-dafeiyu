@@ -666,3 +666,20 @@ compose 里原来是 `collectCitations([])`——四段调研白跑，文末「�
 - 生成 → 提交后每 2.5s 轮询，成功后直接预览图片/视频；
 - 右上角 ⚙ 二级窗口可输入/保存 Access Key（复用 `/xyq/config`）；
 - 宿主新增 `GET /xyq/describe`、`POST /xyq/generate`、`GET /xyq/result`、`GET /xyq/file`（产物目录限制在 storages/…/xyq-output）。
+## 0.9.0-dafeiyu.234 —— 群工具升级：群员上限 20、群主群发单条最多 4 人（2026-12-21）
+
+用户 2026-12-21 需求：① 群最大支持 20 个群员；② 群发纪律：群主通知全员时单条最多向 4 人发消息，
+若有必要向超过 4 人发消息则分批执行，自主判断群发对象优先度和必要性；系统 @全员 依然不受限制。
+
+- `src/groups/service.ts`：`MAX_MEMBERS` 12 → 20；`MAX_DISPATCH_TARGETS` 5 → 4；
+  群主 `group_post` 单条 >4 个收件人（通知/派活都算）直接拒绝并提示按优先度和必要性分批；
+  `RAW` 成品系统广播（`raw:true`，转生预告/交接完成等）与 `announce`/`notifyAll` 等系统全员通知不受限（保持既有路径）。
+  分工请求文案 `dispatchText` 同步告知群主「单条最多 4 人，超过按优先度/必要性分批；系统 @全员 不受限」。
+- `src/groups/tools.ts`：`group_create`/`group_invite` 描述改为动态引用 `MAX_MEMBERS`（20）；
+  `group_post` 及 `to` 参数描述写入群发纪律（单条最多 4 人、分批、系统 @全员 不受限）。
+- `assets/skills/dafeiyu-groups/SKILL.md`：新增「群员上限与群发纪律（2026-12-21 用户口径）」小节。
+- `src/index.ts`、`src/handoff/service.ts`、`docs/handoff-group-handover-design.md`：群满旧文案 12 → 20。
+- 测试 `tests/groups.test.ts`：新增群员上限 20 边界（建群/拉人满员）、群主单条 4 人上限拒绝且不落记录不投递、
+  19 人群 4+4+4+4+3 分批全部送达、`raw:true` 系统 @全员 一次 19 人不受限、`announce` 系统全员通知不受限、分工文案断言。
+
+## 0.9.0-dafeiyu.233 —— 规范/记忆收口：施工契约 skill 补「近期口径」（2026-12-18）
