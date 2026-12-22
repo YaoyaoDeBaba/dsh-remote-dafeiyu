@@ -97,6 +97,11 @@ export class CodexConnection {
     return this.exePromise
   }
 
+  /** 清掉 exe 路径缓存：Codex Appx 自动升级后旧路径会 ENOENT，下次重连要重新解析。 */
+  private resetExe(): void {
+    this.exePromise = undefined
+  }
+
   setRequestHandler(handler: (method: string, params: Record<string, unknown>) => unknown): void {
     this.requestHandler = handler
   }
@@ -150,7 +155,7 @@ export class CodexConnection {
       const finish = (ok: boolean): void => { if (!done) { done = true; try { proxy.kill() } catch { /* 已死就算了 */ }; resolve(ok) } }
       const proxy = this.spawnFn(exe, ['app-server', 'proxy', '--sock', socketPath], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
       const timer = this.schedule(() => finish(false), this.opts.connectTimeoutMs ?? 8_000)
-      proxy.on('error', () => { this.cancel(timer); finish(false) })
+      proxy.on('error', () => { this.resetExe(); this.cancel(timer); finish(false) })
       proxy.on('exit', () => { this.cancel(timer); finish(false) })
       const duplex = this.makeDuplex(proxy)
       const ws = this.makeWebSocket(duplex)
@@ -181,16 +186,45 @@ export class CodexConnection {
     if (await this.probeSocket(own.socketPath)) return
     const url = 'unix://' + own.socketPath.split(path.sep).join('/')
     const exe = await this.exe()
-    this.server = this.spawnFn(exe, ['app-server', '--listen', url], { cwd: own.dir, windowsHide: true, stdio: 'ignore' })
-    this.server.on('exit', (code) => {
-      this.opts.log('Codex 自托管 app-server 退出', { code: String(code) })
-      if (!this.stopped) this.handleDisconnect('自托管 app-server 退出（code=' + String(code) + '）')
-    })
-    for (let i = 0; i < 60; i++) {
-      if (this.stopped) return
-      try { if (readdirSync(own.dir).includes(path.basename(own.socketPath))) return } catch { /* 目录还没建好就再等 */ }
-      await new Promise<void>((resolve) => { this.schedule(resolve, 500) })
+    const child = this.spawnFn(exe, ['app-server', '--listen', url], { cwd: own.dir, windowsHide: true, stdio: 'ignore' })
+    this.server = child
+    let failure: string | undefined
+    let wake: (() => void) | undefined
+    const fail = (detail: string): void => {
+      if (this.stopped || failure !== undefined) return
+      failure = detail
+      if (this.server === child) this.server = undefined
+      // Codex Appx 自动升级后旧版本目录会消失：清掉缓存，让下一次重连解析到新 exe。
+      this.resetExe()
+      this.opts.log('Codex 自托管 app-server 退出/失败', { message: detail.slice(0, 160) })
+      if (this.connected) this.handleDisconnect(detail)
+      wake?.()
     }
+    // spawn 失败（例如 Codex 自动升级后旧 exe 路径 ENOENT）只发 'error' 不发 'exit'；
+    // 不接住会被 Node 升级成 uncaughtException，把整个宿主带走（2026-12-22 实测）。
+    child.on('error', (error) => { fail('Codex 自托管 app-server 启动失败：' + String((error as Error)?.message ?? error)) })
+    child.on('exit', (code) => { fail('自托管 app-server 退出（code=' + String(code) + '）') })
+    for (let i = 0; i < 60; i++) {
+      if (this.stopped || failure !== undefined) break
+      try { if (readdirSync(own.dir).includes(path.basename(own.socketPath))) return } catch { /* 目录还没建好就再等 */ }
+      await new Promise<void>((resolve) => {
+        let settled = false
+        const timer = this.schedule(() => {
+          if (settled) return
+          settled = true
+          wake = undefined
+          resolve()
+        }, 500)
+        wake = () => {
+          if (settled) return
+          settled = true
+          wake = undefined
+          this.cancel(timer)
+          resolve()
+        }
+      })
+    }
+    if (failure !== undefined) throw new Error(failure)
     throw new Error('自托管 Codex app-server 起了但 socket 没出现：' + own.socketPath)
   }
 
@@ -229,7 +263,7 @@ export class CodexConnection {
       const ws = this.makeWebSocket(duplex)
       this.ws = ws
       const timer = this.schedule(() => { reject(new Error('Codex proxy 连接超时：' + stderr.slice(0, 160))); try { proxy.kill() } catch { /* 忽略 */ } }, this.opts.connectTimeoutMs ?? 15_000)
-      proxy.on('error', (error) => { this.cancel(timer); reject(new Error('Codex proxy 起不来：' + String(error.message).slice(0, 160))) })
+      proxy.on('error', (error) => { this.resetExe(); this.cancel(timer); reject(new Error('Codex proxy 起不来：' + String(error.message).slice(0, 160))) })
       proxy.on('exit', () => { if (this.connected) this.handleDisconnect('proxy 进程退出') })
       ws.on('error', (error) => {
         if (!this.connected) { this.cancel(timer); reject(new Error('Codex WS 握手失败：' + String(error.message).slice(0, 120) + (stderr === '' ? '' : ' · ' + stderr.slice(0, 120)))) }
@@ -358,7 +392,8 @@ export class CodexConnection {
 export async function resolveCodexExe(spawnFn: SpawnFn = nodeSpawn): Promise<string> {
   if (process.platform !== 'win32') return 'codex'
   const script =
-    "$p = Get-AppxPackage | Where-Object { $_.Name -match 'Codex' } | Sort-Object Version -Descending; " +
+    "$all = Get-AppxPackage | Where-Object { $_.Name -match 'Codex' }; " +
+    "$p = @($all | Where-Object { $_.Name -eq 'OpenAI.Codex' } | Sort-Object Version -Descending) + @($all | Where-Object { $_.Name -ne 'OpenAI.Codex' } | Sort-Object Version -Descending); " +
     'foreach ($pkg in $p) { $e = Join-Path $pkg.InstallLocation "app\\resources\\codex.exe"; if (Test-Path $e) { Write-Output $e; break } }'
   return new Promise((resolve) => {
     const child = spawnFn('pwsh', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })

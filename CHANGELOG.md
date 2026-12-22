@@ -683,3 +683,17 @@ compose 里原来是 `collectCitations([])`——四段调研白跑，文末「�
   19 人群 4+4+4+4+3 分批全部送达、`raw:true` 系统 @全员 一次 19 人不受限、`announce` 系统全员通知不受限、分工文案断言。
 
 ## 0.9.0-dafeiyu.233 —— 规范/记忆收口：施工契约 skill 补「近期口径」（2026-12-18）
+## 0.9.0-dafeiyu.235 —— 修 Codex 自动升级后旧 exe 路径 ENOENT 把宿主带崩（2026-12-22）
+
+2026-12-22 12:36 用户实测 DSH 弹出「应用无法启动或已意外停止」（crash-2026-12-22T04-36-53-279Z-host.log）：
+Codex 桌面版从 `OpenAI.Codex 26.1215.5372.0` 自动升级到 `26.1215.8310.0`，旧 WindowsApps 目录消失；
+插件 Codex 外援连接仍拿缓存的旧 `codex.exe` 路径自托管 `app-server`，spawn `ENOENT` 且子进程没有 `error` 监听，
+被 Node 升级成 fatal uncaught exception，整个宿主退出 1。
+
+- `src/codex/connection.ts`：
+  - `ensureOwnServer()` 给自托管 `app-server` 子进程补 `error` 监听（并保留 `exit`）；spawn 失败只记中文日志、立即唤醒等待循环并抛给 boot 走退避重连，不再成为宿主顶层未捕获异常；同时清掉失效的 `this.server` 引用。
+  - 新增 `resetExe()`：`probeSocket` / `connectProxy` / 自托管 server 任一 spawn error 时清掉 `exePromise` 缓存，下一次重连重新解析 exe 路径（修复 Codex 在 DSH 运行期间自动升级后一直用旧路径的问题）。
+  - `resolveCodexExe()` 的 Appx 查询先排 `OpenAI.Codex` 主包，再退其他名字含 Codex 的包（避免 `OpenAI.CodexPrimaryRuntime.*` 参与版本排序干扰）；实测返回当前新路径 `...OpenAI.Codex_26.1215.8310.0...\app\resources\codex.exe`。
+- `tests/codex-connection.test.ts`：新增判据——自托管 `app-server` spawn 抛 ENOENT 时宿主侧不崩、进入重连且下次改用重新解析出的新 exe 路径；`resolveCodexExe` 优先主包并返回 Appx 输出路径。
+
+## 0.9.0-dafeiyu.234 —— 群工具升级：群员上限 20、群主群发单条最多 4 人（2026-12-21）

@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.234" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.235" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -42425,6 +42425,10 @@ var CodexConnection = class {
     this.exePromise ??= this.opts.exePath();
     return this.exePromise;
   }
+  /** 清掉 exe 路径缓存：Codex Appx 自动升级后旧路径会 ENOENT，下次重连要重新解析。 */
+  resetExe() {
+    this.exePromise = void 0;
+  }
   setRequestHandler(handler) {
     this.requestHandler = handler;
   }
@@ -42491,6 +42495,7 @@ var CodexConnection = class {
       const proxy = this.spawnFn(exe, ["app-server", "proxy", "--sock", socketPath], { windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
       const timer = this.schedule(() => finish(false), this.opts.connectTimeoutMs ?? 8e3);
       proxy.on("error", () => {
+        this.resetExe();
         this.cancel(timer);
         finish(false);
       });
@@ -42530,29 +42535,57 @@ var CodexConnection = class {
     mkdirSync8(own2.dir, { recursive: true });
     if (process.platform === "win32") {
       await new Promise((resolve) => {
-        const child = this.spawnFn("icacls", [own2.dir, "/inheritance:r", "/grant:r", (process.env.USERNAME ?? "CURRENT_USER") + ":(OI)(CI)F"], { windowsHide: true, stdio: "ignore" });
-        child.on("exit", () => resolve());
-        child.on("error", () => resolve());
+        const child2 = this.spawnFn("icacls", [own2.dir, "/inheritance:r", "/grant:r", (process.env.USERNAME ?? "CURRENT_USER") + ":(OI)(CI)F"], { windowsHide: true, stdio: "ignore" });
+        child2.on("exit", () => resolve());
+        child2.on("error", () => resolve());
       });
     }
     if (await this.probeSocket(own2.socketPath)) return;
     const url2 = "unix://" + own2.socketPath.split(path22.sep).join("/");
     const exe = await this.exe();
-    this.server = this.spawnFn(exe, ["app-server", "--listen", url2], { cwd: own2.dir, windowsHide: true, stdio: "ignore" });
-    this.server.on("exit", (code) => {
-      this.opts.log("Codex \u81EA\u6258\u7BA1 app-server \u9000\u51FA", { code: String(code) });
-      if (!this.stopped) this.handleDisconnect("\u81EA\u6258\u7BA1 app-server \u9000\u51FA\uFF08code=" + String(code) + "\uFF09");
+    const child = this.spawnFn(exe, ["app-server", "--listen", url2], { cwd: own2.dir, windowsHide: true, stdio: "ignore" });
+    this.server = child;
+    let failure2;
+    let wake;
+    const fail2 = (detail) => {
+      if (this.stopped || failure2 !== void 0) return;
+      failure2 = detail;
+      if (this.server === child) this.server = void 0;
+      this.resetExe();
+      this.opts.log("Codex \u81EA\u6258\u7BA1 app-server \u9000\u51FA/\u5931\u8D25", { message: detail.slice(0, 160) });
+      if (this.connected) this.handleDisconnect(detail);
+      wake?.();
+    };
+    child.on("error", (error62) => {
+      fail2("Codex \u81EA\u6258\u7BA1 app-server \u542F\u52A8\u5931\u8D25\uFF1A" + String(error62?.message ?? error62));
+    });
+    child.on("exit", (code) => {
+      fail2("\u81EA\u6258\u7BA1 app-server \u9000\u51FA\uFF08code=" + String(code) + "\uFF09");
     });
     for (let i = 0; i < 60; i++) {
-      if (this.stopped) return;
+      if (this.stopped || failure2 !== void 0) break;
       try {
         if (readdirSync4(own2.dir).includes(path22.basename(own2.socketPath))) return;
       } catch {
       }
       await new Promise((resolve) => {
-        this.schedule(resolve, 500);
+        let settled = false;
+        const timer = this.schedule(() => {
+          if (settled) return;
+          settled = true;
+          wake = void 0;
+          resolve();
+        }, 500);
+        wake = () => {
+          if (settled) return;
+          settled = true;
+          wake = void 0;
+          this.cancel(timer);
+          resolve();
+        };
       });
     }
+    if (failure2 !== void 0) throw new Error(failure2);
     throw new Error("\u81EA\u6258\u7BA1 Codex app-server \u8D77\u4E86\u4F46 socket \u6CA1\u51FA\u73B0\uFF1A" + own2.socketPath);
   }
   makeDuplex(proxy) {
@@ -42607,6 +42640,7 @@ var CodexConnection = class {
         }
       }, this.opts.connectTimeoutMs ?? 15e3);
       proxy.on("error", (error62) => {
+        this.resetExe();
         this.cancel(timer);
         reject(new Error("Codex proxy \u8D77\u4E0D\u6765\uFF1A" + String(error62.message).slice(0, 160)));
       });
@@ -42768,7 +42802,7 @@ var CodexConnection = class {
 };
 async function resolveCodexExe(spawnFn = nodeSpawn) {
   if (process.platform !== "win32") return "codex";
-  const script = `$p = Get-AppxPackage | Where-Object { $_.Name -match 'Codex' } | Sort-Object Version -Descending; foreach ($pkg in $p) { $e = Join-Path $pkg.InstallLocation "app\\resources\\codex.exe"; if (Test-Path $e) { Write-Output $e; break } }`;
+  const script = `$all = Get-AppxPackage | Where-Object { $_.Name -match 'Codex' }; $p = @($all | Where-Object { $_.Name -eq 'OpenAI.Codex' } | Sort-Object Version -Descending) + @($all | Where-Object { $_.Name -ne 'OpenAI.Codex' } | Sort-Object Version -Descending); foreach ($pkg in $p) { $e = Join-Path $pkg.InstallLocation "app\\resources\\codex.exe"; if (Test-Path $e) { Write-Output $e; break } }`;
   return new Promise((resolve) => {
     const child = spawnFn("pwsh", ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
     let out = "";
