@@ -587,6 +587,36 @@ test('总线：相同载荷不发第二帧（没变化就不推，这是 dsh-age
   }
 })
 
+test('subagent_archive 晚到注册：tools 初始 undefined，轮询等到后自动注册（2026-12-22）', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'drc-subagents-late-tools-'))
+  let arrived = false
+  const registered: string[] = []
+  let handle: { stop(): void; probe: Record<string, string> } | undefined
+  try {
+    handle = startSubagents({
+      get(name: string, optional: true) {
+        if (name === 'tools' && optional) {
+          return arrived ? { register(definition: Record<string, unknown>) { registered.push(String(definition.name)); return () => undefined } } : undefined
+        }
+        return undefined
+      },
+    } as never, {
+      dshHome: dir,
+      list: async () => [],
+      archive: async () => ({ ok: true }),
+      log: () => {},
+    })
+    assert.equal(handle.probe.tool, 'no-tools')
+    arrived = true
+    await new Promise((resolve) => setTimeout(resolve, 650))
+    assert.ok(registered.includes('subagent_archive'), '晚到的 tools 服务也要注册 subagent_archive：' + registered.join(','))
+    assert.equal(handle.probe.tool, 'registered')
+  } finally {
+    try { handle?.stop() } catch { /* ignore */ }
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('总线：窗口内合并成最后一帧（中间态可以丢，最后态不能丢）', async () => {
   resetSubagentBusState()
   setSubagentBusGate(() => true)

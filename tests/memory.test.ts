@@ -60,6 +60,35 @@ test('记忆：加 / 列 / 删 / 改 / 清空，按人设隔离', () => {
   }
 })
 
+test('记忆工具晚到注册：apply 时 tools 还是 undefined，轮询等到后自动挂上五工具（2026-12-22）', async () => {
+  const { home, cleanup } = tempHome()
+  let arrived = false
+  const names: string[] = []
+  const ctx = {
+    get(name: string, optional: true) {
+      if (name === 'tools' && optional) {
+        return arrived ? { register(definition: Record<string, unknown>) { names.push(String(definition.name)); return () => undefined } } : undefined
+      }
+      if (name === 'webServer' && optional) return { register() { return () => undefined } }
+      if (name === 'dafeiyuPersona' && optional) return { lastPersonaId: () => 'p1' }
+      return undefined
+    },
+    inject() { return () => undefined },
+    provide() {},
+  }
+  const handle = startMemory(ctx as never, { dshHome: home, log: () => {} })
+  try {
+    assert.equal(handle.probe.tools, 'no-tools')
+    arrived = true
+    await new Promise((resolve) => setTimeout(resolve, 650))
+    assert.deepEqual(names.slice().sort(), ['audit_memory', 'forget_memory', 'merge_memory', 'read_memory', 'record_memory'])
+    assert.equal(handle.probe.tools, 'poll:registered')
+  } finally {
+    handle.stop()
+    cleanup()
+  }
+})
+
 test('记忆：注入文本按重要度排序，超预算的条目只跳过不删除', () => {
   const { home, cleanup } = tempHome()
   try {

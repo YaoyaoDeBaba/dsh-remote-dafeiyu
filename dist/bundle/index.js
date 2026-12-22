@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.236" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.237" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -37511,23 +37511,57 @@ function startSubagents(ctx, input2) {
     const out = await resolve.call(service, agent, name2, signal);
     return typeof out === "string" && out !== "" ? out : void 0;
   };
-  try {
-    const tools = ctx.get?.("tools", true);
-    if (tools && typeof tools.register === "function") {
-      const definitions = buildSubagentTools({ archive: deps.archive, log: deps.log, resolveName });
-      for (const definition of definitions) tools.register(definition);
-      probe.tool = definitions.length > 0 ? "registered" : "no-archive";
-      try {
-        const service = ctx.get?.("subagents", true);
-        probe.resolver = typeof service?.resolveName === "function" ? "resolveName" : "no-resolveName";
-      } catch {
-        probe.resolver = "no-subagents";
+  let stopped = false;
+  let toolRegistered = false;
+  let toolTimer;
+  const tryToolsOnce = (via) => {
+    if (toolRegistered) return true;
+    try {
+      const tools = ctx.get?.("tools", true);
+      if (tools && typeof tools.register === "function") {
+        const definitions = buildSubagentTools({ archive: deps.archive, log: deps.log, resolveName });
+        for (const definition of definitions) tools.register(definition);
+        toolRegistered = true;
+        probe.tool = definitions.length > 0 ? "registered" : "no-archive";
+        try {
+          const service = ctx.get?.("subagents", true);
+          probe.resolver = typeof service?.resolveName === "function" ? "resolveName" : "no-resolveName";
+        } catch {
+          probe.resolver = "no-subagents";
+        }
+        return true;
       }
-    } else {
-      probe.tool = "no-tools";
+      if (probe.tool === void 0) probe.tool = "no-tools";
+      return false;
+    } catch (error62) {
+      probe.tool = `threw: ${String(error62?.message ?? error62).slice(0, 80)}`;
+      return false;
     }
-  } catch (error62) {
-    probe.tool = `threw: ${String(error62?.message ?? error62).slice(0, 80)}`;
+  };
+  tryToolsOnce("via get");
+  if (!toolRegistered) {
+    let attempts = 0;
+    try {
+      toolTimer = setInterval(() => {
+        attempts += 1;
+        if (stopped || toolRegistered) {
+          if (toolTimer !== void 0) clearInterval(toolTimer);
+          return;
+        }
+        if (tryToolsOnce("via poll")) {
+          if (toolTimer !== void 0) clearInterval(toolTimer);
+          return;
+        }
+        if (attempts >= 60) {
+          if (toolTimer !== void 0) clearInterval(toolTimer);
+          probe.tool = `${probe.tool ?? "none"} (poll gave up after ${attempts})`;
+          input2.log("\u5B50\u4EE3\u7406\u5F52\u6863\u5DE5\u5177\u6CA1\u6302\u4E0A\uFF1A\u7B49\u4E86 30 \u79D2\u6CA1\u7B49\u5230 tools");
+        }
+      }, 500);
+      toolTimer.unref?.();
+    } catch (error62) {
+      probe["pollThrew:tools"] = String(error62?.message ?? error62).slice(0, 160);
+    }
   }
   if (!config2.guidance) probe.section = "disabled-by-config";
   else try {
@@ -37549,7 +37583,6 @@ function startSubagents(ctx, input2) {
   let web;
   let unregister;
   let started = false;
-  let stopped = false;
   const tryStart = () => {
     if (started || stopped || !web) return;
     started = true;
@@ -37665,6 +37698,10 @@ function startSubagents(ctx, input2) {
     stop() {
       if (stopped) return;
       stopped = true;
+      if (toolTimer !== void 0) {
+        clearInterval(toolTimer);
+        toolTimer = void 0;
+      }
       try {
         subagentBus.removeListener("change", onBusChange);
       } catch {
@@ -54185,7 +54222,7 @@ function resolvePersonaId(ctx) {
 }
 function registerTools(ctx, service) {
   const tools = ctx.get?.("tools", true);
-  if (!tools || typeof tools.register !== "function") return;
+  if (!tools || typeof tools.register !== "function") return false;
   const personaOf2 = (args) => typeof args.persona === "string" && args.persona.trim() !== "" ? args.persona.trim() : resolvePersonaId(ctx);
   tools.register({
     name: "record_memory",
@@ -54301,6 +54338,7 @@ function registerTools(ctx, service) {
       return JSON.stringify(result2);
     }
   });
+  return true;
 }
 function startMemory(ctx, deps) {
   const service = createMemoryService(deps.dshHome, DEFAULT_MEMORY_BUDGET);
@@ -54384,15 +54422,55 @@ function startMemory(ctx, deps) {
   } catch (error62) {
     probe.provide = `threw: ${String(error62?.message ?? error62).slice(0, 80)}`;
   }
-  try {
-    registerTools(ctx, service);
-    probe.tools = "registered";
-  } catch (error62) {
-    probe.tools = `threw: ${String(error62?.message ?? error62).slice(0, 80)}`;
+  let toolsRegistered = false;
+  let toolTimer;
+  const tryToolsOnce = (via) => {
+    if (toolsRegistered) return true;
+    try {
+      if (registerTools(ctx, service)) {
+        toolsRegistered = true;
+        probe.tools = via === "get" ? "registered" : "poll:registered";
+        return true;
+      }
+      if (probe.tools === void 0) probe.tools = "no-tools";
+      return false;
+    } catch (error62) {
+      probe.tools = `threw: ${String(error62?.message ?? error62).slice(0, 80)}`;
+      return false;
+    }
+  };
+  tryToolsOnce("get");
+  if (!toolsRegistered) {
+    let attempts = 0;
+    try {
+      toolTimer = setInterval(() => {
+        attempts += 1;
+        if (stopped || toolsRegistered) {
+          if (toolTimer !== void 0) clearInterval(toolTimer);
+          return;
+        }
+        if (tryToolsOnce("poll")) {
+          if (toolTimer !== void 0) clearInterval(toolTimer);
+          return;
+        }
+        if (attempts >= 60) {
+          if (toolTimer !== void 0) clearInterval(toolTimer);
+          probe.tools = `${probe.tools ?? "none"} (poll gave up after ${attempts})`;
+          deps.log("\u8BB0\u5FC6\u5DE5\u5177\u6CA1\u6302\u4E0A\uFF1A\u7B49\u4E86 30 \u79D2\u6CA1\u7B49\u5230 tools", { probe: probe.tools });
+        }
+      }, 500);
+      toolTimer.unref?.();
+    } catch (error62) {
+      probe.tools = `poll threw: ${String(error62?.message ?? error62).slice(0, 80)}`;
+    }
   }
   const stop = () => {
     if (stopped) return;
     stopped = true;
+    if (toolTimer !== void 0) {
+      clearInterval(toolTimer);
+      toolTimer = void 0;
+    }
     const off = unregister;
     unregister = void 0;
     try {

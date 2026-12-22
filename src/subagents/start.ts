@@ -169,26 +169,64 @@ export function startSubagents(
     const out = await (resolve as (...args: unknown[]) => unknown).call(service, agent, name, signal)
     return typeof out === 'string' && out !== '' ? out : undefined
   }
-  try {
-    const tools = ctx.get?.('tools', true) as
-      | { register?: (definition: Record<string, unknown>) => unknown }
-      | undefined
-    if (tools && typeof tools.register === 'function') {
-      const definitions = buildSubagentTools({ archive: deps.archive, log: deps.log, resolveName })
-      for (const definition of definitions) tools.register(definition)
-      probe.tool = definitions.length > 0 ? 'registered' : 'no-archive'
-      // 有解析器才写这一格：没写 = 还没试过；`no-resolveName` = 这一代内核没有（工具会提示"这是名字不是 id"）。
-      try {
-        const service = ctx.get?.('subagents', true) as { resolveName?: unknown } | undefined
-        probe.resolver = typeof service?.resolveName === 'function' ? 'resolveName' : 'no-resolveName'
-      } catch {
-        probe.resolver = 'no-subagents'
+  /*
+   * tools 是**晚到服务**（handoff/start.ts 真机探针）：只同步试一次会永远注册不上且无报错。
+   * 照 handoff/groups 的拍法：先试一次，再 500ms × 60 拍等它到（unref 不拖住进程）。
+   */
+  let stopped = false
+  let toolRegistered = false
+  let toolTimer: ReturnType<typeof setInterval> | undefined
+  const tryToolsOnce = (via: string): boolean => {
+    if (toolRegistered) return true
+    try {
+      const tools = ctx.get?.('tools', true) as
+        | { register?: (definition: Record<string, unknown>) => unknown }
+        | undefined
+      if (tools && typeof tools.register === 'function') {
+        const definitions = buildSubagentTools({ archive: deps.archive, log: deps.log, resolveName })
+        for (const definition of definitions) tools.register(definition)
+        toolRegistered = true
+        probe.tool = definitions.length > 0 ? 'registered' : 'no-archive'
+        // 有解析器才写这一格：没写 = 还没试过；`no-resolveName` = 这一代内核没有（工具会提示"这是名字不是 id"）。
+        try {
+          const service = ctx.get?.('subagents', true) as { resolveName?: unknown } | undefined
+          probe.resolver = typeof service?.resolveName === 'function' ? 'resolveName' : 'no-resolveName'
+        } catch {
+          probe.resolver = 'no-subagents'
+        }
+        return true
       }
-    } else {
-      probe.tool = 'no-tools'
+      if (probe.tool === undefined) probe.tool = 'no-tools'
+      return false
+    } catch (error) {
+      probe.tool = `threw: ${String((error as Error)?.message ?? error).slice(0, 80)}`
+      return false
     }
-  } catch (error) {
-    probe.tool = `threw: ${String((error as Error)?.message ?? error).slice(0, 80)}`
+  }
+  tryToolsOnce('via get')
+  if (!toolRegistered) {
+    let attempts = 0
+    try {
+      toolTimer = setInterval(() => {
+        attempts += 1
+        if (stopped || toolRegistered) {
+          if (toolTimer !== undefined) clearInterval(toolTimer)
+          return
+        }
+        if (tryToolsOnce('via poll')) {
+          if (toolTimer !== undefined) clearInterval(toolTimer)
+          return
+        }
+        if (attempts >= 60) {
+          if (toolTimer !== undefined) clearInterval(toolTimer)
+          probe.tool = `${probe.tool ?? 'none'} (poll gave up after ${attempts})`
+          input.log('子代理归档工具没挂上：等了 30 秒没等到 tools')
+        }
+      }, 500)
+      ;(toolTimer as unknown as { unref?: () => void }).unref?.()
+    } catch (error) {
+      probe['pollThrew:tools'] = String((error as Error)?.message ?? error).slice(0, 160)
+    }
   }
 
   // 提示词段：插件激活就告诉模型「按 名称｜简述 派活」。拿不到 systemPrompt 只是少一段提示。
@@ -216,7 +254,6 @@ export function startSubagents(
   let web: Registerable | undefined
   let unregister: (() => void) | undefined
   let started = false
-  let stopped = false
 
   const tryStart = (): void => {
     if (started || stopped || !web) return
@@ -357,6 +394,10 @@ export function startSubagents(
     stop(): void {
       if (stopped) return
       stopped = true
+      if (toolTimer !== undefined) {
+        clearInterval(toolTimer)
+        toolTimer = undefined
+      }
       try {
         subagentBus.removeListener('change', onBusChange)
       } catch {

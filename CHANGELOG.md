@@ -709,3 +709,15 @@ Codex 桌面版从 `OpenAI.Codex 26.1215.5372.0` 自动升级到 `26.1215.8310.0
 - `tests/groups-rules.test.ts`：新增混合群判据（DSH + codex + minimax）——内部成员入群/离群、外部成员入群/离群、announce 均不投既有外部成员；外部新成员本人入群须知与普通点名投递仍正常。
 
 ## 0.9.0-dafeiyu.235 —— 修 Codex 自动升级后旧 exe 路径 ENOENT 把宿主带崩（2026-12-22）
+## 0.9.0-dafeiyu.237 —— 修工具面注册：记忆五工具 + subagent_archive 晚到 tools 轮询注册（2026-12-22）
+
+2026-12-22 真机重启自检：`run_code` 工具面里 `record_memory/read_memory/forget_memory/merge_memory/audit_memory` 与 `subagent_archive` 仍缺席；
+根因是 DSH 宿主里 `tools` 是**晚到服务**（apply 阶段 `ctx.get('tools', true)` 还是 undefined，装载后段才变成对象）。
+`groups/start.ts`、`handoff/start.ts`、`wechatide-probe/start.ts` 早已用「先同步试一次 + 500ms×60 拍轮询 + unref」接住晚到服务；
+而 `memory/start.ts` 与 `subagents/start.ts` 只在 apply 同步试了一次，拿不到就静默 return，导致工具永远不注册。
+
+- `src/memory/start.ts`：`registerTools()` 返回 boolean；`startMemory()` 先同步试一次，失败则 500ms×60 拍轮询 `ctx.get('tools', true)`，注册成功写 `probe.tools='poll:registered'`，30 秒仍等不到才写 `poll gave up` 并打日志；`stop()` 清轮询定时器。
+- `src/subagents/start.ts`：`subagent_archive` 同样改为「同步试一次 + 500ms×60 拍轮询」；成功后补写 `probe.resolver`（resolveName/no-resolveName），`stop()` 清定时器，等不到才记日志。
+- `tests/memory.test.ts` / `tests/subagents.test.ts`：新增晚到 tools 判据——初始 `tools=undefined` 返回 no-tools，tools 到达后自动注册（记忆五工具 / subagent_archive）。
+
+## 0.9.0-dafeiyu.236 —— 群规则：外部成员不接收群成员变化消息（2026-12-22）

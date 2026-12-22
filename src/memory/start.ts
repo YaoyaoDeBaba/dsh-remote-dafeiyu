@@ -51,9 +51,9 @@ function resolvePersonaId(ctx: LooseContext): string {
   return 'default'
 }
 
-function registerTools(ctx: LooseContext, service: MemoryService): void {
+function registerTools(ctx: LooseContext, service: MemoryService): boolean {
   const tools = ctx.get?.('tools', true) as { register?: (definition: Record<string, unknown>) => unknown } | undefined
-  if (!tools || typeof tools.register !== 'function') return
+  if (!tools || typeof tools.register !== 'function') return false
   const personaOf = (args: Record<string, unknown>): string =>
     typeof args.persona === 'string' && args.persona.trim() !== '' ? args.persona.trim() : resolvePersonaId(ctx)
 
@@ -175,6 +175,7 @@ function registerTools(ctx: LooseContext, service: MemoryService): void {
       return JSON.stringify(result)
     },
   })
+  return true
 }
 
 export function startMemory(
@@ -273,16 +274,61 @@ export function startMemory(
     probe.provide = `threw: ${String((error as Error)?.message ?? error).slice(0, 80)}`
   }
 
-  try {
-    registerTools(ctx, service)
-    probe.tools = 'registered'
-  } catch (error) {
-    probe.tools = `threw: ${String((error as Error)?.message ?? error).slice(0, 80)}`
+  /*
+   * tools 是**晚到服务**（handoff/start.ts 真机探针：apply 期间 ctx.get('tools') 是 undefined，
+   * 到内核装载后段才变成对象）。只同步试一次的结果是五工具永远注册不上、还不报错；
+   * 这里照 handoff/groups 那套：先试一次，再 500ms × 60 拍等它到（unref 不拖住进程）。
+   */
+  let toolsRegistered = false
+  let toolTimer: ReturnType<typeof setInterval> | undefined
+  const tryToolsOnce = (via: 'get' | 'poll'): boolean => {
+    if (toolsRegistered) return true
+    try {
+      if (registerTools(ctx, service)) {
+        toolsRegistered = true
+        probe.tools = via === 'get' ? 'registered' : 'poll:registered'
+        return true
+      }
+      if (probe.tools === undefined) probe.tools = 'no-tools'
+      return false
+    } catch (error) {
+      probe.tools = `threw: ${String((error as Error)?.message ?? error).slice(0, 80)}`
+      return false
+    }
+  }
+  tryToolsOnce('get')
+  if (!toolsRegistered) {
+    let attempts = 0
+    try {
+      toolTimer = setInterval(() => {
+        attempts += 1
+        if (stopped || toolsRegistered) {
+          if (toolTimer !== undefined) clearInterval(toolTimer)
+          return
+        }
+        if (tryToolsOnce('poll')) {
+          if (toolTimer !== undefined) clearInterval(toolTimer)
+          return
+        }
+        if (attempts >= 60) {
+          if (toolTimer !== undefined) clearInterval(toolTimer)
+          probe.tools = `${probe.tools ?? 'none'} (poll gave up after ${attempts})`
+          deps.log('记忆工具没挂上：等了 30 秒没等到 tools', { probe: probe.tools })
+        }
+      }, 500)
+      ;(toolTimer as unknown as { unref?: () => void }).unref?.()
+    } catch (error) {
+      probe.tools = `poll threw: ${String((error as Error)?.message ?? error).slice(0, 80)}`
+    }
   }
 
   const stop = (): void => {
     if (stopped) return
     stopped = true
+    if (toolTimer !== undefined) {
+      clearInterval(toolTimer)
+      toolTimer = undefined
+    }
     const off = unregister
     unregister = undefined
     try {
