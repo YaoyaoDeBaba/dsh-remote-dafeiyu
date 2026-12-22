@@ -1450,11 +1450,16 @@ export function createGroups(deps: GroupsDeps) {
     pendingDispatch.set(group.id, timer)
   }
 
-  /** 给全体成员发一段话（送给不到的记进结果）。 */
+  /**
+   * 给除 subject 外的 **DSH 内部成员** 发一段成员变化通知（送给不到的记进结果）。
+   * 2026-12-22 用户口径：外部成员（codex / minimax / qoder / codebuddy / grok 等 kind='codex'）
+   * 不接收群成员变化消息；只有 DSH 内部成员收这类只读变更通知。
+   */
   const notifyAll = async (group: GroupRecord, subject: string, text: string): Promise<DeliveryResult[]> => {
     const results: DeliveryResult[] = []
     for (const member of group.members) {
       if (member.sessionId === subject) continue
+      if (member.kind === 'codex') continue
       const result = await deliverToMember(group, member, text).catch((error: unknown) => ({
         ok: false,
         message: String((error as Error)?.message ?? error),
@@ -1779,6 +1784,8 @@ export function createGroups(deps: GroupsDeps) {
       const notified: DeliveryResult[] = []
       for (const member of group.members) {
         if (member.sessionId === input.except) continue
+        // 外部成员不接收成员变化/入群广播；新外部成员本人入群须知走 inviteCodex/inviteCliAgent。
+        if (member.kind === 'codex') continue
         const result = await deliverToMember(group, member, joinNoticeForNewcomer(group, titleOf)).catch((error: unknown) => ({
           ok: false,
           message: String((error as Error)?.message ?? error),

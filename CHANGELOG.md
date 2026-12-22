@@ -697,3 +697,15 @@ Codex 桌面版从 `OpenAI.Codex 26.1215.5372.0` 自动升级到 `26.1215.8310.0
 - `tests/codex-connection.test.ts`：新增判据——自托管 `app-server` spawn 抛 ENOENT 时宿主侧不崩、进入重连且下次改用重新解析出的新 exe 路径；`resolveCodexExe` 优先主包并返回 Appx 输出路径。
 
 ## 0.9.0-dafeiyu.234 —— 群工具升级：群员上限 20、群主群发单条最多 4 人（2026-12-21）
+## 0.9.0-dafeiyu.236 —— 群规则：外部成员不接收群成员变化消息（2026-12-22）
+
+用户 2026-12-22 口径：外部成员（codex / minimax / qoder / codebuddy / grok 等）不接收群成员变化消息，仅 DSH 内部成员接收此类消息。
+
+- `src/groups/service.ts`：
+  - `notifyAll()` 跳过 `member.kind === 'codex'` 的外部成员：有人入群/离群/被移出时，只给留下的 DSH 内部成员发「入群通知·只读」/「群成员变动·只读」。
+  - `announce()` 同样跳过外部成员，避免成员变化/入群须知类唤醒广播叫醒外部成员。
+  - 外部成员被拉入时本人那份入群须知（`codexJoinNotice` / `cliAgentJoinNotice`）保留；群主派活、被点名投递等普通 `group_post` 链路不变。
+- `assets/skills/dafeiyu-groups/SKILL.md`：补「外部成员不收群成员变化消息」口径，并消歧系统 @全员不限 4 人的范围。
+- `tests/groups-rules.test.ts`：新增混合群判据（DSH + codex + minimax）——内部成员入群/离群、外部成员入群/离群、announce 均不投既有外部成员；外部新成员本人入群须知与普通点名投递仍正常。
+
+## 0.9.0-dafeiyu.235 —— 修 Codex 自动升级后旧 exe 路径 ENOENT 把宿主带崩（2026-12-22）

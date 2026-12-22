@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.235" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.236" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -39101,6 +39101,7 @@ function createGroups(deps) {
     const results = [];
     for (const member of group.members) {
       if (member.sessionId === subject) continue;
+      if (member.kind === "codex") continue;
       const result2 = await deliverToMember(group, member, text2).catch((error62) => ({
         ok: false,
         message: String(error62?.message ?? error62)
@@ -39362,6 +39363,7 @@ function createGroups(deps) {
       const notified = [];
       for (const member of group.members) {
         if (member.sessionId === input2.except) continue;
+        if (member.kind === "codex") continue;
         const result2 = await deliverToMember(group, member, joinNoticeForNewcomer(group, titleOf)).catch((error62) => ({
           ok: false,
           message: String(error62?.message ?? error62)

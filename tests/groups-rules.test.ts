@@ -28,11 +28,16 @@ import {
 function makeHarness() {
   const dir = mkdtempSync(path.join(tmpdir(), 'drc-groups-rules-'))
   const sent: Array<{ sessionId: string; text: string }> = []
+  const codexSent: Array<{ sessionId: string; text: string }> = []
   let clock = 1_700_000_000_000
   const groups = createGroups({
     dir,
     deliver: async (sessionId: string, text: string) => {
       sent.push({ sessionId, text })
+      return { ok: true }
+    },
+    deliverCodex: async (_groupId: string, member: { sessionId: string }, text: string) => {
+      codexSent.push({ sessionId: member.sessionId, text })
       return { ok: true }
     },
     // 冷却单独验（那是另一条判据）：这里关掉，免得 60 秒冷却把投递吞了
@@ -43,6 +48,7 @@ function makeHarness() {
   return {
     dir,
     sent,
+    codexSent,
     groups,
     tick: (ms: number): void => {
       clock += ms
@@ -154,6 +160,69 @@ test('④ 离群通知：【群成员变动·只读】+ 只读不回、不用确
     // 被移出的人收到的是「本群对你不再可用」，不是这条变动通知
     const kicked = h.sent.find((row) => row.sessionId === 'session-bb')
     assert.ok(kicked !== undefined && kicked.text.includes('不再可用'))
+  } finally {
+    rmSync(h.dir, { recursive: true, force: true })
+  }
+})
+
+test('④-b 群成员变化消息只发 DSH 内部成员：外部 codex/minimax 不收，普通派活与本人入群须知照常', async () => {
+  const h = makeHarness()
+  try {
+    const created = h.groups.create({ name: '联调', me: 'session-aa', members: ['session-bb'] })
+    const id = created.group!.id
+    const invitedCodex = await h.groups.inviteCodex({ id, threadId: 'th1', cwd: 'D:/proj', label: 'Codex外援' })
+    assert.equal(invitedCodex.ok, true)
+    const invitedMini = await h.groups.inviteCliAgent({ id, agent: 'minimax', cwd: 'D:/proj', label: 'Mini', sessionId: 'minimax-x' })
+    assert.equal(invitedMini.ok, true)
+
+    // ① DSH 内部新成员入群：内部老成员收只读通知；两个既有外部成员一条都不收
+    h.sent.length = 0; h.codexSent.length = 0
+    const invited = await h.groups.invite({ id, members: ['session-cc'] })
+    assert.equal(invited.ok, true)
+    const internalVeterans = h.sent.filter((row) => row.sessionId === 'session-aa' || row.sessionId === 'session-bb')
+    assert.equal(internalVeterans.length, 2, 'DSH 内部老成员各收一条入群只读通知')
+    for (const row of internalVeterans) assert.ok(row.text.startsWith(JOIN_NOTICE_TAG))
+    assert.equal(h.sent.filter((row) => row.sessionId === 'codex-th1' || row.sessionId === 'minimax-x').length, 0, '既有外部成员不收内部成员入群变化消息')
+    assert.equal(h.codexSent.length, 0, '外部 codex/minimax 都未被成员变化唤醒')
+
+    // ② DSH 内部成员被移出：留下的内部成员收离群通知；外部成员不收
+    h.sent.length = 0; h.codexSent.length = 0
+    const removed = await h.groups.remove({ id, sessionId: 'session-bb' })
+    assert.equal(removed.ok, true)
+    assert.ok(h.sent.some((row) => row.sessionId === 'session-aa' && row.text.startsWith(MEMBER_CHANGE_TAG)), 'DSH 内部留下的成员收离群通知')
+    assert.equal(h.sent.filter((row) => row.sessionId === 'codex-th1' || row.sessionId === 'minimax-x').length, 0, '内部成员离群不通知外部成员')
+    assert.equal(h.codexSent.length, 0)
+
+    // ③ 新外部成员入群：本人仍收自己那份入群须知；既有外部成员不收变化广播；DSH 内部老成员收只读通知
+    h.sent.length = 0; h.codexSent.length = 0
+    const codex2 = await h.groups.inviteCodex({ id, threadId: 'th2', cwd: 'D:/proj', label: 'Codex2' })
+    assert.equal(codex2.ok, true)
+    assert.ok(h.codexSent.some((row) => row.sessionId === 'codex-th2' && row.text.includes('纯文本回复')), '新外部成员本人仍收入群须知')
+    assert.equal(h.codexSent.filter((row) => row.sessionId === 'codex-th1' || row.sessionId === 'minimax-x').length, 0, '既有外部成员不收新成员入群广播')
+    assert.equal(h.sent.filter((row) => row.sessionId === 'codex-th1' || row.sessionId === 'minimax-x').length, 0)
+    assert.ok(h.sent.some((row) => row.sessionId === 'session-aa' && row.text.startsWith(JOIN_NOTICE_TAG)), 'DSH 内部老成员仍收新成员入群只读通知')
+
+    // ④ 外部成员被移出：DSH 内部成员收离群通知；剩下的外部成员不收
+    h.sent.length = 0; h.codexSent.length = 0
+    const removedCodex = await h.groups.remove({ id, sessionId: 'codex-th2' })
+    assert.equal(removedCodex.ok, true)
+    assert.ok(h.sent.some((row) => row.sessionId === 'session-aa' && row.text.startsWith(MEMBER_CHANGE_TAG)), 'DSH 内部成员收外部成员离群通知')
+    assert.equal(h.sent.filter((row) => row.sessionId === 'codex-th1' || row.sessionId === 'minimax-x' || row.sessionId === 'codex-th2').length, 0)
+    assert.equal(h.codexSent.length, 0)
+
+    // ⑤ announce 这类唤醒/入群须知广播也不投外部成员
+    h.sent.length = 0; h.codexSent.length = 0
+    const announced = await h.groups.announce({ id, except: 'session-aa' })
+    assert.equal(announced.ok, true)
+    assert.equal(h.codexSent.length, 0, 'announce 不叫醒外部成员')
+    assert.equal(h.sent.filter((row) => row.sessionId === 'codex-th1' || row.sessionId === 'minimax-x').length, 0)
+    assert.ok(h.sent.some((row) => row.sessionId === 'session-cc'), 'DSH 内部成员仍收 announce')
+
+    // ⑥ 过滤只作用于成员变化通知：普通点名投递照常送达外部成员
+    h.sent.length = 0; h.codexSent.length = 0
+    const posted = await h.groups.post({ id, from: 'session-aa', text: '做点事', targets: ['codex-th1', 'minimax-x'], kind: 'agent' })
+    assert.equal(posted.ok, true)
+    assert.deepEqual(h.codexSent.map((row) => row.sessionId).sort(), ['codex-th1', 'minimax-x'], '普通群主派活仍照常投外部成员')
   } finally {
     rmSync(h.dir, { recursive: true, force: true })
   }
