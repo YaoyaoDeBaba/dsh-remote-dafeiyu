@@ -7,3 +7,5 @@
 *.tgz binary
 pnpm-lock.yaml linguist-generated=true
 dist/** linguist-generated=true
+# T-0169 mainline-scene-design 收录要求 20 件逐件 SHA256 与交付源一致（含 CRLF 文本），不做行尾归一化
+assets/skills/mainline-scene-design/** -text

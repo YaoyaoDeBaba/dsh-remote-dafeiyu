@@ -1,0 +1,4 @@
+interface:
+  display_name: "主线关卡 · 场景设计与制作"
+  short_description: "从路线灰模、地貌布景到营地与雾门，含可复验的逆瀑归殿实例"
+  default_prompt: "用 $mainline-scene-design 接手本项目的主线场景，按本次范围选择新建、改图或单阶段流程，先核实真源和验收证据。"

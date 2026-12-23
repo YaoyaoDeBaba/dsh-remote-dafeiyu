@@ -730,3 +730,9 @@ Codex 桌面版从 `OpenAI.Codex 26.1215.5372.0` 自动升级到 `26.1215.8310.0
 - `tests/memory.test.ts` / `tests/subagents.test.ts`：新增晚到 tools 判据——初始 `tools=undefined` 返回 no-tools，tools 到达后自动注册（记忆五工具 / subagent_archive）。
 
 ## 0.9.0-dafeiyu.236 —— 群规则：外部成员不接收群成员变化消息（2026-12-22）
+## 0.9.0-dafeiyu.239 —— 收录 mainline-scene-design（T-0169 主线关卡场景设计技能，2026-12-24）
+
+- `assets/skills/mainline-scene-design/` 整目录收录 T-0169 交付：20 个文件、122,171 B，保留 SKILL.md / references / scripts / assets / agents 相对结构；SKILL.md SHA8 `9253788F`。
+- 由既有 `src/skills/install.ts` 自动发现并铺到 `<dshHome>/skills/mainline-scene-design/`（无需新增 catalog 文件/依赖/服务）；配套脚本仅用 Node 内置模块，离线只读。
+- 判据：`tests/skills-install.test.ts` 新增 20 件逐件 SHA8 与安装结构/幂等判据；插件资产副本 `scripts/test.mjs` PASS；项目内源位置 `doctor` / `case` 均 EXIT=0（doctor 的 editor local/candidate same=false 为已知版本差异）。
+- 已知布局差异（未改脚本行为）：`scene.mjs` 以技能目录上三级为项目根；从插件安装位置直接运行时根会落到非项目目录，`doctor/case` 需使用项目内 `.dsh/skills/mainline-scene-design` 入口（原项目副本保留）；`test.mjs` 在插件副本可直接通过。

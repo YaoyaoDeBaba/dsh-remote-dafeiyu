@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>主线关卡 · 离线设计复核</title>
+<style>
+:root{color-scheme:dark;--ink:#ecf3f4;--muted:#a2b4bb;--edge:#2a3a44;--soft:#15222b;--sea:#68dfca;--gold:#ffd38c}
+*{box-sizing:border-box}body{margin:0;background:#0e171f;color:var(--ink);font:15px/1.6 "Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1200px;margin:0 auto;padding:25px clamp(12px,3vw,40px)}
+header{border-top:3px solid var(--sea);padding:14px 0 18px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+h1,h2,p{margin:0}h1{font-size:clamp(21px,3vw,32px);line-height:1.25;font-weight:650;margin-top:4px}h2{font-size:16px;margin-bottom:8px}
+small,footer,.muted{font-size:13px;color:var(--muted)}#mode{letter-spacing:.08em;color:var(--sea)}
+#status{font-size:14px;font-weight:bold;white-space:nowrap;color:var(--sea)}#status.warn,#issues{color:#ffb69a}
+.layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(285px,1fr);gap:22px}section,aside{min-width:0}
+canvas{display:block;width:100%;height:auto}#map{background:#0b141c;outline:1px solid var(--edge);cursor:crosshair;touch-action:manipulation}
+fieldset{border:0;padding:0;margin:10px 0 0;display:flex;gap:6px 16px;flex-wrap:wrap}
+label{display:flex;align-items:center;gap:4px;cursor:pointer;font-size:14px}input{accent-color:var(--sea);width:16px;height:16px}
+#buttons{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}button{flex:1;border:1px solid #344754;background:transparent;color:var(--ink);border-radius:5px;padding:9px 6px;white-space:nowrap;cursor:pointer;font:inherit;font-size:14px}
+button[aria-pressed=true]{background:var(--sea);color:#09231f;border-color:var(--sea);font-weight:bold}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.block{border-top:1px solid var(--edge);padding:15px 0}
+#now{font-size:18px;color:var(--gold);font-weight:600}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.metric{background:var(--soft);padding:8px 12px;border-radius:5px}
+.metric b{display:block;font-size:20px;font-weight:600}
+#probe{padding:9px 0;color:var(--sea);min-height:40px}
+.key{display:flex;flex-wrap:wrap;gap:4px 13px;color:#cbd6d9;font-size:13px}.key span:before{content:"";display:inline-block;background:var(--dot);width:9px;height:9px;margin-right:5px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 5px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--edge)}
+th:first-child,td:first-child{text-align:left}th{font-weight:500;color:var(--muted)}.focus{color:var(--gold);background:#1d3039}
+.scroll{overflow-x:auto}#profile{margin:5px 0}#issues:empty{display:none}#issues{margin-bottom:14px}
+footer{padding:15px 0}#sub{font-size:14px}#trace{margin-top:15px}#trace[hidden]{display:none}
+@media(max-width:760px){.layout{grid-template-columns:1fr;gap:4px}main{padding-top:10px}header{align-items:flex-start;padding-bottom:12px}#status{font-size:12px;margin-top:3px}.block{padding:12px 0}button{padding:8px 4px}th,td{font-size:13px}.metrics{grid-template-columns:repeat(2,1fr)}}
+</style>
+<main>
+<header><div><small id="mode"></small><h1 id="title"></h1></div><div id="status"></div></header>
+<div id="issues"></div>
+<div class="layout">
+<section>
+<nav id="buttons" aria-label="切换开门数"></nav>
+<canvas id="map" aria-label="俯视路线、营地、门、阻挡与开雾分区"></canvas>
+<fieldset aria-label="图层">
+<label><input type="checkbox" id="fog" checked>迷雾</label>
+<label><input type="checkbox" id="line" checked>规划线</label>
+<label id="record"><input type="checkbox" id="live" checked>实际轨迹</label>
+<label><input type="checkbox" id="sites" checked>点位</label>
+<label><input type="checkbox" id="radius">触发半径</label>
+</fieldset>
+<div id="probe" role="status">点图查看格子坐标、支撑类别或点位。</div>
+<div class="key" id="legend"></div>
+</section>
+<aside>
+<div class="block" aria-live="polite"><div id="now"></div><div id="sub" class="muted"></div><div id="metrics" class="metrics"></div></div>
+<div class="block"><h2>开门与雾区</h2><div class="scroll" id="states"></div><small id="cut"></small></div>
+<div class="block"><h2>沿线高程 · 米</h2><canvas width="800" height="214" id="profile" aria-label="从起点到终点的高程曲线"></canvas><div class="muted" id="profileNote"></div></div>
+<div class="block"><h2>本区点位 · X / Z 米</h2><div class="scroll" id="loc"></div><small>未开区的点位仅供设计检查。隐藏视图与游戏内互动权限需分别验证。</small></div>
+</aside>
+</div>
+<section class="block" id="trace" hidden><h2>自动推关 · 一次实录</h2><p id="caption"></p><div class="scroll" id="shots"></div>
+<small>营距取整条轨迹至营心的最近距离。选敌距离取原生选敌时双方实际位置。接战列按入圈至离圈或最后死亡期间玩家 engaged 采样统计，不能单独证明每次攻击目标。战果按成功回执计算。</small></section>
+<footer>离线设计复核 · 仅用于草图和记录比对。图上圆圈未计算视线、碰撞半径与战斗规则。正式验收另取游戏页证据。</footer>
+</main>
+<script type="application/json" id="data">@@SCENE@@</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const {s,report:r,layers,route}=JSON.parse($('data').textContent);
+const {w,h,states}=r, [W,H]=s.size, n=w*h, c=s.cell;
+const unpack=key=>Uint8Array.from(atob(layers[key]),v=>v.charCodeAt(0));
+const types=unpack('types'),first=unpack('first'),fog=unpack('fog');
+const names=['干地','浅水','深水','险崖','空域','实体'];
+const palette=['#937459','#368a9c','#184458','#455363','#15232f','#392f32'];
+if(r.mode.includes('地图与位图')) {names[0]='可走';names[4]='阻挡'}
+const kind={camp:'营',chest:'箱',keeper:'守'},colors={camp:'#f59e80',keeper:'#ffdb81',chest:'#79d9ff'};
+const label=a=>kind[a.kind]+a.id.replace(/^[a-z]+-?/,'');
+const put=(id,t)=>$(id).textContent=t;
+const el=(tag,value)=>{const e=document.createElement(tag);e.textContent=value;return e};
+const fmt=x=>Number(x).toLocaleString('zh-CN',{maximumFractionDigits:2});
+function table(id,head,rows,focus=-1) {
+  const t=document.createElement('table');
+  for(const [i,row] of [head,...rows].entries()){
+    const tr=t.insertRow();if(i===focus+1&&i>0) tr.className='focus';
+    for(const v of row) tr.append(el(i?'td':'th',v));
+  }
+  $(id).replaceChildren(t);
+}
+put('mode','主线关卡   /   '+r.mode);put('title',s.title);
+put('status',r.issues.length?r.issues.length+' 项待查':r.notes.length?'有提示':'连通检查通过');
+if(r.issues.length||r.notes.length) $('status').className='warn';
+for(const m of [...r.issues,...r.notes]) $('issues').append(el('p',m));
+const hasRun=!!route;
+$('record').hidden=!hasRun;if(!hasRun)$('record').style.display='none';
+for(const [color,title] of [...palette.map((v,i)=>[v,r.counts[i]?names[i]:null]),['#ff696f','闭门'],['#5be5c4','开门'],['#ffe6a3','规划线'],['#82ffe6',hasRun?'实际轨迹':null]]) {
+  if(!title)continue;const e=el('span',title);e.style.setProperty('--dot',color);$('legend').append(e);
+}
+const map=$('map'),ctx=map.getContext('2d'),grid=document.createElement('canvas');grid.width=w;grid.height=h;
+const g=grid.getContext('2d'),pixels=g.createImageData(w,h);
+const rgb=palette.map(x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)));
+let open=0,pin=null;
+const meters=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const station=[0];for(let i=1;i<s.path.length;i++)station.push(station.at(-1)+meters(s.path[i],s.path[i-1]));
+const total=station.at(-1);
+const closest=p=>s.path.reduce((best,v,i)=>meters(p,v)<meters(p,s.path[best])?i:best,0);
+function profile(){
+  const cv=$('profile'),q=cv.getContext('2d'),ys=s.path.map(p=>p[2]),lo=Math.min(...ys),hi=Math.max(...ys);
+  const X=i=>70+700*station[i]/total,Y=i=>166-(ys[i]-lo)/Math.max(.1,hi-lo)*128;
+  q.clearRect(0,0,800,214);q.font='24px sans-serif';q.strokeStyle='#52636a';q.fillStyle='#c1d4d7';
+  q.fillText(fmt(hi),1,33);q.fillText(fmt(lo),1,166);q.fillText('0 m',70,205);q.textAlign='right';q.fillText(fmt(total)+' m',770,205);q.textAlign='left';
+  q.beginPath();q.moveTo(70,176);q.lineTo(770,176);q.stroke();
+  s.gates.forEach((p,i)=>{const x=X(closest(p));q.fillStyle=i<open?'#5be5c4':'#ff898d';q.fillRect(x,32,2,144);q.fillText('门'+(i+1),x-14,24)});
+  q.strokeStyle='#ffda8b';q.lineWidth=4;q.beginPath();station.forEach((_,i)=>q.lineTo(X(i),Y(i)));q.stroke();
+  put('profileNote','折线 '+fmt(total)+' m · 纵向坡角峰值 '+fmt(r.peakDeg)+'°'+(r.proofs?' · 采样面法线峰值 '+fmt(r.proofs.slopeFromNormals)+'°':' · 设计值，需复核实际地表'));
+}
+function draw(){
+  const ratio=Math.min(2,window.devicePixelRatio||1),cw=Math.max(280,map.clientWidth),ch=cw*H/W;
+  const width=Math.min(2048,Math.round(cw*ratio)),height=Math.max(1,Math.min(2048,Math.round(ch*ratio)));
+  map.width=width;map.height=height;
+  const size=width/cw,k=width/W,d=p=>p*k;
+  for(let i=0;i<n;i++){
+    const color=rgb[types[i]],locked=$('fog').checked&&fog[i]>open;
+    for(let j=0;j<3;j++) pixels.data[i*4+j]=locked?color[j]*.21+[13,25,39][j]:color[j];
+    pixels.data[i*4+3]=255;
+  }
+  g.putImageData(pixels,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(grid,0,0,width,height);
+  ctx.setTransform(1,0,0,height/(H*k),0,0);
+  ctx.lineJoin='round';ctx.lineCap='round';
+  function stroke(arr,color,weight,dash=[]) {
+    ctx.strokeStyle=color;ctx.lineWidth=weight*size;ctx.setLineDash(dash.map(v=>v*size));
+    ctx.beginPath();for(const p of arr)ctx.lineTo(d(p[0]),d(p[1]));ctx.stroke();ctx.setLineDash([]);
+  }
+  function tag(p,str,color,shift=0) {
+    const font=(cw<460?10.5:13)*size;
+    ctx.font='600 '+font+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    const t=ctx.measureText(str).width+size*7;
+    const x=Math.min(width-t/2,Math.max(t/2,d(p[0]))),y=Math.min(height-font,Math.max(font,d(p[1])+shift*size));
+    ctx.fillStyle='#0a151ee8';ctx.fillRect(x-t/2,y-font*.78,t,font*1.56);
+    ctx.fillStyle=color;ctx.fillText(str,x,y);
+  }
+  if($('radius').checked)for(const a of s.anchors) {
+    ctx.strokeStyle=colors[a.kind];ctx.fillStyle=colors[a.kind]+'22';ctx.lineWidth=1.2*size;ctx.beginPath();ctx.arc(d(a.at[0]),d(a.at[1]),d(a.range),0,Math.PI*2);ctx.fill();ctx.stroke();
+  }
+  if($('line').checked){
+    stroke(s.path,'#362b24',3);stroke(s.path,'#ffe6a3',1.8,[5,4]);
+    for(let target=total/20;target<total;target+=total/10){
+      const i=station.findIndex(v=>v>=target);if(i<1)continue;
+      const a=s.path[i-1],b=s.path[i],t=(target-station[i-1])/(station[i]-station[i-1]);
+      ctx.save();ctx.translate(d(a[0]+t*(b[0]-a[0])),d(a[1]+t*(b[1]-a[1])));ctx.rotate(Math.atan2(b[1]-a[1],b[0]-a[0]));
+      ctx.beginPath();ctx.moveTo(5*size,0);ctx.lineTo(-4*size,-4*size);ctx.lineTo(-4*size,4*size);ctx.closePath();ctx.fillStyle='#ffe6a3';ctx.fill();ctx.restore();
+    }
+  }
+  if(hasRun&&$('live').checked)stroke(route,'#82ffe6',1.8);
+  s.gates.forEach(([x,z,a,b],i)=>{
+    const color=i<open?'#5be5c4':'#ff696f';
+    ctx.fillStyle=color;ctx.fillRect(d(x-a/2),d(z-b/2),Math.max(2*size,d(a)),Math.max(2*size,d(b)));
+    tag([x,z],'门'+(i+1),color,-13);
+  });
+  if($('sites').checked)for(const a of s.anchors) {
+    const [x,z]=a.at,color=colors[a.kind];
+    ctx.globalAlpha=$('fog').checked&&a.zone>open+1 ? .56 : 1;
+    ctx.fillStyle=color;ctx.beginPath();ctx.arc(d(x),d(z),3.8*size,0,Math.PI*2);ctx.fill();
+    if($('radius').checked) for(const [u,v] of a.offsets||[]) ctx.fillRect(d(x+u)-size,d(z+v)-size,2*size,2*size);
+    tag(a.at,label(a),color,a.kind==='chest'?13:-13);ctx.globalAlpha=1;
+  }
+  tag(s.path[0],'起','#fff',10);tag(s.path.at(-1),'终','#fff',12);
+  if(pin) {ctx.strokeStyle='#fff';ctx.lineWidth=2*size;ctx.beginPath();ctx.arc(d(pin[0]),d(pin[1]),7*size,0,Math.PI*2);ctx.stroke()}
+  profile();
+}
+function select(i) {
+  open=i;pin=null;
+  Array.from($('buttons').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+  const st=states[i];
+  put('now',(i+1)+'  /  '+s.zones[i]);
+  put('sub',st.end?'终点可达。通关另查首杀回执。':'前方受门 '+(i+1)+' 隔断。');
+  $('metrics').replaceChildren();
+  for(const [k,v] of [['当前可达',st.reachable],['雾遮格',st.hidden],['全图可走',r.walkable],['断连格',r.orphan]]){
+    const m=el('div','');m.className='metric';m.append(el('small',k),el('b',fmt(v)));$('metrics').append(m);
+  }
+  table('states',['开门','四向','八向','雾遮'],states.map(st=>[st.open,st.reachable,st.diagonal,st.hidden]),open);
+  put('cut',r.cuts.length?'各门单独关闭时能封住终点 '+r.cuts.filter(v=>v.cut4&&v.cut8).length+' / '+r.cuts.length:'本图无门');
+  table('loc',['名称','X','Z','范围'],s.anchors.filter(a=>a.zone===open+1).map(a=>[a.id,...a.at,a.range]));
+  put('probe','点图查看格子坐标、支撑类别或点位。');draw();
+}
+states.forEach(({open:i})=>{const b=el('button',i?'开 '+i+' 门':s.gates.length?'全关':'无门');b.onclick=()=>select(i);$('buttons').append(b)});
+for(const id of ['line','fog','sites','radius','live'])$(id).onchange=draw;
+map.onclick=e=>{
+  const rect=map.getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width*W,z=(e.clientY-rect.top)/rect.height*H;
+  if(x<0||z<0||x>=W||z>=H)return;
+  const v=Math.floor(z/c)*w+Math.floor(x/c);
+  pin=[x,z];const a=s.anchors.find(a=>meters(pin,a.at)<Math.max(c,12*W/rect.width));
+  put('probe',(a?a.id+' · ':'')+'X '+fmt(x)+' / Z '+fmt(z)+' m · '+names[types[v]]+' · '+(first[v]===255?'不可走':s.zones[first[v]]+(first[v]<=open?' 可达':' 锁定')));draw();
+};
+if(hasRun){
+  const t=r.trace;$('trace').hidden=false;
+  put('caption',t.samples+' 次轨迹采样，自动发令 '+t.autoOrders+' 次。'+t.spawned+' 营出怪，'+t.alerted+' 营入圈，'+t.paid+' 营结算，剩 '+t.mobsLeft+' 只小怪。');
+  table('shots',['营地','营距 m','入圈','选敌次数','最近选敌 m','接战采样','死亡','结算','存活'],t.points.map(p=>[p.id,p.centreM,p.entries,p.picks,p.pickedM??'—',p.engagedSamples,p.deaths,p.earned,p.remaining]));
+}
+window.addEventListener('resize',draw);select(0);
+</script>
+</html>

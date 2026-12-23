@@ -14,7 +14,8 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -116,5 +117,63 @@ test('随包的真实 skills 目录里，每份 SKILL.md 的 name 都等于目�
     const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(skillFile, 'utf8'))?.[1] ?? ''
     const name = /^name:\s*(.+)$/m.exec(front)?.[1]?.trim()
     assert.equal(name, dir.name, `${dir.name}/SKILL.md 的 name 与目录名不一致`)
+  }
+})
+
+test('mainline-scene-design：T-0169 整目录 20 件随包收录，安装保留结构且逐件指纹一致', () => {
+  const skillDir = path.join(packageRoot(), 'assets', 'skills', 'mainline-scene-design')
+  const expected = new Map<string, string>([
+    ['SKILL.md', '9253788F'],
+    ['agents/openai.yaml', 'FA25FE73'],
+    ['assets/brief.md', '2DEDDE82'],
+    ['assets/handoff.md', '88ED82FF'],
+    ['assets/plan.json', '377AE388'],
+    ['assets/report.html', 'C16C3F9E'],
+    ['references/art.md', 'CA2F904E'],
+    ['references/brief.md', 'F3198726'],
+    ['references/cases.md', 'F4A7777A'],
+    ['references/checklist.md', '1CF9AA46'],
+    ['references/export.md', 'DD0BCDE6'],
+    ['references/files.json', 'E3A96E05'],
+    ['references/gameplay.md', '6A18CE54'],
+    ['references/terrain.md', '2B4FB66A'],
+    ['references/tools.md', '69D87BF9'],
+    ['scripts/archive.mjs', 'DB09D30D'],
+    ['scripts/geometry.mjs', '8DCE1950'],
+    ['scripts/scene.mjs', '7E5FA438'],
+    ['scripts/test.mjs', '180D9CCA'],
+    ['scripts/trace.mjs', '19F195CA'],
+  ])
+  const walk = (dir: string, rel = ''): string[] => {
+    const out: string[] = []
+    for (const entry of readdirSync(path.join(dir, rel), { withFileTypes: true })) {
+      const childRel = rel === '' ? entry.name : `${rel}/${entry.name}`
+      if (entry.isDirectory()) out.push(...walk(dir, childRel))
+      else out.push(childRel)
+    }
+    return out
+  }
+  const sha8 = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 8).toUpperCase()
+  const files = walk(skillDir).sort()
+  assert.deepEqual(files, [...expected.keys()].sort(), '收录文件集合必须与 T-0169 20 件一致')
+  assert.equal(files.reduce((n, rel) => n + statSync(path.join(skillDir, rel)).size, 0), 122171)
+  for (const [rel, want] of expected) {
+    assert.equal(sha8(path.join(skillDir, rel)), want, `${rel} 的 SHA8 与 T-0169 收录表不一致`)
+  }
+  const home = mkdtempSync(path.join(tmpdir(), 'drc-mainline-skill-'))
+  try {
+    const result = installPackagedSkills({ dshHome: home, log: () => {} })
+    assert.ok(result.ok, result.reason ?? 'installPackagedSkills 失败')
+    assert.ok(result.installed.includes('mainline-scene-design'), '随包安装应铺出 mainline-scene-design')
+    const installed = path.join(home, 'skills', 'mainline-scene-design')
+    assert.equal(sha8(path.join(installed, 'SKILL.md')), '9253788F')
+    assert.ok(existsSync(path.join(installed, 'scripts', 'scene.mjs')))
+    assert.ok(existsSync(path.join(installed, 'references', 'files.json')))
+    assert.ok(existsSync(path.join(installed, 'assets', 'report.html')))
+    assert.ok(existsSync(path.join(installed, 'agents', 'openai.yaml')))
+    assert.equal(walk(installed).filter((rel) => !rel.startsWith('.dafeiyu-skill-version')).length, 20)
+    assert.deepEqual(installPackagedSkills({ dshHome: home, log: () => {} }).installed, [], '第二次不该重铺')
+  } finally {
+    rmSync(home, { recursive: true, force: true })
   }
 })
