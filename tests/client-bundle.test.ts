@@ -962,6 +962,7 @@ test('0.8.0 合页：设置页只有一格、id 是 dafeiyu，渲染出来含各
   assert.ok(text.includes('肥鱼远控'), '分栏一：肥鱼远控')
   assert.ok(text.includes('肥鱼人设'), '分栏二：肥鱼人设')
   assert.ok(text.includes('肥鱼派活'), '分栏三：肥鱼派活')
+  assert.ok(text.includes('中转工具'), '中转工具分栏可见')
   // ⚠️ 「形象」自 2026-11-16 起**不在本体**：它搬去 `dsh-avatar-dafeiyu`，
   // 由那个包通过房间协议 `registerRoom({ id:'avatar', label:'形象' })` 领一间房。
   // 所以这里断言的是"**没有形象时**页面上不该出现它"——这正是房间协议要的效果。
@@ -3990,14 +3991,14 @@ function withoutRequestTab(labels: string[]): string[] {
   // 2026-12-17：「肥鱼写需求」分栏撤掉；「燃烧吧肥鱼」紧贴「肥鱼搜索」之后。
   // 这个 helper 只管把「燃烧吧肥鱼」摘出来（验完位置再比其余栏），名字保留免得改一堆引用。
   assert.ok(!labels.includes('肥鱼写需求'), '「肥鱼写需求」分栏已撤（工具早已要求卸掉）：' + labels.join(' / '))
-  const at = labels.indexOf('燃烧吧肥鱼')
-  if (at < 0) return labels
-  assert.equal(
-    at,
-    labels.indexOf('肥鱼搜索') + 1,
-    '「燃烧吧肥鱼」必须紧贴「肥鱼搜索」之后（本体分栏顺序固定）：' + labels.join(' / '),
-  )
-  return [...labels.slice(0, at), ...labels.slice(at + 1)]
+  const searchAt = labels.indexOf('肥鱼搜索')
+  const burnAt = labels.indexOf('燃烧吧肥鱼')
+  const relayAt = labels.indexOf('中转工具')
+  assert.ok(burnAt >= 0, '「燃烧吧肥鱼」分栏必须存在：' + labels.join(' / '))
+  assert.equal(burnAt, searchAt + 1, '「燃烧吧肥鱼」必须紧贴「肥鱼搜索」之后（本体分栏顺序固定）：' + labels.join(' / '))
+  assert.ok(relayAt >= 0, '「中转工具」分栏必须存在：' + labels.join(' / '))
+  assert.equal(relayAt, burnAt + 1, '「中转工具」必须紧贴「燃烧吧肥鱼」之后（本体分栏顺序固定）：' + labels.join(' / '))
+  return labels.filter((label) => label !== '燃烧吧肥鱼' && label !== '中转工具')
 }
 
 /**

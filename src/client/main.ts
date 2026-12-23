@@ -310,6 +310,25 @@ export function apply(ctx: ClientContext): (() => void) | void {
       else if (id === 'rebirth') handoffPanel?.open('rebirth')
       else if (id === 'branch') handoffPanel?.open('branch')
       else if (id === 'groups') groupsPanel?.open()
+      else if (id === 'relay') {
+        // 中转工具开关（2026-12-23）：形象菜单点击后切宿主配置，成功后广播状态让菜单标签刷新。
+        void fetch(resolveHostUrl('/api/dsh-remote-dafeiyu/relay/toggle'), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-drc-pair': '1' },
+          body: '{}',
+        })
+          .then((response) => response.json() as Promise<Record<string, unknown>>)
+          .then((result) => {
+            if (result && result.ok === true) {
+              try {
+                window.dispatchEvent(new CustomEvent('dafeiyu:relay-status', { detail: { enabled: result.enabled === true } }))
+              } catch {
+                /* ignore */
+              }
+            }
+          })
+          .catch((error: unknown) => swallow('中转工具开关失败（已吞掉）', error))
+      }
       else if (id === 'sprite') {
         // 序列帧工具页现在由 `dsh-dev-kit-dafeiyu` 托管（路由还是这条），跳转动作留在本体：
         // 这样菜单的 id 不比别的东西更依赖"装了哪个包"。

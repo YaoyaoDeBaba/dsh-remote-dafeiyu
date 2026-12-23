@@ -51,6 +51,7 @@ import { buildAgentTeamTab, type AgentTeamHandoffKind } from './agent-team-tab.j
 import { buildGroupsTab } from './groups-tab.js'
 import { buildWebsearchTab } from './websearch-tab.js'
 import { buildBurnTab } from './burn-tab.js'
+import { buildRelayTab } from './relay-tab.js'
 import { card, columnStyle, hintStyle } from './panel-kit.js'
 import { listRooms, onRoomsChange, type DafeiyuRoom } from './rooms.js'
 
@@ -84,6 +85,8 @@ export const DAFEIYU_TAB_SEARCH = 'search'
  * 只展示当前 run 进度与最近运行；开关在会话输入框下方（按会话）。
  */
 export const DAFEIYU_TAB_BURN = 'burn'
+/** 「中转工具」那一栏（2026-12-23）：本机应用/域名白名单分流到首尔中继。 */
+export const DAFEIYU_TAB_RELAY = 'relay'
 
 const TAB_LABELS: Record<string, string> = {
   // 2026-12-17 用户拍板改名：全站分栏统一「肥鱼」前缀；「肥鱼写需求」那栏已撤（工具早前已要求卸掉）。
@@ -93,6 +96,7 @@ const TAB_LABELS: Record<string, string> = {
   [DAFEIYU_TAB_GROUPS]: '肥鱼拉群',
   [DAFEIYU_TAB_SEARCH]: '肥鱼搜索',
   [DAFEIYU_TAB_BURN]: '燃烧吧肥鱼',
+  [DAFEIYU_TAB_RELAY]: '中转工具',
   // ⚠️ 2026-11-16 起这个表里**只剩本体自带的三栏**，其余全是住客：
   //   · 「形象」→ `dsh-avatar-dafeiyu`（order10）
   //   · 「肥鱼识图」→ `dsh-vision-dafeiyu` 的 `vision` 房间（order40）
@@ -156,6 +160,8 @@ export function mountDafeiyuSettings(deps: DafeiyuPageDeps): boolean {
   const websearchTab = buildWebsearchTab({ createElement, hooks: reactHooks })
   // 「燃烧吧肥鱼」那一栏（2026-12-16）：selfloop 进度与最近运行（burn-tab.ts）
   const burnTab = buildBurnTab({ createElement, hooks: reactHooks })
+  // 「中转工具」那一栏（2026-12-23）：应用/域名白名单与首尔中转开关（relay-tab.ts）
+  const relayTab = buildRelayTab({ createElement, hooks: reactHooks })
   // 扩展列表（2026-11-16）：「远程控制」分栏里、配对码那块**下面**。
   const extensionsPanel = buildExtensionsPanel({ createElement, hooks: reactHooks })
 
@@ -445,6 +451,10 @@ export function mountDafeiyuSettings(deps: DafeiyuPageDeps): boolean {
       body = burnTab
         ? createElement(burnTab, {})
         : fallbackLine(createElement, '燃烧吧肥鱼面板起不来（宿主没给 react hooks）。')
+    } else if (activeTab === DAFEIYU_TAB_RELAY) {
+      body = relayTab
+        ? createElement(relayTab, {})
+        : fallbackLine(createElement, '中转工具面板起不来（宿主没给 react hooks）。')
     } else if (activeTab === DAFEIYU_TAB_TEAM) {
       body = agentTeamTab
         ? createElement(agentTeamTab, {})
