@@ -151,6 +151,9 @@ function createDocument() {
     removeEventListener: (type: string, handler: (event: FakeEvent) => void): void => {
       docListeners[type] = (docListeners[type] ?? []).filter((one) => one !== handler)
     },
+    dispatch: (type: string, event: FakeEvent): void => {
+      for (const handler of [...(docListeners[type] ?? [])]) handler(event)
+    },
     querySelectorAll: (selector: string): El[] => {
       const id = selector.startsWith('#') ? selector.slice(1) : ''
       if (id === '') return []
@@ -425,4 +428,31 @@ test('⑪ 保存失败：把后端原话显示在编辑区（不静默），编�
   assert.equal(editor.style.display, 'block', '失败时编辑区留着，用户能改完再试')
   const shown = descendants(editor).map((node) => node.textContent).join(' | ')
   assert.ok(shown.includes('只有群主能改群公告'), '后端原话要显示出来：' + shown)
+})
+
+test('关闭修复：面板标 no-drag（不被 Windows 顶栏拖动带吞点击），点「关闭 ✕」真的收起并清定时器，Esc 也能关', async () => {
+  const harness = makeHarness()
+  harness.groups = [{ ...GROUP }]
+  const panel = await mountOpen(harness)
+  const root = created.find((node) => node.id === 'dafeiyu-groups-panel')
+  assert.ok(root !== undefined, '要挂出群面板')
+  assert.equal(root!.style['-webkit-app-region'], 'no-drag', '面板必须是 no-drag：否则位于 DSH 顶栏拖动带内时按钮点击会被系统拖动吞掉')
+  assert.equal(root!.style.display, 'flex', 'open 后显示')
+  const closeBtn = buttonIn(root!, '关闭 ✕')
+  assert.ok(closeBtn !== undefined, '标题栏要有「关闭 ✕」按钮')
+  assert.equal(closeBtn!.type, 'button', '显式 type=button，避免任何表单默认行为')
+  assert.equal(root!.style['-webkit-app-region'], 'no-drag') // 拖动初始化没有把标记写丢
+
+  closeBtn!.click()
+  assert.equal(root!.style.display, 'none', '点关闭按钮必须隐藏面板')
+
+  panel.open()
+  await flush()
+  assert.equal(root!.style.display, 'flex', '可再次打开')
+  // 输入框里按 Esc 不抢（留给输入/弹窗自己处理）
+  harness.doc.dispatch('keydown', { stopPropagation: () => undefined, preventDefault: () => undefined, key: 'Escape', target: { tagName: 'INPUT' } })
+  assert.equal(root!.style.display, 'flex', '输入框聚焦时 Esc 不关面板')
+  // 普通焦点下 Esc 兜底关闭
+  harness.doc.dispatch('keydown', { stopPropagation: () => undefined, preventDefault: () => undefined, key: 'Escape', target: { tagName: 'BODY' } })
+  assert.equal(root!.style.display, 'none', '普通焦点按 Esc 也要能关面板')
 })

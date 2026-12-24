@@ -34,6 +34,7 @@ import { mountGroupsPanel } from './groups-panel.js'
 import { mountGroupEnvelopeRule } from './group-envelope.js'
 import { mountRequestDock } from './request-dock.js'
 import { mountBurn } from './burn-dock.js'
+import { mountToolbox } from './toolbox-dock.js'
 // 人设那一半的界面（0.8.0 起合包）。它是**生成物**：人设仓库里那份 client.js 已裹好
 // loader 外壳，`scripts/unwrap-persona-client.mjs` 把外壳剥成这个工厂函数。
 import personaClientFactory from '../persona/client-factory.js'
@@ -152,6 +153,14 @@ export function apply(ctx: ClientContext): (() => void) | void {
     burnCleanup = mountBurn(ctx, createElement, resolveCurrentSession(ctx))
   } catch (error) {
     swallow('燃烧模式入口挂载抛错（已吞掉）', error)
+  }
+
+  // ①a2 工具面板（2026-12-24）：聊天框下方「工具 · n/6」按钮 + 弹出卡片面板。
+  let toolboxCleanup: (() => void) | undefined
+  try {
+    toolboxCleanup = mountToolbox(ctx, createElement, resolveCurrentSession(ctx))
+  } catch (error) {
+    swallow('工具面板入口挂载抛错（已吞掉）', error)
   }
 
   /*
@@ -439,6 +448,12 @@ export function apply(ctx: ClientContext): (() => void) | void {
     try {
       // 燃烧模式入口与进度悬浮窗：摘掉两颗按钮、轮询定时器与它注入的样式
       burnCleanup?.()
+    } catch {
+      /* 卸载动作不许拖住卸载 */
+    }
+    try {
+      // 工具面板：摘掉按钮、面板、监听器与它注入的样式
+      toolboxCleanup?.()
     } catch {
       /* 卸载动作不许拖住卸载 */
     }

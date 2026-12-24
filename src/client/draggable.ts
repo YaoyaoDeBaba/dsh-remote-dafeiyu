@@ -26,7 +26,27 @@ function bounds(panel: HTMLElement, viewportW: number, viewportH: number): { lef
   }
 }
 
+/**
+ * 面板整体标 `-webkit-app-region: no-drag`。
+ *
+ * DSH Windows 版在 `.frame::before` 上有一条高度 = 窗口标题栏的 `-webkit-app-region: drag`
+ * 系统拖动带；Electron 的 app-region 是**按几何**生效的（不看 z-index）。悬浮面板拖到顶部后，
+ * 标题栏里的「关闭 ✕」等按钮落进这条拖动带：鼠标点上去被当成拖窗口，click 不触发
+ * （现象：鼠标点半天关不掉，Tab 移到按钮再按 Enter 却能关）。给面板本体标 no-drag，
+ * 把这整块从拖动带里扣掉；面板自己的拖动仍走下面的 JS pointer 事件，不受影响。
+ */
+function markNoDrag(node: HTMLElement): void {
+  try {
+    const style = node.style as CSSStyleDeclaration & Record<string, unknown>
+    if (typeof style.setProperty === 'function') style.setProperty('-webkit-app-region', 'no-drag')
+    else style['-webkit-app-region'] = 'no-drag'
+  } catch {
+    /* 假 DOM / 老内核不支持：拖动本身是增强项，不影响其它功能 */
+  }
+}
+
 export function makeDraggable(panel: HTMLElement, handle: HTMLElement, key: string): void {
+  markNoDrag(panel)
   const storageKey = `drc.panelPos.${key}`
   let saved: { left: number; top: number } | null = null
   try {

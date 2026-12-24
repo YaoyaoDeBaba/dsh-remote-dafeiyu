@@ -86,6 +86,7 @@ import {
   BURN_STATUS_ROUTE,
   BURN_TOGGLE_ROUTE,
 } from '../src/burn/routes.js'
+import { TOOLBOX_STATE_ROUTE, TOOLBOX_TOGGLE_ROUTE } from '../src/toolbox/routes.js'
 import { RELAY_CONFIG_ROUTE, RELAY_STATUS_ROUTE, RELAY_TOGGLE_ROUTE } from '../src/relay/routes.js'
 import {
   GUIDANCE_PUSH_ROUTE,
@@ -170,6 +171,9 @@ const BROWSER_ROUTES: readonly string[] = [
   BURN_TOGGLE_ROUTE,
   BURN_STATUS_ROUTE,
   BURN_RUNS_ROUTE,
+  // 工具面板（2026-12-24）：本对话工具组的读取与开关
+  TOOLBOX_STATE_ROUTE,
+  TOOLBOX_TOGGLE_ROUTE,
   // 中转工具（2026-12-23）：设置页分栏 + 头像菜单开关
   RELAY_STATUS_ROUTE,
   RELAY_CONFIG_ROUTE,

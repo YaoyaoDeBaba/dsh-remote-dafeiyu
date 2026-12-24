@@ -1,3 +1,10 @@
+## 0.9.0-dafeiyu.240 —— 工具面板可视化 + 修复群面板关闭被顶栏拖动带吞点击（2026-12-24）
+
+- 新增「本对话可用工具」面板（`src/toolbox/` + `src/client/toolbox-dock.ts`）：输入框下方 `工具 · n/6` 按钮，弹出 6 组卡片（骨骼动画含 OpenBone、序列帧、3D建模（Blender/Bob）、游戏关卡场景、识图、搜索/资料含网页版 AI）；按会话保存关闭清单（默认全开），通过 `agent.ctx.tools.restrict({ deny })` 隐藏已注册工具、技能同名影子、提示词告知与 `tools/result` 使用计数。
+- 新增 `GET /api/dsh-remote-dafeiyu/toolbox/state` 与 `POST .../toolbox/toggle` 两条回环路由（`auth:'anonymous'` + 回环/Origin + 写路由 `x-drc-pair`），同步登记 route-auth / pill-isolation 计数测试。
+- 修复群面板关闭按钮在 Windows 顶栏系统拖动带内点不动：`draggable.ts` 给所有悬浮面板加 `-webkit-app-region: no-drag`（Electron app-region 按几何生效，不看 z-index；面板拖到顶部时按钮点击被当成拖窗口）；`groups-panel.ts` 关闭按钮显式 `type="button"`、加大热区、统一 `hidePanel()` 清轮询与去重定时器，并支持 Esc 收起（输入框/二级弹层不抢）；右键菜单同样 no-drag。
+- 新增 `tests/toolbox.test.ts`（目录/存储/路由/宿主遮罩/技能影子/提示词/usage/产物）与群面板关闭回归测试；全量 1492 tests 通过（1475 passed，17 skipped，0 failed）。
+
 ## 0.9.0-dafeiyu.238 —— 中转工具：应用/域名白名单分流 + 设置分栏 + 头像菜单开关（2026-12-23）
 
 - 新增 `src/relay/` 域：本机 HTTP 代理（默认 `127.0.0.1:17891`，SOCKS5 上游 `127.0.0.1:17890` 经首尔服务器 SSH 隧道）；只有「工具开关开启 + 应用白名单命中 + 域名白名单命中」才走首尔中转，其余直连。

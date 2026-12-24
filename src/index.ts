@@ -72,6 +72,8 @@ import { startWebsearch, type WebsearchHandle } from './websearch/start.js'
 import { startRequest, type RequestHandle } from './request/start.js'
 // 燃烧模式（2026-12-16 并入，原独立插件 dsh-closed-loop）：按会话开关 + selfloop 指令注入 + 进度路由。
 import { startBurn, type BurnHandle } from './burn/start.js'
+// 工具面板（2026-12-24，240）：按会话工具组开关（restrict 遮罩 + 技能影子 + 提示词 + 使用计数）。
+import { startToolbox, type ToolboxHandle } from './toolbox/start.js'
 import { startRelay, type RelayHandle } from './relay/start.js'
 // 微信开发者工具「运行时读写」（2026-12-08，release 202）：wechatide_probe + wechatide_probe_guide，
 // 只软探测 tools；子进程只在 platform 适配器里起（本域 core 不认 node:child_process）。
@@ -1427,6 +1429,8 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
     request?: Record<string, string>
     /** 燃烧模式（burn 域）：路由与提示词段挂没挂上。 */
     burn?: Record<string, string>
+    /** 工具面板（toolbox 域）：路由、遮罩、技能影子、提示词与事件探针。 */
+    toolbox?: Record<string, string>
     /** 中转工具（relay 域）：路由与启动探针。 */
     relay?: Record<string, string>
     /** 微信开发者工具运行时读写（wechatide 域）：tools 挂没挂上、端口是不是子进程适配器。 */
@@ -2138,6 +2142,21 @@ if (!hasImages && agent && typeof agent.inject === 'function' && agent.status ==
   softProbe.burn = burnHandle?.probe
 
   /**
+   * 工具面板（2026-12-24）：聊天框下方「工具 · n/6」按钮 + 弹出面板。
+   * 起不来只是入口/遮罩缺失，远控、搜索、群、燃烧模式一行都不受影响（整段 try/catch）。
+   */
+  let toolboxHandle: ToolboxHandle | undefined
+  try {
+    toolboxHandle = startToolbox(ctx as never, { dshHome, log })
+  } catch (error) {
+    toolboxHandle = undefined
+    log('工具面板起不来（其它功能不受影响）', {
+      message: String((error as Error)?.message ?? error).slice(0, 200),
+    })
+  }
+  softProbe.toolbox = toolboxHandle?.probe
+
+  /**
    * 中转工具（2026-12-23）：设置页「中转工具」栏 + 悬浮形象菜单开关。
    * 仅当用户打开开关时才改系统 PAC / 启 SSH SOCKS；起不来只是这一栏不可用。
    */
@@ -2355,6 +2374,11 @@ if (!hasImages && agent && typeof agent.inject === 'function' && agent.status ==
       }
       try {
         burnHandle?.stop()
+      } catch {
+        /* 停机动作不许拖住停机 */
+      }
+      try {
+        toolboxHandle?.stop()
       } catch {
         /* 停机动作不许拖住停机 */
       }

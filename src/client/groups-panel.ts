@@ -209,11 +209,15 @@ export function mountGroupsPanel(deps: GroupsPanelDeps): { open: () => void; clo
   const barRight = doc.createElement('div')
   barRight.style.cssText = 'display:flex;gap:8px;align-items:center;'
   const dissolveBtn = doc.createElement('button')
+  dissolveBtn.type = 'button'
   dissolveBtn.textContent = '解散本群'
-  dissolveBtn.style.cssText = 'border:0;background:transparent;color:#b42318;cursor:pointer;font-size:12px;'
+  dissolveBtn.style.cssText = 'border:0;background:transparent;color:#b42318;cursor:pointer;font-size:12px;padding:3px 6px;border-radius:6px;'
   const closeBtn = doc.createElement('button')
+  closeBtn.type = 'button'
   closeBtn.textContent = '关闭 ✕'
-  closeBtn.style.cssText = 'border:0;background:transparent;color:#1d4ed8;cursor:pointer;font-size:12.5px;'
+  // 加大点击热区（原来只有文字那么高，贴边容易点空）；no-drag 双保险
+  closeBtn.style.cssText = 'border:0;background:transparent;color:#1d4ed8;cursor:pointer;font-size:12.5px;padding:3px 8px;border-radius:6px;-webkit-app-region:no-drag;'
+  closeBtn.title = '关闭群面板（Esc）'
   barRight.append(dissolveBtn, closeBtn)
   bar.append(barTitle, barRight)
 
@@ -961,7 +965,7 @@ const msgs = doc.createElement('div')
   ctxMenu.setAttribute('data-role', 'group-ctx-menu')
   ctxMenu.style.cssText =
     'position:fixed;background:#fff;border:1px solid #c7d9f7;border-radius:9px;box-shadow:0 10px 24px rgba(20,50,120,.2);' +
-    'padding:4px;display:none;z-index:2147483005;min-width:150px;'
+    'padding:4px;display:none;z-index:2147483005;min-width:150px;-webkit-app-region:no-drag;'
 
   panel.append(bar, body, overlay, roleBox, policyBox)
   doc.body.appendChild(panel)
@@ -1956,11 +1960,34 @@ const msgs = doc.createElement('div')
     })()
   })
 
-  closeBtn.addEventListener('click', () => {
+  /** 统一的收起动作：隐藏面板 + 清掉轮询/去重定时器（原 closeBtn 漏清 strays，隐藏后定时器还在跑）。 */
+  const hidePanel = (): void => {
     opened = false
     panel.style.display = 'none'
-    if (pollTimer !== undefined) clearTimeout(pollTimer)
-  })
+    if (pollTimer !== undefined) {
+      clearTimeout(pollTimer)
+      pollTimer = undefined
+    }
+    if (strays !== undefined) {
+      clearInterval(strays)
+      strays = undefined
+    }
+  }
+  // Esc 兜底：焦点不在输入框、且没有二级层/小窗打开时，按 Esc 收起面板
+  const onPanelKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || !opened) return
+    if (overlay.style.display === 'flex' || roleBox.style.display === 'block' || policyBox.style.display === 'block') return
+    const target = event.target as HTMLElement | null
+    const tag = target && typeof target.tagName === 'string' ? target.tagName.toUpperCase() : ''
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+    hidePanel()
+  }
+  try {
+    doc.addEventListener('keydown', onPanelKeyDown as unknown as EventListener)
+  } catch {
+    /* 假 DOM 没有 keydown 能力：不影响点击关闭 */
+  }
+  closeBtn.addEventListener('click', hidePanel)
 
   return {
     open(): void {
@@ -1973,23 +2000,15 @@ const msgs = doc.createElement('div')
       void refresh().finally(schedule)
     },
     close(): void {
-      opened = false
-      panel.style.display = 'none'
-      if (pollTimer !== undefined) clearTimeout(pollTimer)
-      if (strays !== undefined) {
-        clearInterval(strays)
-        strays = undefined
-      }
+      hidePanel()
     },
     destroy(): void {
-      opened = false
-      if (pollTimer !== undefined) clearTimeout(pollTimer)
+      hidePanel()
       try {
-        if (strays !== undefined) clearInterval(strays)
+        doc.removeEventListener('keydown', onPanelKeyDown as unknown as EventListener)
       } catch {
-        /* 清定时器不许抛 */
+        /* 退订失败不影响销毁 */
       }
-      strays = undefined
       panel.remove()
       ctxMenu.remove()
     },

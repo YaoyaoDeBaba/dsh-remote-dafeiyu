@@ -357,7 +357,8 @@ test('webServer 晚到（注入回调在 apply 返回之后才触发）：挂上
   // 2026-12-16（225）：燃烧模式并入 +4 条路由（state/toggle/status/runs），50 → 54。
   // 2026-12-17：网页版（免 key）三条路由（status/login/ask）迁入联网搜索域，54 → 57。
   // 2026-12-23：中转工具三条路由（status/config/toggle），57 → 60。
-  assert.equal(late.registerCalls.length, 60, '六十条一起挂（子代理 5 + 转生/分身 3 + 配对/配置/自报/放行/备份 8 + 记忆 1 + 扩展列表 3 + 联网搜索 2 + 群改名 1 + 群公告 1 + codex 外部成员 5 + 中转工具 3；形象 3 条随 dsh-avatar-dafeiyu、识图 3 条 + 小云雀 8 条随 dsh-vision-dafeiyu 拆包搬走）')
+  // 2026-12-24（240）：工具面板两条路由（state/toggle），60 → 62。
+  assert.equal(late.registerCalls.length, 62, '六十二条一起挂（子代理 5 + 转生/分身 3 + 配对/配置/自报/放行/备份 8 + 记忆 1 + 扩展列表 3 + 联网搜索 2 + 群改名 1 + 群公告 1 + codex 外部成员 5 + 中转工具 3 + 工具面板 2；形象 3 条随 dsh-avatar-dafeiyu、识图 3 条 + 小云雀 8 条随 dsh-vision-dafeiyu 拆包搬走）')
     assert.equal(
       pillProblem(state),
       undefined,
@@ -370,7 +371,8 @@ test('webServer 晚到（注入回调在 apply 返回之后才触发）：挂上
   // 2026-12-08：codex 外部成员 4 条 +4，38 → 42；200 改名 +1 → 43；201 观测档位 +1 → 44（晚到挂上的也要一条不漏地注销）。
   // 2026-12-09 205：codex/models + codex/policy 两条，44 → 46（晚到挂上的也要一条不漏地注销）。
   // 2026-12-10 206：外部成员统一域 +4，46 → 50（晚到挂上的也要一条不漏地注销）。
-  assert.equal(late.unregistered(), 60, '晚到挂上的路由（子代理/转生分身/记忆/扩展列表/配对/联网搜索/群改名/群公告/codex 外部成员/中转工具），停机时同样要注销干净')
+  // 2026-12-24（240）：工具面板两条路由也随停机注销，60 → 62。
+  assert.equal(late.unregistered(), 62, '晚到挂上的路由（子代理/转生分身/记忆/扩展列表/配对/联网搜索/群改名/群公告/codex 外部成员/中转工具/工具面板），停机时同样要注销干净')
   } finally {
     late.dispose()
   }
@@ -462,7 +464,8 @@ test('对照：主链路字段逐个相等、字段集合逐个相同，差别�
     // 2026-12-09 205：codex/models + codex/policy 两条，48 → 50。
     // 2026-12-10 206：外部成员统一域 +4（agents / agent/invite / agent/interrupt / agent/policy），50 → 54。
     // 2026-12-16（225）：燃烧模式 4 条路由，54 → 58；2026-12-17：网页版三条，58 → 61。
-    assert.equal(withWeb.unregistered(), 64, '八条配对路由 + 五条子代理 + 三条转生/分身 + 一条记忆 + 两条扩展列表 + 两条联网搜索 + 四条本机中继 + 一条群改名 + 一条群公告 + 五条 codex 外部成员 + 三条中转工具都要注销（形象 3 条随 dsh-avatar-dafeiyu、识图 3 条 + 小云雀 8 条随 dsh-vision-dafeiyu 拆包）')
+    // 2026-12-24（240）：工具面板两条路由，64 → 66。
+    assert.equal(withWeb.unregistered(), 66, '八条配对路由 + 五条子代理 + 三条转生/分身 + 一条记忆 + 两条扩展列表 + 两条联网搜索 + 四条本机中继 + 一条群改名 + 一条群公告 + 五条 codex 外部成员 + 三条中转工具 + 两条工具面板都要注销（形象 3 条随 dsh-avatar-dafeiyu、识图 3 条 + 小云雀 8 条随 dsh-vision-dafeiyu 拆包）')
   } finally {
     without.dispose()
     withWeb.dispose()
@@ -508,10 +511,11 @@ test('register() 抛错（路由名被占）：只废掉界面那一半，命令
     // 2026-12-01：肥鱼写需求域 1 条 ⇒ 8 → 9。
   // 2026-12-16（225）：燃烧模式域 1 条（第一条就抛）⇒ 9 → 10。
   // 2026-12-23：中转工具域 1 条（第一条就抛）⇒ 10 → 11。
+  // 2026-12-24（240）：工具面板域 1 条（第一条就抛）⇒ 11 → 12。
   assert.equal(
     hostile.registerCalls.length,
-    11,
-    '子代理 / 转生分身 / 扩展列表 / pill / 记忆 / 联网搜索 / 本机中继 各自的第一条都抛了就停手（形象、识图、小云雀三个域已拆包）',
+    12,
+    '子代理 / 转生分身 / 扩展列表 / pill / 记忆 / 联网搜索 / 本机中继 / 工具面板 各自的第一条都抛了就停手（形象、识图、小云雀三个域已拆包）',
   )
     assert.ok(pillProblem(state), '挂不上 = 没有配对入口，这条 warn 必须在')
   } finally {
@@ -531,10 +535,11 @@ test('挂到第三条就抛：只有前两条挂上了，available 仍是 false�
     // 2026-12-01：肥鱼写需求域新增（1 条 tools 注册）⇒ 10 → 11。
   // 2026-12-16（225）：燃烧模式域新增 1 条（第一条就抛）⇒ 11 → 12。
   // 2026-12-23：中转工具域新增 1 条（第一条就抛）⇒ 12 → 13。
+  // 2026-12-24（240）：工具面板域新增 1 条（第一条就抛）⇒ 13 → 14。
   assert.equal(
     partial.registerCalls.length,
-    13,
-    '子代理前 2 条挂上、第 3 条就抛，转生/分身、扩展列表、pill、记忆、联网搜索、本机中继各第 1 条也抛：共 10 次（形象、识图、小云雀三个域已拆包）',
+    14,
+    '子代理前 2 条挂上、第 3 条就抛，转生/分身、扩展列表、pill、记忆、联网搜索、本机中继、工具面板各第 1 条也抛（形象、识图、小云雀三个域已拆包）',
   )
     assert.equal((state.pill as Record<string, string>).routes, 'register threw: 这条路径宿主不给挂')
     assert.ok(pillProblem(state), '只要有一条没挂上，pill 就点不开，必须报')

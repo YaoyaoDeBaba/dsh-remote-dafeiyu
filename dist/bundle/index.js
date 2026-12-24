@@ -6229,7 +6229,7 @@ var require_websocket_server = __commonJS({
 });
 
 // src/index.ts
-import path55 from "node:path";
+import path56 from "node:path";
 
 // src/shell/log-line.ts
 var MAX_LOG_VALUE_CHARS = 256;
@@ -7228,10 +7228,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path56) {
-  if (!path56)
+function getElementAtPath(obj, path57) {
+  if (!path57)
     return obj;
-  return path56.reduce((acc, key) => acc?.[key], obj);
+  return path57.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -7571,11 +7571,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path56, issues) {
+function prefixIssues(path57, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path56);
+    iss.path.unshift(path57);
     return iss;
   });
 }
@@ -8037,16 +8037,16 @@ function flattenError(error62, mapper = (issue2) => issue2.message) {
 }
 function formatError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error63, path56 = []) => {
+  const processError = (error63, path57 = []) => {
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path56, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path57, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path56, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path57, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path56, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path57, ...issue2.path]);
       } else {
-        const fullpath = [...path56, ...issue2.path];
+        const fullpath = [...path57, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -8085,17 +8085,17 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error62, mapper = (issue2) => issue2.message) {
   const result2 = { errors: [] };
-  const processError = (error63, path56 = []) => {
+  const processError = (error63, path57 = []) => {
     var _a3;
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path56, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path57, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path56, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path57, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path56, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path57, ...issue2.path]);
       } else {
-        const fullpath = [...path56, ...issue2.path];
+        const fullpath = [...path57, ...issue2.path];
         if (fullpath.length === 0) {
           result2.errors.push(mapper(issue2));
           continue;
@@ -8134,8 +8134,8 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path56 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path56) {
+  const path57 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path57) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -22058,13 +22058,13 @@ function initializeContext(params) {
     external: params?.external ?? void 0
   };
 }
-function handleUnrepresentable(schema, ctx, json16, params, message) {
+function handleUnrepresentable(schema, ctx, json17, params, message) {
   const result2 = typeof ctx.unrepresentable === "function" ? ctx.unrepresentable({ zodSchema: schema, path: params.path, message }) : ctx.unrepresentable;
   if (result2 === "any")
     return false;
   if (result2 === void 0 || result2 === "throw")
     throw new Error(message);
-  Object.assign(json16, result2);
+  Object.assign(json17, result2);
   return true;
 }
 function processSchema(schema, ctx, _params = { path: [], schemaPath: [] }) {
@@ -22300,12 +22300,12 @@ function foldObjects(members2) {
   }
   return folded;
 }
-function foldIntersection(json16) {
-  const allOf = json16.allOf;
+function foldIntersection(json17) {
+  const allOf = json17.allOf;
   if (!Array.isArray(allOf) || allOf.length < 2)
     return;
   for (const key of FOLDABLE_KEYS)
-    if (key in json16)
+    if (key in json17)
       return;
   const unions = allOf.filter((m) => UNION_KEYS.some((k) => Array.isArray(m[k])));
   let folded = null;
@@ -22324,8 +22324,8 @@ function foldIntersection(json16) {
   }
   if (!folded)
     return;
-  delete json16.allOf;
-  assignProps(json16, folded);
+  delete json17.allOf;
+  assignProps(json17, folded);
 }
 function finalize(ctx, schema) {
   const root = ctx.seen.get(schema);
@@ -22407,20 +22407,20 @@ function finalize(ctx, schema) {
     if (ctx.intersections.length) {
       const carriers = /* @__PURE__ */ new Map();
       for (const seen of ctx.seen.values()) {
-        for (const json16 of [seen.schema, seen.def]) {
-          const allOf = json16?.allOf;
+        for (const json17 of [seen.schema, seen.def]) {
+          const allOf = json17?.allOf;
           if (!Array.isArray(allOf))
             continue;
           const existing = carriers.get(allOf);
           if (existing)
-            existing.push(json16);
+            existing.push(json17);
           else
-            carriers.set(allOf, [json16]);
+            carriers.set(allOf, [json17]);
         }
       }
       for (const allOf of ctx.intersections) {
-        for (const json16 of carriers.get(allOf) ?? [])
-          foldIntersection(json16);
+        for (const json17 of carriers.get(allOf) ?? [])
+          foldIntersection(json17);
       }
     }
   }
@@ -22655,29 +22655,29 @@ var exactPatterns = /* @__PURE__ */ new Map([
 ]);
 var exactPattern = (p) => exactPatterns.get(p) ?? p;
 var stringProcessor = (schema, ctx, _json, _params) => {
-  const json16 = _json;
-  json16.type = "string";
+  const json17 = _json;
+  json17.type = "string";
   const { minimum, maximum, format, patterns, contentEncoding, laxFormat } = aggregateChecks(schema);
   if (typeof minimum === "number")
-    json16.minLength = minimum;
+    json17.minLength = minimum;
   if (typeof maximum === "number")
-    json16.maxLength = maximum;
+    json17.maxLength = maximum;
   if (format) {
-    json16.format = formatMap[format] ?? format;
-    if (json16.format === "")
-      delete json16.format;
+    json17.format = formatMap[format] ?? format;
+    if (json17.format === "")
+      delete json17.format;
     if (format === "time" || laxFormat) {
-      delete json16.format;
+      delete json17.format;
     }
   }
   if (contentEncoding)
-    json16.contentEncoding = contentEncoding;
+    json17.contentEncoding = contentEncoding;
   if (patterns && patterns.size > 0) {
     const patternList = [...patterns].map(exactPattern);
     if (patternList.length === 1)
-      json16.pattern = patternList[0].source;
+      json17.pattern = patternList[0].source;
     else if (patternList.length > 1) {
-      json16.allOf = [
+      json17.allOf = [
         ...patternList.map((regex) => ({
           ...ctx.target === "draft-07" || ctx.target === "draft-04" || ctx.target === "openapi-3.0" ? { type: "string" } : {},
           pattern: regex.source
@@ -22687,31 +22687,31 @@ var stringProcessor = (schema, ctx, _json, _params) => {
   }
 };
 var numberProcessor = (schema, ctx, _json, params) => {
-  const json16 = _json;
+  const json17 = _json;
   const { minimum, maximum, multipleOf, exclusiveMaximum, exclusiveMinimum, isInt } = aggregateChecks(schema);
-  json16.type = isInt ? "integer" : "number";
+  json17.type = isInt ? "integer" : "number";
   const exMin = typeof exclusiveMinimum === "number" && exclusiveMinimum >= (minimum ?? Number.NEGATIVE_INFINITY);
   const exMax = typeof exclusiveMaximum === "number" && exclusiveMaximum <= (maximum ?? Number.POSITIVE_INFINITY);
   const legacy = ctx.target === "draft-04" || ctx.target === "openapi-3.0";
   if (exMin) {
     if (legacy) {
-      json16.minimum = exclusiveMinimum;
-      json16.exclusiveMinimum = true;
+      json17.minimum = exclusiveMinimum;
+      json17.exclusiveMinimum = true;
     } else {
-      json16.exclusiveMinimum = exclusiveMinimum;
+      json17.exclusiveMinimum = exclusiveMinimum;
     }
   } else if (typeof minimum === "number") {
-    json16.minimum = minimum;
+    json17.minimum = minimum;
   }
   if (exMax) {
     if (legacy) {
-      json16.maximum = exclusiveMaximum;
-      json16.exclusiveMaximum = true;
+      json17.maximum = exclusiveMaximum;
+      json17.exclusiveMaximum = true;
     } else {
-      json16.exclusiveMaximum = exclusiveMaximum;
+      json17.exclusiveMaximum = exclusiveMaximum;
     }
   } else if (typeof maximum === "number") {
-    json16.maximum = maximum;
+    json17.maximum = maximum;
   }
   if (multipleOf) {
     const divisors = /* @__PURE__ */ new Set();
@@ -22719,75 +22719,75 @@ var numberProcessor = (schema, ctx, _json, params) => {
       if (Number.isFinite(divisor) && divisor !== 0)
         divisors.add(Math.abs(divisor));
       else
-        handleUnrepresentable(schema, ctx, json16, params, `A multipleOf divisor of ${divisor} cannot be represented in JSON Schema`);
+        handleUnrepresentable(schema, ctx, json17, params, `A multipleOf divisor of ${divisor} cannot be represented in JSON Schema`);
     }
     const [first, ...rest] = divisors;
     if (first !== void 0)
-      json16.multipleOf = first;
+      json17.multipleOf = first;
     if (rest.length)
-      json16.allOf = [...json16.allOf ?? [], ...rest.map((m) => ({ multipleOf: m }))];
+      json17.allOf = [...json17.allOf ?? [], ...rest.map((m) => ({ multipleOf: m }))];
   }
 };
-var booleanProcessor = (_schema, _ctx, json16, _params) => {
-  json16.type = "boolean";
+var booleanProcessor = (_schema, _ctx, json17, _params) => {
+  json17.type = "boolean";
 };
-var bigintProcessor = (schema, ctx, json16, params) => {
-  handleUnrepresentable(schema, ctx, json16, params, "BigInt cannot be represented in JSON Schema");
+var bigintProcessor = (schema, ctx, json17, params) => {
+  handleUnrepresentable(schema, ctx, json17, params, "BigInt cannot be represented in JSON Schema");
 };
-var symbolProcessor = (schema, ctx, json16, params) => {
-  handleUnrepresentable(schema, ctx, json16, params, "Symbols cannot be represented in JSON Schema");
+var symbolProcessor = (schema, ctx, json17, params) => {
+  handleUnrepresentable(schema, ctx, json17, params, "Symbols cannot be represented in JSON Schema");
 };
-var nullProcessor = (_schema, ctx, json16, _params) => {
+var nullProcessor = (_schema, ctx, json17, _params) => {
   if (ctx.target === "openapi-3.0") {
-    json16.type = "string";
-    json16.nullable = true;
-    json16.enum = [null];
+    json17.type = "string";
+    json17.nullable = true;
+    json17.enum = [null];
   } else {
-    json16.type = "null";
+    json17.type = "null";
   }
 };
-var undefinedProcessor = (schema, ctx, json16, params) => {
-  handleUnrepresentable(schema, ctx, json16, params, "Undefined cannot be represented in JSON Schema");
+var undefinedProcessor = (schema, ctx, json17, params) => {
+  handleUnrepresentable(schema, ctx, json17, params, "Undefined cannot be represented in JSON Schema");
 };
-var voidProcessor = (schema, ctx, json16, params) => {
-  handleUnrepresentable(schema, ctx, json16, params, "Void cannot be represented in JSON Schema");
+var voidProcessor = (schema, ctx, json17, params) => {
+  handleUnrepresentable(schema, ctx, json17, params, "Void cannot be represented in JSON Schema");
 };
-var neverProcessor = (_schema, _ctx, json16, _params) => {
-  json16.not = {};
+var neverProcessor = (_schema, _ctx, json17, _params) => {
+  json17.not = {};
 };
 var anyProcessor = (_schema, _ctx, _json, _params) => {
 };
 var unknownProcessor = (_schema, _ctx, _json, _params) => {
 };
-var dateProcessor = (schema, ctx, json16, params) => {
-  handleUnrepresentable(schema, ctx, json16, params, "Date cannot be represented in JSON Schema");
+var dateProcessor = (schema, ctx, json17, params) => {
+  handleUnrepresentable(schema, ctx, json17, params, "Date cannot be represented in JSON Schema");
 };
-var enumProcessor = (schema, _ctx, json16, _params) => {
+var enumProcessor = (schema, _ctx, json17, _params) => {
   const def = schema._zod.def;
   const values = getEnumValues(def.entries);
   if (values.length === 0) {
-    json16.not = {};
+    json17.not = {};
     return;
   }
   if (values.every((v) => typeof v === "number"))
-    json16.type = "number";
+    json17.type = "number";
   if (values.every((v) => typeof v === "string"))
-    json16.type = "string";
-  json16.enum = values;
+    json17.type = "string";
+  json17.enum = values;
 };
-var literalProcessor = (schema, ctx, json16, params) => {
+var literalProcessor = (schema, ctx, json17, params) => {
   const def = schema._zod.def;
   if (def.values.length === 0) {
-    json16.not = {};
+    json17.not = {};
     return;
   }
   const vals = [];
   for (const val of def.values) {
     if (val === void 0) {
-      if (handleUnrepresentable(schema, ctx, json16, params, "Literal `undefined` cannot be represented in JSON Schema"))
+      if (handleUnrepresentable(schema, ctx, json17, params, "Literal `undefined` cannot be represented in JSON Schema"))
         return;
     } else if (typeof val === "bigint") {
-      if (handleUnrepresentable(schema, ctx, json16, params, "BigInt literals cannot be represented in JSON Schema"))
+      if (handleUnrepresentable(schema, ctx, json17, params, "BigInt literals cannot be represented in JSON Schema"))
         return;
       vals.push(Number(val));
     } else {
@@ -22797,37 +22797,37 @@ var literalProcessor = (schema, ctx, json16, params) => {
   if (vals.length === 0) {
   } else if (vals.length === 1) {
     const val = vals[0];
-    json16.type = val === null ? "null" : typeof val;
+    json17.type = val === null ? "null" : typeof val;
     if (ctx.target === "draft-04" || ctx.target === "openapi-3.0") {
-      json16.enum = [val];
+      json17.enum = [val];
     } else {
-      json16.const = val;
+      json17.const = val;
     }
   } else {
     if (vals.every((v) => typeof v === "number"))
-      json16.type = "number";
+      json17.type = "number";
     if (vals.every((v) => typeof v === "string"))
-      json16.type = "string";
+      json17.type = "string";
     if (vals.every((v) => typeof v === "boolean"))
-      json16.type = "boolean";
+      json17.type = "boolean";
     if (vals.every((v) => v === null))
-      json16.type = "null";
-    json16.enum = vals;
+      json17.type = "null";
+    json17.enum = vals;
   }
 };
-var nanProcessor = (schema, ctx, json16, params) => {
-  handleUnrepresentable(schema, ctx, json16, params, "NaN cannot be represented in JSON Schema");
+var nanProcessor = (schema, ctx, json17, params) => {
+  handleUnrepresentable(schema, ctx, json17, params, "NaN cannot be represented in JSON Schema");
 };
-var templateLiteralProcessor = (schema, _ctx, json16, _params) => {
-  const _json = json16;
+var templateLiteralProcessor = (schema, _ctx, json17, _params) => {
+  const _json = json17;
   const pattern = schema._zod.pattern;
   if (!pattern)
     throw new Error("Pattern not found in template literal");
   _json.type = "string";
   _json.pattern = pattern.source;
 };
-var fileProcessor = (schema, _ctx, json16, _params) => {
-  const _json = json16;
+var fileProcessor = (schema, _ctx, json17, _params) => {
+  const _json = json17;
   _json.type = "string";
   _json.format = "binary";
   _json.contentEncoding = "binary";
@@ -22845,34 +22845,34 @@ var fileProcessor = (schema, _ctx, json16, _params) => {
   else
     _json.anyOf = mime.map((m) => ({ contentMediaType: m }));
 };
-var successProcessor = (_schema, _ctx, json16, _params) => {
-  json16.type = "boolean";
+var successProcessor = (_schema, _ctx, json17, _params) => {
+  json17.type = "boolean";
 };
-var customProcessor = (schema, ctx, json16, params) => {
-  handleUnrepresentable(schema, ctx, json16, params, "Custom types cannot be represented in JSON Schema");
+var customProcessor = (schema, ctx, json17, params) => {
+  handleUnrepresentable(schema, ctx, json17, params, "Custom types cannot be represented in JSON Schema");
 };
-var functionProcessor = (schema, ctx, json16, params) => {
-  handleUnrepresentable(schema, ctx, json16, params, "Function types cannot be represented in JSON Schema");
+var functionProcessor = (schema, ctx, json17, params) => {
+  handleUnrepresentable(schema, ctx, json17, params, "Function types cannot be represented in JSON Schema");
 };
-var transformProcessor = (schema, ctx, json16, params) => {
-  handleUnrepresentable(schema, ctx, json16, params, "Transforms cannot be represented in JSON Schema");
+var transformProcessor = (schema, ctx, json17, params) => {
+  handleUnrepresentable(schema, ctx, json17, params, "Transforms cannot be represented in JSON Schema");
 };
-var mapProcessor = (schema, ctx, json16, params) => {
-  handleUnrepresentable(schema, ctx, json16, params, "Map cannot be represented in JSON Schema");
+var mapProcessor = (schema, ctx, json17, params) => {
+  handleUnrepresentable(schema, ctx, json17, params, "Map cannot be represented in JSON Schema");
 };
-var setProcessor = (schema, ctx, json16, params) => {
-  handleUnrepresentable(schema, ctx, json16, params, "Set cannot be represented in JSON Schema");
+var setProcessor = (schema, ctx, json17, params) => {
+  handleUnrepresentable(schema, ctx, json17, params, "Set cannot be represented in JSON Schema");
 };
 var arrayProcessor = (schema, ctx, _json, params) => {
-  const json16 = _json;
+  const json17 = _json;
   const def = schema._zod.def;
   const { minimum, maximum } = aggregateChecks(schema);
   if (typeof minimum === "number")
-    json16.minItems = minimum;
+    json17.minItems = minimum;
   if (typeof maximum === "number")
-    json16.maxItems = maximum;
-  json16.type = "array";
-  json16.items = processSchema(def.element, ctx, {
+    json17.maxItems = maximum;
+  json17.type = "array";
+  json17.items = processSchema(def.element, ctx, {
     ...params,
     path: [...params.path, "items"]
   });
@@ -22888,17 +22888,17 @@ function inputOptin(schema) {
   return schema._zod.optin;
 }
 var objectProcessor = (schema, ctx, _json, params) => {
-  const json16 = _json;
+  const json17 = _json;
   const def = schema._zod.def;
   const shape = def.shape;
   const symbolKeys = Object.getOwnPropertySymbols(shape);
-  if (symbolKeys.length && handleUnrepresentable(schema, ctx, json16, params, "Symbol keys cannot be represented in JSON Schema")) {
+  if (symbolKeys.length && handleUnrepresentable(schema, ctx, json17, params, "Symbol keys cannot be represented in JSON Schema")) {
     return;
   }
-  json16.type = "object";
-  json16.properties = {};
+  json17.type = "object";
+  json17.properties = {};
   for (const key in shape) {
-    assignProp(json16.properties, key, processSchema(shape[key], ctx, {
+    assignProp(json17.properties, key, processSchema(shape[key], ctx, {
       ...params,
       path: [...params.path, "properties", key]
     }));
@@ -22911,21 +22911,21 @@ var objectProcessor = (schema, ctx, _json, params) => {
     }
   }
   if (requiredKeys.length > 0) {
-    json16.required = requiredKeys;
+    json17.required = requiredKeys;
   }
   if (def.catchall?._zod.def.type === "never") {
-    json16.additionalProperties = false;
+    json17.additionalProperties = false;
   } else if (!def.catchall) {
     if (ctx.io === "output")
-      json16.additionalProperties = false;
+      json17.additionalProperties = false;
   } else if (def.catchall) {
-    json16.additionalProperties = processSchema(def.catchall, ctx, {
+    json17.additionalProperties = processSchema(def.catchall, ctx, {
       ...params,
       path: [...params.path, "additionalProperties"]
     });
   }
 };
-var unionProcessor = (schema, ctx, json16, params) => {
+var unionProcessor = (schema, ctx, json17, params) => {
   const def = schema._zod.def;
   const isExclusive = def.inclusive === false;
   const options = def.options.map((x, i) => processSchema(x, ctx, {
@@ -22933,12 +22933,12 @@ var unionProcessor = (schema, ctx, json16, params) => {
     path: [...params.path, isExclusive ? "oneOf" : "anyOf", i]
   }));
   if (isExclusive) {
-    json16.oneOf = options;
+    json17.oneOf = options;
   } else {
-    json16.anyOf = options;
+    json17.anyOf = options;
   }
 };
-var intersectionProcessor = (schema, ctx, json16, params) => {
+var intersectionProcessor = (schema, ctx, json17, params) => {
   const def = schema._zod.def;
   const a = processSchema(def.left, ctx, {
     ...params,
@@ -22953,13 +22953,13 @@ var intersectionProcessor = (schema, ctx, json16, params) => {
     ...isSimpleIntersection(a) ? a.allOf : [a],
     ...isSimpleIntersection(b) ? b.allOf : [b]
   ];
-  json16.allOf = allOf;
+  json17.allOf = allOf;
   ctx.intersections.push(allOf);
 };
 var tupleProcessor = (schema, ctx, _json, params) => {
-  const json16 = _json;
+  const json17 = _json;
   const def = schema._zod.def;
-  json16.type = "array";
+  json17.type = "array";
   const prefixPath = ctx.target === "draft-2020-12" ? "prefixItems" : "items";
   const restPath = ctx.target === "draft-2020-12" ? "items" : ctx.target === "openapi-3.0" ? "items" : "additionalItems";
   const prefixItems = def.items.map((x, i) => processSchema(x, ctx, {
@@ -22981,70 +22981,70 @@ var tupleProcessor = (schema, ctx, _json, params) => {
   const maxItems = def.items.length;
   const isClosed = !def.rest;
   if (ctx.target === "draft-2020-12") {
-    json16.prefixItems = prefixItems;
+    json17.prefixItems = prefixItems;
     if (isClosed) {
-      json16.items = false;
+      json17.items = false;
     } else if (rest) {
-      json16.items = rest;
+      json17.items = rest;
     }
     if (minItems > 0)
-      json16.minItems = minItems;
+      json17.minItems = minItems;
     if (isClosed)
-      json16.maxItems = maxItems;
+      json17.maxItems = maxItems;
   } else if (ctx.target === "openapi-3.0") {
-    json16.items = {
+    json17.items = {
       anyOf: prefixItems
     };
     if (rest) {
-      json16.items.anyOf.push(rest);
+      json17.items.anyOf.push(rest);
     }
     if (minItems > 0)
-      json16.minItems = minItems;
+      json17.minItems = minItems;
     if (isClosed)
-      json16.maxItems = maxItems;
+      json17.maxItems = maxItems;
   } else {
-    json16.items = prefixItems;
+    json17.items = prefixItems;
     if (isClosed) {
-      json16.additionalItems = false;
+      json17.additionalItems = false;
     } else if (rest) {
-      json16.additionalItems = rest;
+      json17.additionalItems = rest;
     }
     if (minItems > 0)
-      json16.minItems = minItems;
+      json17.minItems = minItems;
     if (isClosed)
-      json16.maxItems = maxItems;
+      json17.maxItems = maxItems;
   }
   const { minimum, maximum } = aggregateChecks(schema);
   if (typeof minimum === "number")
-    json16.minItems = minimum;
+    json17.minItems = minimum;
   if (typeof maximum === "number")
-    json16.maxItems = maximum;
+    json17.maxItems = maximum;
 };
-function stringifyKeyNames(bySchema, json16, visited) {
-  if (json16.$ref) {
-    if (visited.has(json16))
-      return json16;
-    visited.add(json16);
-    const def = bySchema.get(json16)?.def;
+function stringifyKeyNames(bySchema, json17, visited) {
+  if (json17.$ref) {
+    if (visited.has(json17))
+      return json17;
+    visited.add(json17);
+    const def = bySchema.get(json17)?.def;
     if (!def)
-      return json16;
+      return json17;
     const inlined = stringifyKeyNames(bySchema, def, visited);
-    return inlined === def ? json16 : inlined;
+    return inlined === def ? json17 : inlined;
   }
   for (const keyword of ["anyOf", "oneOf"]) {
-    const branches = json16[keyword];
+    const branches = json17[keyword];
     if (!Array.isArray(branches))
       continue;
     const mapped = branches.map((branch) => stringifyKeyNames(bySchema, branch, visited));
     if (mapped.some((branch, i) => branch !== branches[i]))
-      json16 = { ...json16, [keyword]: mapped };
+      json17 = { ...json17, [keyword]: mapped };
   }
-  const types = Array.isArray(json16.type) ? json16.type : [json16.type];
+  const types = Array.isArray(json17.type) ? json17.type : [json17.type];
   const numericType = !types.includes("string") && types.some((t) => t === "number" || t === "integer");
-  const values = json16.enum ?? (json16.const !== void 0 ? [json16.const] : void 0);
+  const values = json17.enum ?? (json17.const !== void 0 ? [json17.const] : void 0);
   if (!numericType && !values?.some((v) => typeof v === "number"))
-    return json16;
-  const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, format, id, ...rest } = json16;
+    return json17;
+  const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, format, id, ...rest } = json17;
   if (rest.enum)
     rest.enum = rest.enum.map((v) => typeof v === "number" ? String(v) : v);
   else if (typeof rest.const === "number")
@@ -23084,9 +23084,9 @@ function rewriteKeyNames(ctx) {
   }
 }
 var recordProcessor = (schema, ctx, _json, params) => {
-  const json16 = _json;
+  const json17 = _json;
   const def = schema._zod.def;
-  json16.type = "object";
+  json17.type = "object";
   const keyType = def.keyType;
   const patterns = aggregateChecks(keyType).patterns;
   if (def.mode === "loose" && patterns && patterns.size > 0) {
@@ -23094,13 +23094,13 @@ var recordProcessor = (schema, ctx, _json, params) => {
       ...params,
       path: [...params.path, "patternProperties", "*"]
     });
-    json16.patternProperties = {};
+    json17.patternProperties = {};
     for (const pattern of patterns) {
-      assignProp(json16.patternProperties, exactPattern(pattern).source, valueSchema);
+      assignProp(json17.patternProperties, exactPattern(pattern).source, valueSchema);
     }
   } else {
     if (ctx.target === "draft-07" || ctx.target === "draft-2020-12") {
-      json16.propertyNames = processSchema(def.keyType, ctx, {
+      json17.propertyNames = processSchema(def.keyType, ctx, {
         ...params,
         path: [...params.path, "propertyNames"]
       });
@@ -23112,7 +23112,7 @@ var recordProcessor = (schema, ctx, _json, params) => {
       }
       pending2.push(schema);
     }
-    json16.additionalProperties = processSchema(def.valueType, ctx, {
+    json17.additionalProperties = processSchema(def.valueType, ctx, {
       ...params,
       path: [...params.path, "additionalProperties"]
     });
@@ -23122,19 +23122,19 @@ var recordProcessor = (schema, ctx, _json, params) => {
   if (keyValues && !def.partial && !omittableOnInput) {
     const validKeyValues = [...keyValues].filter((v) => typeof v === "string" || typeof v === "number");
     if (validKeyValues.length > 0) {
-      json16.required = validKeyValues.map(String);
+      json17.required = validKeyValues.map(String);
     }
   }
 };
-var nullableProcessor = (schema, ctx, json16, params) => {
+var nullableProcessor = (schema, ctx, json17, params) => {
   const def = schema._zod.def;
   const inner = processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   if (ctx.target === "openapi-3.0") {
     seen.ref = def.innerType;
-    json16.nullable = true;
+    json17.nullable = true;
   } else {
-    json16.anyOf = [inner, { type: "null" }];
+    json17.anyOf = [inner, { type: "null" }];
   }
 };
 var nonoptionalProcessor = (schema, ctx, _json, params) => {
@@ -23144,7 +23144,7 @@ var nonoptionalProcessor = (schema, ctx, _json, params) => {
   seen.ref = def.innerType;
 };
 var UNREPRESENTABLE_DEFAULT = /* @__PURE__ */ Symbol();
-function serializeDefaultValue(value, schema, ctx, json16, params) {
+function serializeDefaultValue(value, schema, ctx, json17, params) {
   let unrepresentable = false;
   const serialized = JSON.stringify(value, (_, val) => {
     if (typeof val !== "bigint")
@@ -23154,30 +23154,30 @@ function serializeDefaultValue(value, schema, ctx, json16, params) {
   });
   if (!unrepresentable)
     return JSON.parse(serialized);
-  handleUnrepresentable(schema, ctx, json16, params, "BigInt defaults cannot be represented in JSON Schema");
+  handleUnrepresentable(schema, ctx, json17, params, "BigInt defaults cannot be represented in JSON Schema");
   return UNREPRESENTABLE_DEFAULT;
 }
-var defaultProcessor = (schema, ctx, json16, params) => {
+var defaultProcessor = (schema, ctx, json17, params) => {
   const def = schema._zod.def;
   processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
-  const value = serializeDefaultValue(def.defaultValue, schema, ctx, json16, params);
+  const value = serializeDefaultValue(def.defaultValue, schema, ctx, json17, params);
   if (value !== UNREPRESENTABLE_DEFAULT)
-    json16.default = value;
+    json17.default = value;
 };
-var prefaultProcessor = (schema, ctx, json16, params) => {
+var prefaultProcessor = (schema, ctx, json17, params) => {
   const def = schema._zod.def;
   processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
   if (ctx.io !== "input")
     return;
-  const value = serializeDefaultValue(def.defaultValue, schema, ctx, json16, params);
+  const value = serializeDefaultValue(def.defaultValue, schema, ctx, json17, params);
   if (value !== UNREPRESENTABLE_DEFAULT)
-    json16._prefault = value;
+    json17._prefault = value;
 };
-var catchProcessor = (schema, ctx, json16, params) => {
+var catchProcessor = (schema, ctx, json17, params) => {
   const def = schema._zod.def;
   processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
@@ -23186,10 +23186,10 @@ var catchProcessor = (schema, ctx, json16, params) => {
   try {
     catchValue = def.catchValue(void 0);
   } catch {
-    handleUnrepresentable(schema, ctx, json16, params, "Dynamic catch values are not supported in JSON Schema");
+    handleUnrepresentable(schema, ctx, json17, params, "Dynamic catch values are not supported in JSON Schema");
     return;
   }
-  json16.default = catchValue;
+  json17.default = catchValue;
 };
 var pipeProcessor = (schema, ctx, _json, params) => {
   const def = schema._zod.def;
@@ -23199,12 +23199,12 @@ var pipeProcessor = (schema, ctx, _json, params) => {
   const seen = ctx.seen.get(schema);
   seen.ref = innerType;
 };
-var readonlyProcessor = (schema, ctx, json16, params) => {
+var readonlyProcessor = (schema, ctx, json17, params) => {
   const def = schema._zod.def;
   processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
-  json16.readOnly = true;
+  json17.readOnly = true;
 };
 var promiseProcessor = (schema, ctx, _json, params) => {
   const def = schema._zod.def;
@@ -23846,7 +23846,7 @@ var _ZodString = /* @__PURE__ */ $constructor(
   (inst, def) => {
     $ZodString.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json16, params) => stringProcessor(inst, ctx, json16, params);
+    inst._zod.processJSONSchema = (ctx, json17, params) => stringProcessor(inst, ctx, json17, params);
   },
   /* @__PURE__ */ util_exports.derived({
     format: (inst) => aggregateChecks(inst).format ?? null,
@@ -24205,7 +24205,7 @@ var ZodNumber = /* @__PURE__ */ $constructor(
   (inst, def) => {
     $ZodNumber.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json16, params) => numberProcessor(inst, ctx, json16, params);
+    inst._zod.processJSONSchema = (ctx, json17, params) => numberProcessor(inst, ctx, json17, params);
     inst.isFinite = true;
   },
   /* @__PURE__ */ util_exports.derived({
@@ -24295,7 +24295,7 @@ function uint32(params) {
 var ZodBoolean = /* @__PURE__ */ $constructor("ZodBoolean", (inst, def) => {
   $ZodBoolean.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => booleanProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => booleanProcessor(inst, ctx, json17, params);
 });
 function boolean2(params) {
   return _boolean(ZodBoolean, params);
@@ -24305,7 +24305,7 @@ var ZodBigInt = /* @__PURE__ */ $constructor(
   (inst, def) => {
     $ZodBigInt.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json16, params) => bigintProcessor(inst, ctx, json16, params);
+    inst._zod.processJSONSchema = (ctx, json17, params) => bigintProcessor(inst, ctx, json17, params);
   },
   /* @__PURE__ */ util_exports.derived({
     minValue: (inst) => aggregateChecks(inst).minimum ?? null,
@@ -24363,7 +24363,7 @@ function uint64(params) {
 var ZodSymbol = /* @__PURE__ */ $constructor("ZodSymbol", (inst, def) => {
   $ZodSymbol.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => symbolProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => symbolProcessor(inst, ctx, json17, params);
 });
 function symbol(params) {
   return _symbol(ZodSymbol, params);
@@ -24371,7 +24371,7 @@ function symbol(params) {
 var ZodUndefined = /* @__PURE__ */ $constructor("ZodUndefined", (inst, def) => {
   $ZodUndefined.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => undefinedProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => undefinedProcessor(inst, ctx, json17, params);
 });
 function _undefined3(params) {
   return _undefined2(ZodUndefined, params);
@@ -24379,7 +24379,7 @@ function _undefined3(params) {
 var ZodNull = /* @__PURE__ */ $constructor("ZodNull", (inst, def) => {
   $ZodNull.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => nullProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => nullProcessor(inst, ctx, json17, params);
 });
 function _null3(params) {
   return _null2(ZodNull, params);
@@ -24387,7 +24387,7 @@ function _null3(params) {
 var ZodAny = /* @__PURE__ */ $constructor("ZodAny", (inst, def) => {
   $ZodAny.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => anyProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => anyProcessor(inst, ctx, json17, params);
 });
 function any() {
   return _any(ZodAny);
@@ -24395,7 +24395,7 @@ function any() {
 var ZodUnknown = /* @__PURE__ */ $constructor("ZodUnknown", (inst, def) => {
   $ZodUnknown.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => unknownProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => unknownProcessor(inst, ctx, json17, params);
 });
 function unknown() {
   return _unknown(ZodUnknown);
@@ -24403,7 +24403,7 @@ function unknown() {
 var ZodNever = /* @__PURE__ */ $constructor("ZodNever", (inst, def) => {
   $ZodNever.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => neverProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => neverProcessor(inst, ctx, json17, params);
 });
 function never(params) {
   return _never(ZodNever, params);
@@ -24411,7 +24411,7 @@ function never(params) {
 var ZodVoid = /* @__PURE__ */ $constructor("ZodVoid", (inst, def) => {
   $ZodVoid.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => voidProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => voidProcessor(inst, ctx, json17, params);
 });
 function _void2(params) {
   return _void(ZodVoid, params);
@@ -24421,7 +24421,7 @@ var ZodDate = /* @__PURE__ */ $constructor(
   (inst, def) => {
     $ZodDate.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json16, params) => dateProcessor(inst, ctx, json16, params);
+    inst._zod.processJSONSchema = (ctx, json17, params) => dateProcessor(inst, ctx, json17, params);
     inst.min = (value, params) => inst.check(_gte(value, params));
     inst.max = (value, params) => inst.check(_lte(value, params));
   },
@@ -24443,7 +24443,7 @@ var ZodArray = /* @__PURE__ */ $constructor("ZodArray", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodArray.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => arrayProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => arrayProcessor(inst, ctx, json17, params);
   inst.element = def.element;
 }, {
   min(n, params) {
@@ -24473,7 +24473,7 @@ var ZodObject = /* @__PURE__ */ $constructor("ZodObject", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodObjectJIT.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => objectProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => objectProcessor(inst, ctx, json17, params);
   util_exports.installLazyProp(inst, "shape", (self2) => self2._zod.def.shape, false);
 }, {
   keyof() {
@@ -24546,7 +24546,7 @@ function looseObject(shape, params) {
 var ZodUnion = /* @__PURE__ */ $constructor("ZodUnion", (inst, def) => {
   $ZodUnion.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => unionProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => unionProcessor(inst, ctx, json17, params);
   inst.options = def.options;
 });
 function union(options, params) {
@@ -24559,7 +24559,7 @@ function union(options, params) {
 var ZodXor = /* @__PURE__ */ $constructor("ZodXor", (inst, def) => {
   ZodUnion.init(inst, def);
   $ZodXor.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => unionProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => unionProcessor(inst, ctx, json17, params);
   inst.options = def.options;
 });
 function xor(options, params) {
@@ -24585,7 +24585,7 @@ function discriminatedUnion(discriminator, options, params) {
 var ZodIntersection = /* @__PURE__ */ $constructor("ZodIntersection", (inst, def) => {
   $ZodIntersection.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => intersectionProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => intersectionProcessor(inst, ctx, json17, params);
 });
 function intersection(left, right) {
   return new ZodIntersection({
@@ -24598,7 +24598,7 @@ var ZodTuple = /* @__PURE__ */ $constructor("ZodTuple", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodTuple.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => tupleProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => tupleProcessor(inst, ctx, json17, params);
 }, {
   rest(rest) {
     return this.clone({
@@ -24631,7 +24631,7 @@ var ZodRecord = /* @__PURE__ */ $constructor("ZodRecord", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodRecord.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => recordProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => recordProcessor(inst, ctx, json17, params);
   inst.keyType = def.keyType;
   inst.valueType = def.valueType;
 });
@@ -24673,7 +24673,7 @@ var ZodMap = /* @__PURE__ */ $constructor("ZodMap", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodMap.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => mapProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => mapProcessor(inst, ctx, json17, params);
   inst.keyType = def.keyType;
   inst.valueType = def.valueType;
   inst.min = (...args) => inst.check(_minSize(...args));
@@ -24693,7 +24693,7 @@ var ZodSet = /* @__PURE__ */ $constructor("ZodSet", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodSet.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => setProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => setProcessor(inst, ctx, json17, params);
   inst.min = (...args) => inst.check(_minSize(...args));
   inst.nonempty = (params) => inst.check(_minSize(1, params));
   inst.max = (...args) => inst.check(_maxSize(...args));
@@ -24709,7 +24709,7 @@ function set(valueType, params) {
 var ZodEnum = /* @__PURE__ */ $constructor("ZodEnum", (inst, def) => {
   $ZodEnum.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => enumProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => enumProcessor(inst, ctx, json17, params);
   inst.enum = def.entries;
   inst.options = [...inst._zod.values];
   const keys = new Set(Object.keys(def.entries));
@@ -24762,7 +24762,7 @@ function nativeEnum(entries, params) {
 var ZodLiteral = /* @__PURE__ */ $constructor("ZodLiteral", (inst, def) => {
   $ZodLiteral.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => literalProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => literalProcessor(inst, ctx, json17, params);
   inst.values = new Set(def.values);
   Object.defineProperty(inst, "value", {
     get() {
@@ -24783,7 +24783,7 @@ function literal(value, params) {
 var ZodFile = /* @__PURE__ */ $constructor("ZodFile", (inst, def) => {
   $ZodFile.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => fileProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => fileProcessor(inst, ctx, json17, params);
   inst.min = (size, params) => inst.check(_minSize(size, params));
   inst.max = (size, params) => inst.check(_maxSize(size, params));
   inst.mime = (types, params) => inst.check(_mime(Array.isArray(types) ? types : [types], params));
@@ -24795,7 +24795,7 @@ var ZodTransform = /* @__PURE__ */ $constructor("ZodTransform", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodTransform.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => transformProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => transformProcessor(inst, ctx, json17, params);
   inst._zod.parse = (payload, _ctx) => {
     if (_ctx.direction === "backward") {
       throw new $ZodEncodeError(inst.constructor.name);
@@ -24834,7 +24834,7 @@ function transform(fn) {
 var ZodOptional = /* @__PURE__ */ $constructor("ZodOptional", (inst, def) => {
   $ZodOptional.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => optionalProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => optionalProcessor(inst, ctx, json17, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function optional(innerType) {
@@ -24846,7 +24846,7 @@ function optional(innerType) {
 var ZodExactOptional = /* @__PURE__ */ $constructor("ZodExactOptional", (inst, def) => {
   $ZodExactOptional.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => optionalProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => optionalProcessor(inst, ctx, json17, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function exactOptional(innerType) {
@@ -24858,7 +24858,7 @@ function exactOptional(innerType) {
 var ZodNullable = /* @__PURE__ */ $constructor("ZodNullable", (inst, def) => {
   $ZodNullable.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => nullableProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => nullableProcessor(inst, ctx, json17, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function nullable(innerType) {
@@ -24873,7 +24873,7 @@ function nullish2(innerType) {
 var ZodDefault = /* @__PURE__ */ $constructor("ZodDefault", (inst, def) => {
   $ZodDefault.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => defaultProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => defaultProcessor(inst, ctx, json17, params);
   inst.unwrap = () => inst._zod.def.innerType;
   inst.removeDefault = inst.unwrap;
 });
@@ -24889,7 +24889,7 @@ function _default2(innerType, defaultValue) {
 var ZodPrefault = /* @__PURE__ */ $constructor("ZodPrefault", (inst, def) => {
   $ZodPrefault.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => prefaultProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => prefaultProcessor(inst, ctx, json17, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function prefault(innerType, defaultValue) {
@@ -24904,7 +24904,7 @@ function prefault(innerType, defaultValue) {
 var ZodNonOptional = /* @__PURE__ */ $constructor("ZodNonOptional", (inst, def) => {
   $ZodNonOptional.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => nonoptionalProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => nonoptionalProcessor(inst, ctx, json17, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function nonoptional(innerType, params) {
@@ -24917,7 +24917,7 @@ function nonoptional(innerType, params) {
 var ZodSuccess = /* @__PURE__ */ $constructor("ZodSuccess", (inst, def) => {
   $ZodSuccess.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => successProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => successProcessor(inst, ctx, json17, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function success(innerType) {
@@ -24929,7 +24929,7 @@ function success(innerType) {
 var ZodCatch = /* @__PURE__ */ $constructor("ZodCatch", (inst, def) => {
   $ZodCatch.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => catchProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => catchProcessor(inst, ctx, json17, params);
   inst.unwrap = () => inst._zod.def.innerType;
   inst.removeCatch = inst.unwrap;
 });
@@ -24943,7 +24943,7 @@ function _catch2(innerType, catchValue) {
 var ZodNaN = /* @__PURE__ */ $constructor("ZodNaN", (inst, def) => {
   $ZodNaN.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => nanProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => nanProcessor(inst, ctx, json17, params);
 });
 function nan(params) {
   return _nan(ZodNaN, params);
@@ -24951,7 +24951,7 @@ function nan(params) {
 var ZodPipe = /* @__PURE__ */ $constructor("ZodPipe", (inst, def) => {
   $ZodPipe.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => pipeProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => pipeProcessor(inst, ctx, json17, params);
   inst.in = def.in;
   inst.out = def.out;
 });
@@ -24993,7 +24993,7 @@ var ZodPreprocess = /* @__PURE__ */ $constructor("ZodPreprocess", (inst, def) =>
 var ZodReadonly = /* @__PURE__ */ $constructor("ZodReadonly", (inst, def) => {
   $ZodReadonly.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => readonlyProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => readonlyProcessor(inst, ctx, json17, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function readonly(innerType) {
@@ -25005,7 +25005,7 @@ function readonly(innerType) {
 var ZodTemplateLiteral = /* @__PURE__ */ $constructor("ZodTemplateLiteral", (inst, def) => {
   $ZodTemplateLiteral.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => templateLiteralProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => templateLiteralProcessor(inst, ctx, json17, params);
 });
 function templateLiteral(parts, params) {
   return new ZodTemplateLiteral({
@@ -25017,7 +25017,7 @@ function templateLiteral(parts, params) {
 var ZodLazy = /* @__PURE__ */ $constructor("ZodLazy", (inst, def) => {
   $ZodLazy.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => lazyProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => lazyProcessor(inst, ctx, json17, params);
   inst.unwrap = () => inst._zod.def.getter();
 });
 function lazy(getter) {
@@ -25029,7 +25029,7 @@ function lazy(getter) {
 var ZodPromise = /* @__PURE__ */ $constructor("ZodPromise", (inst, def) => {
   $ZodPromise.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => promiseProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => promiseProcessor(inst, ctx, json17, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function promise(innerType) {
@@ -25041,7 +25041,7 @@ function promise(innerType) {
 var ZodFunction = /* @__PURE__ */ $constructor("ZodFunction", (inst, def) => {
   $ZodFunction.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => functionProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => functionProcessor(inst, ctx, json17, params);
 });
 function _function(params) {
   return new ZodFunction({
@@ -25053,7 +25053,7 @@ function _function(params) {
 var ZodCustom = /* @__PURE__ */ $constructor("ZodCustom", (inst, def) => {
   $ZodCustom.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json16, params) => customProcessor(inst, ctx, json16, params);
+  inst._zod.processJSONSchema = (ctx, json17, params) => customProcessor(inst, ctx, json17, params);
 });
 function check(fn) {
   const ch = new $ZodCheck({
@@ -25273,13 +25273,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path56 = ref.slice(1).split("/").filter(Boolean);
-  if (path56.length === 0) {
+  const path57 = ref.slice(1).split("/").filter(Boolean);
+  if (path57.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path56[0] === defsKey) {
-    const key = path56[1] === void 0 ? void 0 : decodeJSONPointerSegment(path56[1]);
+  if (path57[0] === defsKey) {
+    const key = path57[1] === void 0 ? void 0 : decodeJSONPointerSegment(path57[1]);
     if (!key || !ctx.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.239" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.240" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -35158,12 +35158,12 @@ function clientReportHandler() {
     });
     request.on("end", () => {
       try {
-        const path56 = __require("node:path");
+        const path57 = __require("node:path");
         const fs12 = __require("node:fs");
-        const dir = path56.join(process.env.HOME ?? "", ".dsh", "dsh-remote-control");
+        const dir = path57.join(process.env.HOME ?? "", ".dsh", "dsh-remote-control");
         fs12.mkdirSync(dir, { recursive: true, mode: 448 });
         fs12.writeFileSync(
-          path56.join(dir, "client-report.json"),
+          path57.join(dir, "client-report.json"),
           `${JSON.stringify({ at: Date.now(), bytes: size, body: Buffer.concat(chunks).toString("utf8").slice(0, 4096) })}
 `,
           { mode: 384 }
@@ -36970,9 +36970,9 @@ function subagentsHandler(deps) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied4 = rejected(request);
-    if (denied4) {
-      json5(response, 403, { ok: false, error: denied4 });
+    const denied5 = rejected(request);
+    if (denied5) {
+      json5(response, 403, { ok: false, error: denied5 });
       return;
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
@@ -37019,9 +37019,9 @@ function subagentsArchiveHandler(deps) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied4 = rejected(request);
-    if (denied4) {
-      json5(response, 403, { ok: false, error: denied4 });
+    const denied5 = rejected(request);
+    if (denied5) {
+      json5(response, 403, { ok: false, error: denied5 });
       return;
     }
     if (request.method !== "POST") {
@@ -37097,9 +37097,9 @@ function subagentsConfigHandler(deps) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied4 = rejected(request);
-    if (denied4) {
-      json5(response, 403, { ok: false, error: denied4 });
+    const denied5 = rejected(request);
+    if (denied5) {
+      json5(response, 403, { ok: false, error: denied5 });
       return;
     }
     if (request.method === "GET" || request.method === "HEAD") {
@@ -37126,9 +37126,9 @@ function guidancePushHandler(deps) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied4 = rejected(request);
-    if (denied4) {
-      json5(response, 403, { ok: false, error: denied4 });
+    const denied5 = rejected(request);
+    if (denied5) {
+      json5(response, 403, { ok: false, error: denied5 });
       return;
     }
     if (request.method !== "POST") {
@@ -37158,9 +37158,9 @@ function subagentsStreamHandler() {
   return (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied4 = rejected(request);
-    if (denied4) {
-      json5(response, 403, { ok: false, error: denied4 });
+    const denied5 = rejected(request);
+    if (denied5) {
+      json5(response, 403, { ok: false, error: denied5 });
       return;
     }
     if (request.method !== "GET") {
@@ -37753,9 +37753,9 @@ function handoffSelfHandler(deps) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied4 = rejected2(request);
-    if (denied4) {
-      json6(response, 403, { ok: false, error: denied4 });
+    const denied5 = rejected2(request);
+    if (denied5) {
+      json6(response, 403, { ok: false, error: denied5 });
       return;
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
@@ -37780,9 +37780,9 @@ function handoffStartHandler(deps) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied4 = rejected2(request);
-    if (denied4) {
-      json6(response, 403, { ok: false, error: denied4 });
+    const denied5 = rejected2(request);
+    if (denied5) {
+      json6(response, 403, { ok: false, error: denied5 });
       return;
     }
     if (request.method !== "POST") {
@@ -37824,9 +37824,9 @@ function handoffStatusHandler(deps) {
   return (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied4 = rejected2(request);
-    if (denied4) {
-      json6(response, 403, { ok: false, error: denied4 });
+    const denied5 = rejected2(request);
+    if (denied5) {
+      json6(response, 403, { ok: false, error: denied5 });
       return;
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
@@ -41764,9 +41764,9 @@ function readRoute(handler) {
   return (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied4 = rejected3(request);
-    if (denied4 !== void 0) {
-      json7(response, 403, { ok: false, error: denied4 });
+    const denied5 = rejected3(request);
+    if (denied5 !== void 0) {
+      json7(response, 403, { ok: false, error: denied5 });
       return;
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
@@ -41784,9 +41784,9 @@ function writeRoute(handler) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied4 = rejected3(request);
-    if (denied4 !== void 0) {
-      json7(response, 403, { ok: false, error: denied4 });
+    const denied5 = rejected3(request);
+    if (denied5 !== void 0) {
+      json7(response, 403, { ok: false, error: denied5 });
       return;
     }
     if (request.method !== "POST") {
@@ -41829,9 +41829,9 @@ function groupsHandlers(deps) {
       handler: async (request, response) => {
         applyCors(request, response);
         if (preflight(request, response)) return;
-        const denied4 = rejected3(request);
-        if (denied4 !== void 0) {
-          json7(response, 403, { ok: false, error: denied4 });
+        const denied5 = rejected3(request);
+        if (denied5 !== void 0) {
+          json7(response, 403, { ok: false, error: denied5 });
           return;
         }
         const rows = await (deps.listSessions?.() ?? Promise.resolve([])).catch(() => []);
@@ -41887,9 +41887,9 @@ function groupsHandlers(deps) {
       handler: async (request, response) => {
         applyCors(request, response);
         if (preflight(request, response)) return;
-        const denied4 = rejected3(request);
-        if (denied4 !== void 0) {
-          json7(response, 403, { ok: false, error: denied4 });
+        const denied5 = rejected3(request);
+        if (denied5 !== void 0) {
+          json7(response, 403, { ok: false, error: denied5 });
           return;
         }
         const sessions = await (deps.listSessions?.() ?? Promise.resolve([])).catch(() => []);
@@ -42044,9 +42044,9 @@ function groupsHandlers(deps) {
       handler: async (request, response) => {
         applyCors(request, response);
         if (preflight(request, response)) return;
-        const denied4 = rejected3(request);
-        if (denied4 !== void 0) {
-          json7(response, 403, { ok: false, error: denied4 });
+        const denied5 = rejected3(request);
+        if (denied5 !== void 0) {
+          json7(response, 403, { ok: false, error: denied5 });
           return;
         }
         if (request.method !== "GET" && request.method !== "HEAD") {
@@ -42126,9 +42126,9 @@ function groupsHandlers(deps) {
       handler: async (request, response) => {
         applyCors(request, response);
         if (preflight(request, response)) return;
-        const denied4 = rejected3(request);
-        if (denied4 !== void 0) {
-          json7(response, 403, { ok: false, error: denied4 });
+        const denied5 = rejected3(request);
+        if (denied5 !== void 0) {
+          json7(response, 403, { ok: false, error: denied5 });
           return;
         }
         if (request.method !== "GET" && request.method !== "HEAD") {
@@ -42174,9 +42174,9 @@ function groupsHandlers(deps) {
       handler: async (request, response) => {
         applyCors(request, response);
         if (preflight(request, response)) return;
-        const denied4 = rejected3(request);
-        if (denied4 !== void 0) {
-          json7(response, 403, { ok: false, error: denied4 });
+        const denied5 = rejected3(request);
+        if (denied5 !== void 0) {
+          json7(response, 403, { ok: false, error: denied5 });
           return;
         }
         if (request.method !== "GET" && request.method !== "HEAD") {
@@ -45434,23 +45434,23 @@ function errorOf(value) {
   return typeof message === "string" && message.trim() !== "" ? message.trim() : JSON.stringify(record2).slice(0, 300);
 }
 function parseMinimaxResult(stdout) {
-  const json16 = lastJsonObject(stdout);
-  if (json16 === void 0) return void 0;
-  const rawStatus = String(json16.status ?? "");
-  if (json16.type !== "exec.result" && json16.answer === void 0 && rawStatus === "" && json16.sessionId === void 0) {
+  const json17 = lastJsonObject(stdout);
+  if (json17 === void 0) return void 0;
+  const rawStatus = String(json17.status ?? "");
+  if (json17.type !== "exec.result" && json17.answer === void 0 && rawStatus === "" && json17.sessionId === void 0) {
     return void 0;
   }
   const okStatus = rawStatus === "succeeded" || rawStatus === "completed" || rawStatus === "success";
   const status = okStatus ? "completed" : rawStatus === "blocked" || rawStatus === "awaiting-user-continuation" ? "blocked" : "failed";
-  const answer = json16.output ?? json16.answer;
+  const answer = json17.output ?? json17.answer;
   const output2 = typeof answer === "string" ? answer : answer === null || answer === void 0 ? "" : JSON.stringify(answer);
   return {
     status,
     output: output2,
-    ...typeof json16.sessionId === "string" && json16.sessionId !== "" ? { sessionId: json16.sessionId } : {},
-    ...modelNameOf(json16.model) === void 0 ? {} : { servedModel: modelNameOf(json16.model) },
-    ...errorOf(json16.error) === void 0 ? {} : { error: errorOf(json16.error) },
-    raw: json16
+    ...typeof json17.sessionId === "string" && json17.sessionId !== "" ? { sessionId: json17.sessionId } : {},
+    ...modelNameOf(json17.model) === void 0 ? {} : { servedModel: modelNameOf(json17.model) },
+    ...errorOf(json17.error) === void 0 ? {} : { error: errorOf(json17.error) },
+    raw: json17
   };
 }
 var minimaxAdapter = {
@@ -45500,20 +45500,20 @@ function textOf2(value) {
   return JSON.stringify(value);
 }
 function parseQoderResult(stdout) {
-  const json16 = lastJsonObject(stdout);
-  if (json16 === void 0) return void 0;
-  const hasShape = json16.result !== void 0 || json16.session_id !== void 0 || json16.sessionId !== void 0 || json16.type === "result" || json16.subtype !== void 0 || json16.is_error !== void 0;
+  const json17 = lastJsonObject(stdout);
+  if (json17 === void 0) return void 0;
+  const hasShape = json17.result !== void 0 || json17.session_id !== void 0 || json17.sessionId !== void 0 || json17.type === "result" || json17.subtype !== void 0 || json17.is_error !== void 0;
   if (!hasShape) return void 0;
-  const failed = json16.is_error === true || json16.subtype === "error" || json16.status === "error" || json16.status === "failed";
-  const sessionRaw = json16.session_id ?? json16.sessionId ?? json16.session?.id;
-  const output2 = textOf2(json16.result ?? json16.answer ?? json16.response ?? "");
-  const errorRaw = json16.error ?? json16.error_message ?? json16.message;
+  const failed = json17.is_error === true || json17.subtype === "error" || json17.status === "error" || json17.status === "failed";
+  const sessionRaw = json17.session_id ?? json17.sessionId ?? json17.session?.id;
+  const output2 = textOf2(json17.result ?? json17.answer ?? json17.response ?? "");
+  const errorRaw = json17.error ?? json17.error_message ?? json17.message;
   return {
     status: failed ? "failed" : "completed",
     output: output2,
     ...typeof sessionRaw === "string" && sessionRaw !== "" ? { sessionId: sessionRaw } : {},
     ...errorRaw === void 0 || errorRaw === null ? {} : { error: textOf2(errorRaw).slice(0, 300) },
-    raw: json16
+    raw: json17
   };
 }
 var qoderAdapter = {
@@ -45632,7 +45632,7 @@ function balancedJsonBlocks(text2) {
 }
 function parseCodebuddyResult(stdout) {
   const trimmed = stdout.trim();
-  let json16 = void 0;
+  let json17 = void 0;
   if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
     try {
       const whole = JSON.parse(trimmed);
@@ -45640,50 +45640,50 @@ function parseCodebuddyResult(stdout) {
         for (let i = whole.length - 1; i >= 0; i -= 1) {
           const it = whole[i];
           if (it && typeof it === "object" && it.type === "result") {
-            json16 = it;
+            json17 = it;
             break;
           }
         }
-        if (json16 === void 0 && whole.length > 0 && typeof whole[whole.length - 1] === "object") json16 = whole[whole.length - 1];
+        if (json17 === void 0 && whole.length > 0 && typeof whole[whole.length - 1] === "object") json17 = whole[whole.length - 1];
       } else if (whole && typeof whole === "object") {
-        json16 = whole;
+        json17 = whole;
       }
     } catch {
     }
   }
-  if (json16 === void 0) {
+  if (json17 === void 0) {
     const blocks = balancedJsonBlocks(stdout);
-    for (let b = blocks.length - 1; b >= 0 && json16 === void 0; b -= 1) {
+    for (let b = blocks.length - 1; b >= 0 && json17 === void 0; b -= 1) {
       const blk = blocks[b];
       if (Array.isArray(blk)) {
         for (let i = blk.length - 1; i >= 0; i -= 1) {
           if (blk[i] && blk[i].type === "result") {
-            json16 = blk[i];
+            json17 = blk[i];
             break;
           }
         }
-        if (json16 === void 0 && blk.length > 0 && blk[blk.length - 1] && typeof blk[blk.length - 1] === "object") json16 = blk[blk.length - 1];
+        if (json17 === void 0 && blk.length > 0 && blk[blk.length - 1] && typeof blk[blk.length - 1] === "object") json17 = blk[blk.length - 1];
       } else if (blk && typeof blk === "object" && (blk.type === "result" || blk.result !== void 0 || blk.session_id !== void 0)) {
-        json16 = blk;
+        json17 = blk;
       }
     }
   }
-  if (json16 === void 0) json16 = lastJsonObject(stdout);
-  if (json16 === void 0) return void 0;
-  const hasShape = json16.type === "result" || json16.result !== void 0 || json16.session_id !== void 0 || json16.sessionId !== void 0 || json16.subtype !== void 0 || json16.is_error !== void 0;
+  if (json17 === void 0) json17 = lastJsonObject(stdout);
+  if (json17 === void 0) return void 0;
+  const hasShape = json17.type === "result" || json17.result !== void 0 || json17.session_id !== void 0 || json17.sessionId !== void 0 || json17.subtype !== void 0 || json17.is_error !== void 0;
   if (!hasShape) return void 0;
-  const subtype = String(json16.subtype ?? "");
-  const failed = json16.is_error === true || subtype.startsWith("error") || json16.status === "error" || json16.status === "failed";
-  const sessionRaw = json16.session_id ?? json16.sessionId;
-  const output2 = textOf3(json16.result ?? json16.answer ?? json16.response ?? "");
-  const errorRaw = json16.error ?? json16.error_message ?? (failed ? json16.result ?? subtype : void 0);
+  const subtype = String(json17.subtype ?? "");
+  const failed = json17.is_error === true || subtype.startsWith("error") || json17.status === "error" || json17.status === "failed";
+  const sessionRaw = json17.session_id ?? json17.sessionId;
+  const output2 = textOf3(json17.result ?? json17.answer ?? json17.response ?? "");
+  const errorRaw = json17.error ?? json17.error_message ?? (failed ? json17.result ?? subtype : void 0);
   return {
     status: failed ? "failed" : "completed",
     output: output2,
     ...typeof sessionRaw === "string" && sessionRaw !== "" ? { sessionId: sessionRaw } : {},
-    ...modelNameOf(json16.model) === void 0 ? {} : { servedModel: modelNameOf(json16.model) },
+    ...modelNameOf(json17.model) === void 0 ? {} : { servedModel: modelNameOf(json17.model) },
     ...errorRaw === void 0 || errorRaw === null ? {} : { error: textOf3(errorRaw).slice(0, 300) },
-    raw: json16
+    raw: json17
   };
 }
 var codebuddyAdapter = {
@@ -46145,8 +46145,8 @@ function parseGrepSnippet(snippet2) {
   if (chosen === void 0) return { line: null, code: "" };
   return { line: chosen.line, code: truncateCode(chosen.code) };
 }
-function parseGrepAppHits(json16, limit) {
-  const root = asRecord(json16);
+function parseGrepAppHits(json17, limit) {
+  const root = asRecord(json17);
   const hitsBlock = asRecord(root === void 0 ? void 0 : root.hits);
   const rawHits = hitsBlock !== void 0 && Array.isArray(hitsBlock.hits) ? hitsBlock.hits : [];
   const total = asNumber(hitsBlock === void 0 ? void 0 : hitsBlock.total) ?? rawHits.length;
@@ -46155,12 +46155,12 @@ function parseGrepAppHits(json16, limit) {
     const record2 = asRecord(item);
     if (record2 === void 0) continue;
     const repo = rawOf(record2.repo);
-    const path56 = rawOf(record2.path);
-    if (repo === "" && path56 === "") continue;
+    const path57 = rawOf(record2.path);
+    if (repo === "" && path57 === "") continue;
     const content = asRecord(record2.content);
     const snippet2 = asText(content === void 0 ? void 0 : content.snippet);
     const parsed = parseGrepSnippet(snippet2);
-    hits.push({ repo, path: path56, line: parsed.line, code: parsed.code });
+    hits.push({ repo, path: path57, line: parsed.line, code: parsed.code });
     if (hits.length >= limit) break;
   }
   return { hits, total };
@@ -46300,8 +46300,8 @@ function parseKesenPapers(html, baseUrl = KESEN_INDEX_URL) {
   }
   return papers;
 }
-function parseHnHits(json16, limit) {
-  const root = asRecord(json16);
+function parseHnHits(json17, limit) {
+  const root = asRecord(json17);
   const rawHits = root !== void 0 && Array.isArray(root.hits) ? root.hits : [];
   const hits = [];
   for (const item of rawHits) {
@@ -48566,9 +48566,9 @@ function websearchConfigHandler(deps) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied4 = rejected4(request);
-    if (denied4 !== void 0) {
-      json8(response, 403, { ok: false, error: denied4 });
+    const denied5 = rejected4(request);
+    if (denied5 !== void 0) {
+      json8(response, 403, { ok: false, error: denied5 });
       return;
     }
     if (request.method === "POST") {
@@ -48624,9 +48624,9 @@ function websearchTestHandler(deps) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied4 = rejected4(request);
-    if (denied4 !== void 0) {
-      json8(response, 403, { ok: false, error: denied4 });
+    const denied5 = rejected4(request);
+    if (denied5 !== void 0) {
+      json8(response, 403, { ok: false, error: denied5 });
       return;
     }
     if (request.method !== "POST") {
@@ -49698,9 +49698,9 @@ function websearchWebStatusHandler(deps) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied4 = rejected5(request);
-    if (denied4) {
-      json9(response, 403, { ok: false, error: denied4 });
+    const denied5 = rejected5(request);
+    if (denied5) {
+      json9(response, 403, { ok: false, error: denied5 });
       return;
     }
     if (request.method !== "GET" && request.method !== "POST") {
@@ -49740,9 +49740,9 @@ function websearchWebLoginHandler(deps) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied4 = rejected5(request);
-    if (denied4) {
-      json9(response, 403, { ok: false, error: denied4 });
+    const denied5 = rejected5(request);
+    if (denied5) {
+      json9(response, 403, { ok: false, error: denied5 });
       return;
     }
     if (request.method !== "POST") {
@@ -49782,9 +49782,9 @@ function websearchWebAskHandler(deps) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied4 = rejected5(request);
-    if (denied4) {
-      json9(response, 403, { ok: false, error: denied4 });
+    const denied5 = rejected5(request);
+    if (denied5) {
+      json9(response, 403, { ok: false, error: denied5 });
       return;
     }
     if (request.method !== "POST") {
@@ -51807,12 +51807,688 @@ function startBurn(ctx, input2) {
   };
 }
 
-// src/relay/store.ts
+// src/toolbox/catalog.ts
+var TOOLBOX_GROUPS = Object.freeze([
+  {
+    id: "skeletal",
+    label: "\u9AA8\u9ABC\u52A8\u753B\u5236\u4F5C",
+    description: "jyc-motion \u9AA8\u9ABC\u52A8\u753B\u6D41\u6C34\u7EBF + OpenBone \u7ED1\u5B9A/\u5BFC\u51FA/\u6E32\u67D3",
+    icon: "\u{1F9B4}",
+    gate: "tools",
+    tools: [
+      "jyc_motion_guide",
+      "jyc_motion_run",
+      "openbone_autorig",
+      "openbone_export",
+      "openbone_import",
+      "openbone_render",
+      "openbone_summary",
+      "openbone_validate"
+    ],
+    skills: []
+  },
+  {
+    id: "sprite",
+    label: "\u5E8F\u5217\u5E27\u5236\u4F5C",
+    description: "sprite_* \u7CBE\u7075\u56FE\u6D41\u6C34\u7EBF\uFF08\u542B sprite_t0143 \u81EA\u52A8\u5E8F\u5217\u5E27\uFF09",
+    icon: "\u{1F39E}\uFE0F",
+    gate: "tools",
+    tools: [
+      "sprite_prepare",
+      "sprite_loop_scan",
+      "sprite_probe_color",
+      "sprite_key_preview",
+      "sprite_key_apply",
+      "sprite_measure",
+      "sprite_scale_to",
+      "sprite_get_anchor",
+      "sprite_set_anchor",
+      "sprite_cleanup",
+      "sprite_export",
+      "sprite_autotune",
+      "sprite_batch",
+      "sprite_auto",
+      "sprite_match",
+      "sprite_feature_fit",
+      "sprite_silhouette_fit",
+      "sprite_verify",
+      "sprite_baseline",
+      "sprite_guide",
+      "sprite_t0143_doctor",
+      "sprite_t0143_guide",
+      "sprite_t0143_run",
+      "sprite_t0143_verify"
+    ],
+    skills: ["dafeiyu-sprite"]
+  },
+  {
+    id: "blender-bob",
+    label: "3D\u5EFA\u6A21\uFF08Blender/Bob\uFF09",
+    description: "Blender 5.3 \u4E0E Bob\uFF08WSL CLI\uFF09\u5EFA\u6A21/\u6E32\u67D3\uFF1B\u672A\u6CE8\u518C\u4E3A DSH \u5DE5\u5177\uFF0C\u4EC5\u63D0\u793A\u8BCD\u8F6F\u5F00\u5173",
+    icon: "\u{1F9CA}",
+    gate: "cli-soft",
+    tools: [],
+    skills: [],
+    badge: "CLI\xB7\u8F6F"
+  },
+  {
+    id: "scene",
+    label: "\u6E38\u620F\u5173\u5361\u573A\u666F\u5236\u4F5C",
+    description: "mainline-scene-design \u6280\u80FD\u4E0E\u811A\u672C\uFF08\u5173\u5361/\u5730\u5F62/\u6C34\u7CFB/\u5237\u602A\u7B49\uFF09",
+    icon: "\u{1F5FA}\uFE0F",
+    gate: "skill",
+    tools: [],
+    skills: ["mainline-scene-design"]
+  },
+  {
+    id: "vision",
+    label: "\u8BC6\u56FE",
+    description: "recognize_image / vision_guide\uFF1A\u672C\u5730\u56FE\u7247\u4EA4\u7ED9\u5916\u6302\u89C6\u89C9\u6A21\u578B",
+    icon: "\u{1F441}\uFE0F",
+    gate: "tools",
+    tools: ["recognize_image", "vision_guide"],
+    skills: ["dafeiyu-vision"]
+  },
+  {
+    id: "research",
+    label: "\u641C\u7D22/\u8D44\u6599\uFF08\u542B\u7F51\u9875\u7248 AI\uFF09",
+    description: "\u8054\u7F51\u641C\u7D22\u3001\u8BBA\u6587/\u4ED3\u5E93\u68C0\u7D22 + \u7F51\u9875\u7248\u8C46\u5305/Gemini \u4E0E\u7F51\u9875\u751F\u56FE",
+    icon: "\u{1F50E}",
+    gate: "tools",
+    tools: [
+      "web_search_fy",
+      "paper_search",
+      "paper_read",
+      "repo_search",
+      "websearch_guide",
+      "web_ai_status",
+      "web_ai_login",
+      "web_image_gen"
+    ],
+    skills: ["dafeiyu-websearch"]
+  }
+]);
+var BY_ID = new Map(TOOLBOX_GROUPS.map((group) => [group.id, group]));
+function toolboxGroup(id) {
+  return BY_ID.get(id);
+}
+function normalizeDisabled(input2) {
+  if (!Array.isArray(input2)) return [];
+  const wanted = new Set(input2.filter((item) => typeof item === "string"));
+  return TOOLBOX_GROUPS.filter((group) => wanted.has(group.id)).map((group) => group.id);
+}
+function toolsForDisabledGroups(disabled) {
+  const off = new Set(disabled);
+  const names = [];
+  for (const group of TOOLBOX_GROUPS) {
+    if (off.has(group.id) && group.gate === "tools") names.push(...group.tools);
+  }
+  return [...new Set(names)];
+}
+function skillsForDisabledGroups(disabled) {
+  const off = new Set(disabled);
+  const names = [];
+  for (const group of TOOLBOX_GROUPS) {
+    if (off.has(group.id)) names.push(...group.skills);
+  }
+  return [...new Set(names)];
+}
+function groupForTool(name2) {
+  return TOOLBOX_GROUPS.find((group) => group.tools.includes(name2));
+}
+
+// src/toolbox/store.ts
 import { mkdirSync as mkdirSync15, readFileSync as readFileSync15, writeFileSync as writeFileSync11 } from "node:fs";
 import path43 from "node:path";
+var MAX_SESSIONS = 200;
+function toolboxStateFile(dshHome) {
+  return path43.join(dshHome, "storages", "dsh-remote-dafeiyu", "toolbox", "state.json");
+}
+function loadToolboxState(dshHome) {
+  try {
+    const raw = readFileSync15(toolboxStateFile(dshHome), "utf8");
+    const parsed = JSON.parse(raw);
+    const sessionsIn = parsed !== null && typeof parsed === "object" && parsed.sessions !== null && typeof parsed.sessions === "object" ? parsed.sessions : {};
+    const sessions = {};
+    for (const [sid, value] of Object.entries(sessionsIn)) {
+      if (sid === "" || value === null || typeof value !== "object") continue;
+      const rec = value;
+      const disabled = normalizeDisabled(rec.disabled);
+      if (disabled.length === 0) continue;
+      sessions[sid] = {
+        disabled,
+        ...typeof rec.updatedAt === "string" && rec.updatedAt !== "" ? { updatedAt: rec.updatedAt } : {}
+      };
+    }
+    return { sessions };
+  } catch {
+    return { sessions: {} };
+  }
+}
+function saveToolboxState(dshHome, state) {
+  try {
+    const file2 = toolboxStateFile(dshHome);
+    mkdirSync15(path43.dirname(file2), { recursive: true });
+    writeFileSync11(file2, JSON.stringify(state, null, 2) + "\n", "utf8");
+    return true;
+  } catch {
+    return false;
+  }
+}
+function disabledGroupsOf(dshHome, sessionId) {
+  if (sessionId === "") return [];
+  return loadToolboxState(dshHome).sessions[sessionId]?.disabled ?? [];
+}
+function setDisabledGroups(dshHome, sessionId, disabled) {
+  if (sessionId === "") return false;
+  const normalized = normalizeDisabled(disabled);
+  const state = loadToolboxState(dshHome);
+  if (normalized.length === 0) {
+    delete state.sessions[sessionId];
+    return saveToolboxState(dshHome, state);
+  }
+  state.sessions[sessionId] = { disabled: normalized, updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
+  const entries = Object.entries(state.sessions);
+  if (entries.length > MAX_SESSIONS) {
+    entries.sort((a, b) => String(a[1].updatedAt ?? "").localeCompare(String(b[1].updatedAt ?? "")));
+    for (const [sid] of entries.slice(0, entries.length - MAX_SESSIONS)) delete state.sessions[sid];
+  }
+  return saveToolboxState(dshHome, state);
+}
+function setGroupEnabled(dshHome, sessionId, groupId, enabled) {
+  if (sessionId === "" || toolboxGroup(groupId) === void 0) return false;
+  const current = disabledGroupsOf(dshHome, sessionId);
+  const next = enabled ? current.filter((id) => id !== groupId) : [...current, groupId];
+  return setDisabledGroups(dshHome, sessionId, next);
+}
+
+// src/toolbox/routes.ts
+var TOOLBOX_STATE_ROUTE = "/api/dsh-remote-dafeiyu/toolbox/state";
+var TOOLBOX_TOGGLE_ROUTE = "/api/dsh-remote-dafeiyu/toolbox/toggle";
+var MAX_BODY_BYTES6 = 64 * 1024;
+function json12(response, status, body) {
+  const payload = JSON.stringify(body);
+  response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
+  response.end(payload);
+}
+function denied3(request) {
+  if (!hostIsLoopback(request.headers.host)) return "host-not-loopback";
+  if (!originIsLoopbackOrAbsent(request.headers.origin)) return "origin-not-trusted";
+  return void 0;
+}
+function readBody7(request) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    request.on("data", (chunk) => {
+      const buf = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+      size += buf.byteLength;
+      if (size > MAX_BODY_BYTES6) {
+        reject(new Error("\u8BF7\u6C42\u4F53\u592A\u5927"));
+        request.destroy();
+        return;
+      }
+      chunks.push(buf);
+    });
+    request.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    request.on("error", reject);
+  });
+}
+function statePayload(deps, sessionId) {
+  return {
+    ok: true,
+    sessionId,
+    groups: TOOLBOX_GROUPS.map((group) => ({
+      id: group.id,
+      label: group.label,
+      description: group.description,
+      icon: group.icon,
+      gate: group.gate,
+      badge: group.badge ?? "",
+      toolCount: group.tools.length,
+      skillCount: group.skills.length
+    })),
+    disabled: disabledGroupsOf(deps.dshHome, sessionId),
+    usage: deps.usage?.snapshot(sessionId) ?? {}
+  };
+}
+function toolboxHandlers(deps) {
+  const guard = (request, response) => {
+    applyCors(request, response);
+    if (preflight(request, response)) return false;
+    const why = denied3(request);
+    if (why !== void 0) {
+      json12(response, 403, { ok: false, error: why });
+      return false;
+    }
+    return true;
+  };
+  const stateHandler = (request, response) => {
+    if (!guard(request, response)) return;
+    const url2 = new URL(String(request.url ?? ""), "http://127.0.0.1");
+    const sid = url2.searchParams.get("sessionId") ?? "";
+    json12(response, 200, statePayload(deps, sid));
+  };
+  const toggleHandler = async (request, response) => {
+    if (!guard(request, response)) return;
+    if (request.method !== "POST") {
+      json12(response, 405, { ok: false, error: "method not allowed" });
+      return;
+    }
+    if (String(request.headers["x-drc-pair"] ?? "") === "") {
+      json12(response, 403, { ok: false, error: "missing x-drc-pair" });
+      return;
+    }
+    let body = {};
+    try {
+      const parsed = JSON.parse(await readBody7(request));
+      if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed))
+        body = parsed;
+      else throw new Error("not object");
+    } catch {
+      json12(response, 400, { ok: false, error: "body \u4E0D\u662F\u5408\u6CD5 JSON" });
+      return;
+    }
+    const sid = typeof body.sessionId === "string" ? body.sessionId.trim() : "";
+    if (sid === "") {
+      json12(response, 400, { ok: false, error: "\u7F3A sessionId" });
+      return;
+    }
+    let ok = false;
+    if (Array.isArray(body.disabled)) {
+      const raw = body.disabled;
+      const unknown2 = raw.filter((id) => typeof id === "string" && toolboxGroup(id) === void 0);
+      if (raw.some((id) => typeof id !== "string") || unknown2.length > 0) {
+        json12(response, 400, { ok: false, error: "\u542B\u672A\u77E5\u5206\u7EC4\uFF1A" + unknown2.join(", ") });
+        return;
+      }
+      ok = setDisabledGroups(deps.dshHome, sid, normalizeDisabled(raw));
+    } else if (typeof body.groupId === "string" && typeof body.enabled === "boolean") {
+      if (toolboxGroup(body.groupId) === void 0) {
+        json12(response, 400, { ok: false, error: "\u672A\u77E5\u5206\u7EC4\uFF1A" + body.groupId });
+        return;
+      }
+      ok = setGroupEnabled(deps.dshHome, sid, body.groupId, body.enabled);
+    } else {
+      json12(response, 400, { ok: false, error: "\u8981 {groupId, enabled} \u6216 {disabled: []}" });
+      return;
+    }
+    if (!ok) {
+      json12(response, 500, { ok: false, error: "\u72B6\u6001\u6CA1\u5199\u8FDB\u53BB" });
+      return;
+    }
+    try {
+      await deps.onChange?.(sid);
+    } catch {
+    }
+    json12(response, 200, statePayload(deps, sid));
+  };
+  return [
+    { path: TOOLBOX_STATE_ROUTE, handler: stateHandler },
+    { path: TOOLBOX_TOGGLE_ROUTE, handler: toggleHandler }
+  ];
+}
+
+// src/toolbox/usage.ts
+var MAX_TRACKED_SESSIONS = 200;
+var ToolboxUsage = class {
+  sessions = /* @__PURE__ */ new Map();
+  record(sessionId, groupId, at = /* @__PURE__ */ new Date()) {
+    if (sessionId === "" || groupId === "") return;
+    let groups = this.sessions.get(sessionId);
+    if (groups === void 0) {
+      groups = /* @__PURE__ */ new Map();
+      this.sessions.set(sessionId, groups);
+      if (this.sessions.size > MAX_TRACKED_SESSIONS) {
+        const oldest = this.sessions.keys().next().value;
+        if (typeof oldest === "string") this.sessions.delete(oldest);
+      }
+    }
+    const prev = groups.get(groupId);
+    groups.set(groupId, { count: (prev?.count ?? 0) + 1, lastAt: at.toISOString() });
+  }
+  snapshot(sessionId) {
+    const groups = this.sessions.get(sessionId);
+    if (groups === void 0) return {};
+    const out = {};
+    for (const [groupId, entry] of groups) out[groupId] = { ...entry };
+    return out;
+  }
+  reset(sessionId) {
+    this.sessions.delete(sessionId);
+  }
+  clear() {
+    this.sessions.clear();
+  }
+};
+
+// src/toolbox/start.ts
+function sessionIdOf4(agent) {
+  if (!agent) return "";
+  if (typeof agent.id === "string" && agent.id !== "") return agent.id;
+  const id = agent.session?.header?.id;
+  return typeof id === "string" ? id : "";
+}
+function agentService(agent, name2) {
+  const c = agent.ctx;
+  if (!c) return void 0;
+  if (typeof c.get === "function") {
+    try {
+      return c.get(name2);
+    } catch {
+    }
+  }
+  try {
+    return c[name2];
+  } catch {
+    return void 0;
+  }
+}
+function disabledPromptText(disabled) {
+  if (disabled.length === 0) return "";
+  const off = new Set(disabled);
+  const labels = TOOLBOX_GROUPS.filter((group) => off.has(group.id)).map((group) => group.label);
+  const lines = [
+    "\u7528\u6237\u5DF2\u5728\u300C\u672C\u5BF9\u8BDD\u53EF\u7528\u5DE5\u5177\u300D\u9762\u677F\u5173\u95ED\u4E86\u4EE5\u4E0B\u5DE5\u5177\u7EC4\uFF1A" + labels.join("\u3001") + "\u3002\u7528\u6237\u91CD\u65B0\u52FE\u9009\u524D\uFF0C\u4E0D\u8981\u8C03\u7528\u8FD9\u4E9B\u7EC4\u91CC\u7684\u5DE5\u5177\u6216\u6280\u80FD\uFF1B\u786E\u9700\u4F7F\u7528\u65F6\u5148\u8BF7\u7528\u6237\u6253\u5F00\u3002"
+  ];
+  if (off.has("blender-bob")) {
+    lines.push(
+      "\u300C3D\u5EFA\u6A21\uFF08Blender/Bob\uFF09\u300D\u5DF2\u5173\u95ED\uFF1A\u4E0D\u8981\u4E3B\u52A8\u8C03\u7528 Blender \u6216 Bob\uFF08bob.cmd / WSL bob\uFF09\u547D\u4EE4\uFF0C\u9664\u975E\u7528\u6237\u660E\u786E\u8981\u6C42\u3002"
+    );
+  }
+  return lines.join("\n");
+}
+function startToolbox(ctx, input2) {
+  const probe = {};
+  const dshHome = input2.dshHome;
+  const log = input2.log;
+  const usage = new ToolboxUsage();
+  const disposers = [];
+  const bindings = /* @__PURE__ */ new Map();
+  const queues = /* @__PURE__ */ new Map();
+  let stopped = false;
+  const disposeBinding = (binding) => {
+    if (binding.toolsDispose) {
+      try {
+        binding.toolsDispose();
+      } catch {
+      }
+      binding.toolsDispose = void 0;
+    }
+    for (const [, dispose] of binding.skillDispose) {
+      try {
+        dispose();
+      } catch {
+      }
+    }
+    binding.skillDispose.clear();
+    if (binding.promptDispose) {
+      try {
+        binding.promptDispose();
+      } catch {
+      }
+      binding.promptDispose = void 0;
+    }
+  };
+  const syncAgent = async (agent) => {
+    if (stopped) return;
+    const sid = sessionIdOf4(agent);
+    if (sid === "") return;
+    let binding = bindings.get(sid);
+    if (binding === void 0 || binding.agent !== agent) {
+      if (binding !== void 0) disposeBinding(binding);
+      binding = { agent, sessionId: sid, skillDispose: /* @__PURE__ */ new Map(), promptTried: false };
+      bindings.set(sid, binding);
+    }
+    const disabled = disabledGroupsOf(dshHome, sid);
+    if (!binding.promptTried) {
+      binding.promptTried = true;
+      const sp = agentService(agent, "systemPrompt");
+      if (sp && typeof sp.context === "function") {
+        try {
+          const dispose = sp.context({
+            name: "toolbox:disabled-groups",
+            order: 950,
+            text: () => disabledPromptText(disabledGroupsOf(dshHome, sid))
+          });
+          if (typeof dispose === "function") binding.promptDispose = dispose;
+          probe.prompt = "ok";
+        } catch (error62) {
+          probe.prompt = "threw: " + String(error62?.message ?? error62).slice(0, 100);
+        }
+      } else {
+        probe.prompt = "no scoped systemPrompt";
+      }
+    }
+    if (binding.toolsDispose) {
+      try {
+        binding.toolsDispose();
+      } catch {
+      }
+      binding.toolsDispose = void 0;
+    }
+    const deny = toolsForDisabledGroups(disabled);
+    if (deny.length > 0) {
+      const scopedTools = agentService(agent, "tools");
+      if (scopedTools && typeof scopedTools.restrict === "function") {
+        try {
+          const dispose = scopedTools.restrict({ deny });
+          binding.toolsDispose = typeof dispose === "function" ? dispose : () => {
+          };
+          probe.restrict = "ok:" + deny.length;
+        } catch (error62) {
+          probe.restrict = "threw: " + String(error62?.message ?? error62).slice(0, 100);
+        }
+      } else {
+        probe.restrict = "no scoped tools";
+      }
+    }
+    const wantSkills = skillsForDisabledGroups(disabled);
+    for (const [name2, dispose] of [...binding.skillDispose]) {
+      if (wantSkills.includes(name2)) continue;
+      try {
+        dispose();
+      } catch {
+      }
+      binding.skillDispose.delete(name2);
+    }
+    if (wantSkills.length > 0) {
+      const scopedSkills = agentService(agent, "skills");
+      const globalSkills = ctx.get?.("skills", true);
+      for (const name2 of wantSkills) {
+        if (binding.skillDispose.has(name2)) continue;
+        if (!scopedSkills || typeof scopedSkills.register !== "function" || !globalSkills || typeof globalSkills.get !== "function")
+          continue;
+        try {
+          const cwd = typeof agent.session?.header?.cwd === "string" ? agent.session.header.cwd : void 0;
+          const original = await globalSkills.get(name2, { ...cwd === void 0 ? {} : { cwd }, scope: agent });
+          if (original === null || typeof original !== "object") continue;
+          const orig = original;
+          if (typeof orig.name !== "string" || typeof orig.description !== "string" || typeof orig.content !== "string")
+            continue;
+          const shadow = {
+            name: orig.name,
+            description: orig.description,
+            content: orig.content,
+            source: typeof orig.source === "string" ? orig.source : "custom",
+            provider: typeof orig.provider === "string" ? orig.provider : "toolbox",
+            ...orig.resourceBase === void 0 ? {} : { resourceBase: orig.resourceBase },
+            ...typeof orig.path === "string" ? { path: orig.path } : {},
+            invocation: { modelInvocable: false, userInvocable: true }
+          };
+          const dispose = scopedSkills.register(shadow);
+          binding.skillDispose.set(name2, typeof dispose === "function" ? dispose : () => {
+          });
+          probe.skills = "ok:" + binding.skillDispose.size;
+        } catch (error62) {
+          binding.skillDispose.set(name2, () => {
+          });
+          probe.skills = "skip:" + String(error62?.message ?? error62).slice(0, 80);
+        }
+      }
+    }
+  };
+  const enqueueSync = (agent) => {
+    const sid = sessionIdOf4(agent);
+    if (sid === "") return Promise.resolve();
+    const prev = queues.get(sid) ?? Promise.resolve();
+    const next = prev.catch(() => void 0).then(() => syncAgent(agent));
+    queues.set(sid, next);
+    return next;
+  };
+  const syncBySession = (sid) => {
+    try {
+      const agents = ctx.get?.("agents", true);
+      const agent = agents?.get?.(sid);
+      if (!agent) return void 0;
+      return enqueueSync(agent);
+    } catch {
+      return void 0;
+    }
+  };
+  let routesReady = false;
+  const wireRoutes = (scope) => {
+    if (routesReady || stopped) return true;
+    const rec = scope !== null && typeof scope === "object" ? scope : {};
+    let web = rec.webServer ?? void 0;
+    if (!web && typeof rec.get === "function") {
+      try {
+        web = rec.get("webServer", true);
+      } catch {
+        web = void 0;
+      }
+    }
+    if (!web) web = rec;
+    if (!web || typeof web.register !== "function") {
+      probe.routes = "webServer \u6CA1\u6709 register()";
+      return false;
+    }
+    try {
+      const handlers = toolboxHandlers({
+        dshHome,
+        usage,
+        onChange: (sid) => syncBySession(sid)
+      });
+      for (const route of handlers) {
+        const dispose = web.register(
+          browserRoute({
+            kind: "exact",
+            path: route.path,
+            handler: route.handler
+          })
+        );
+        if (typeof dispose === "function") disposers.push(dispose);
+      }
+      routesReady = true;
+      probe.routes = "ok:" + handlers.length;
+      return true;
+    } catch (error62) {
+      probe.routes = "register threw: " + String(error62?.message ?? error62).slice(0, 100);
+      return false;
+    }
+  };
+  try {
+    const direct = ctx.get?.("webServer", true);
+    if (direct && wireRoutes({ webServer: direct })) {
+    } else if (typeof ctx.inject === "function") {
+      ctx.inject(["webServer"], (...args) => {
+        for (const candidate of [...args, ctx]) {
+          if (wireRoutes(candidate)) return;
+        }
+      });
+    }
+  } catch (error62) {
+    probe.routes = "wire threw: " + String(error62?.message ?? error62).slice(0, 100);
+    log("\u5DE5\u5177\u9762\u677F\u8DEF\u7531\u6CA1\u6302\u4E0A\uFF08\u5165\u53E3\u4E0D\u51FA\u73B0\uFF0C\u5176\u5B83\u529F\u80FD\u4E0D\u53D7\u5F71\u54CD\uFF09", { message: probe.routes });
+  }
+  const on = (name2, listener) => {
+    if (typeof ctx.on !== "function") return;
+    try {
+      const dispose = ctx.on(name2, listener);
+      if (typeof dispose === "function") disposers.push(dispose);
+    } catch (error62) {
+      probe.events = name2 + " subscribe threw: " + String(error62?.message ?? error62).slice(0, 80);
+    }
+  };
+  on("agent/created", (payload) => {
+    const agent = payload !== null && typeof payload === "object" ? payload.agent : void 0;
+    if (!agent) return void 0;
+    try {
+      return enqueueSync(agent).catch((error62) => {
+        probe.sync = "sync threw: " + String(error62?.message ?? error62).slice(0, 100);
+      });
+    } catch (error62) {
+      probe.sync = "sync threw: " + String(error62?.message ?? error62).slice(0, 100);
+      return void 0;
+    }
+  });
+  on("agent/disposed", (payload) => {
+    const agent = payload !== null && typeof payload === "object" ? payload.agent : void 0;
+    const sid = sessionIdOf4(agent);
+    if (sid === "") return void 0;
+    const binding = bindings.get(sid);
+    if (binding !== void 0 && (agent === void 0 || binding.agent === agent)) {
+      disposeBinding(binding);
+      bindings.delete(sid);
+      queues.delete(sid);
+    }
+    return void 0;
+  });
+  on("tools/result", (exec) => {
+    const ex = exec !== null && typeof exec === "object" ? exec : {};
+    const name2 = typeof ex.name === "string" ? ex.name : "";
+    if (ex.definition === void 0) return void 0;
+    const group = groupForTool(name2);
+    if (!group) return void 0;
+    const sid = sessionIdOf4(ex.agent);
+    if (sid === "") return void 0;
+    usage.record(sid, group.id);
+    return void 0;
+  });
+  if (probe.events === void 0 && typeof ctx.on === "function") probe.events = "ok";
+  try {
+    const agents = ctx.get?.("agents", true);
+    if (agents && typeof agents.list === "function") {
+      const live = agents.list();
+      if (Array.isArray(live)) {
+        for (const agent of live) {
+          if (agent && typeof agent === "object") void enqueueSync(agent).catch(() => void 0);
+        }
+        probe.agents = "synced:" + live.length;
+      }
+    } else {
+      probe.agents = "no agents service yet";
+    }
+  } catch (error62) {
+    probe.agents = "list threw: " + String(error62?.message ?? error62).slice(0, 80);
+  }
+  void log;
+  return {
+    probe,
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      for (const dispose of disposers) {
+        try {
+          dispose();
+        } catch {
+        }
+      }
+      disposers.length = 0;
+      for (const [, binding] of bindings) disposeBinding(binding);
+      bindings.clear();
+      queues.clear();
+      usage.clear();
+    }
+  };
+}
+
+// src/relay/store.ts
+import { mkdirSync as mkdirSync16, readFileSync as readFileSync16, writeFileSync as writeFileSync12 } from "node:fs";
+import path44 from "node:path";
 var DEFAULT_RELAY_CONFIG = { enabled: false, apps: [], domains: [] };
 function relayConfigFile(dshHome) {
-  return path43.join(dshHome, "storages", "dsh-remote-dafeiyu", "relay.json");
+  return path44.join(dshHome, "storages", "dsh-remote-dafeiyu", "relay.json");
 }
 function normalizeList(value, kind) {
   const raw = Array.isArray(value) ? value.filter((x) => typeof x === "string") : typeof value === "string" ? value.split(/[\r\n,;，；\s]+/) : [];
@@ -51847,39 +52523,39 @@ function parseRelayConfig(raw) {
 }
 function loadRelayConfig(dshHome) {
   try {
-    return parseRelayConfig(JSON.parse(readFileSync15(relayConfigFile(dshHome), "utf8")));
+    return parseRelayConfig(JSON.parse(readFileSync16(relayConfigFile(dshHome), "utf8")));
   } catch {
     return { ...DEFAULT_RELAY_CONFIG, apps: [], domains: [] };
   }
 }
 function saveRelayConfig(dshHome, config2) {
   const file2 = relayConfigFile(dshHome);
-  mkdirSync15(path43.dirname(file2), { recursive: true });
-  writeFileSync11(file2, JSON.stringify(config2, null, 2) + "\n", "utf8");
+  mkdirSync16(path44.dirname(file2), { recursive: true });
+  writeFileSync12(file2, JSON.stringify(config2, null, 2) + "\n", "utf8");
 }
 
 // src/relay/routes.ts
 var RELAY_STATUS_ROUTE = "/api/dsh-remote-dafeiyu/relay/status";
 var RELAY_CONFIG_ROUTE = "/api/dsh-remote-dafeiyu/relay/config";
 var RELAY_TOGGLE_ROUTE = "/api/dsh-remote-dafeiyu/relay/toggle";
-var MAX_BODY_BYTES6 = 64 * 1024;
-function json12(response, status, body) {
+var MAX_BODY_BYTES7 = 64 * 1024;
+function json13(response, status, body) {
   const payload = JSON.stringify(body);
   response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
   response.end(payload);
 }
-function denied3(request) {
+function denied4(request) {
   if (!hostIsLoopback(request.headers.host)) return "host-not-loopback";
   if (!originIsLoopbackOrAbsent(request.headers.origin)) return "origin-not-trusted";
   return void 0;
 }
-function readBody7(request) {
+function readBody8(request) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
     request.on("data", (chunk) => {
       size += chunk.byteLength;
-      if (size > MAX_BODY_BYTES6) {
+      if (size > MAX_BODY_BYTES7) {
         reject(new Error("\u8BF7\u6C42\u4F53\u592A\u5927"));
         request.destroy();
         return;
@@ -51915,41 +52591,41 @@ function relayHandlers(deps) {
   const guard = (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return false;
-    const why = denied3(request);
+    const why = denied4(request);
     if (why !== void 0) {
-      json12(response, 403, { ok: false, error: why });
+      json13(response, 403, { ok: false, error: why });
       return false;
     }
     return true;
   };
   const readJsonBody5 = async (request, response) => {
     if (request.method !== "POST") {
-      json12(response, 405, { ok: false, error: "method not allowed" });
+      json13(response, 405, { ok: false, error: "method not allowed" });
       return void 0;
     }
     if (String(request.headers["x-drc-pair"] ?? "") === "") {
-      json12(response, 403, { ok: false, error: "missing x-drc-pair" });
+      json13(response, 403, { ok: false, error: "missing x-drc-pair" });
       return void 0;
     }
     try {
-      const raw = await readBody7(request);
+      const raw = await readBody8(request);
       const parsed = raw.trim() === "" ? {} : JSON.parse(raw);
       if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-        json12(response, 400, { ok: false, error: "body \u5FC5\u987B\u662F JSON \u5BF9\u8C61" });
+        json13(response, 400, { ok: false, error: "body \u5FC5\u987B\u662F JSON \u5BF9\u8C61" });
         return void 0;
       }
       return parsed;
     } catch {
-      json12(response, 400, { ok: false, error: "body \u4E0D\u662F\u5408\u6CD5 JSON" });
+      json13(response, 400, { ok: false, error: "body \u4E0D\u662F\u5408\u6CD5 JSON" });
       return void 0;
     }
   };
   const statusHandler = async (request, response) => {
     if (!guard(request, response)) return;
     try {
-      json12(response, 200, await deps.service.getStatus());
+      json13(response, 200, await deps.service.getStatus());
     } catch (error62) {
-      json12(response, 500, { ok: false, error: String(error62 instanceof Error ? error62.message : error62) });
+      json13(response, 500, { ok: false, error: String(error62 instanceof Error ? error62.message : error62) });
     }
   };
   const configHandler2 = async (request, response) => {
@@ -51958,13 +52634,13 @@ function relayHandlers(deps) {
     if (body === void 0) return;
     const parsed = parseRelayPatch(body);
     if (parsed.patch === void 0) {
-      json12(response, 400, { ok: false, error: parsed.error ?? "\u53C2\u6570\u4E0D\u5408\u6CD5" });
+      json13(response, 400, { ok: false, error: parsed.error ?? "\u53C2\u6570\u4E0D\u5408\u6CD5" });
       return;
     }
     try {
-      json12(response, 200, await deps.service.updateConfig(parsed.patch));
+      json13(response, 200, await deps.service.updateConfig(parsed.patch));
     } catch (error62) {
-      json12(response, 500, { ok: false, error: String(error62 instanceof Error ? error62.message : error62) });
+      json13(response, 500, { ok: false, error: String(error62 instanceof Error ? error62.message : error62) });
     }
   };
   const toggleHandler = async (request, response) => {
@@ -51972,14 +52648,14 @@ function relayHandlers(deps) {
     const body = await readJsonBody5(request, response);
     if (body === void 0) return;
     if ("enabled" in body && typeof body.enabled !== "boolean") {
-      json12(response, 400, { ok: false, error: "enabled \u5FC5\u987B\u662F\u5E03\u5C14\u503C" });
+      json13(response, 400, { ok: false, error: "enabled \u5FC5\u987B\u662F\u5E03\u5C14\u503C" });
       return;
     }
     const desired = typeof body.enabled === "boolean" ? body.enabled : void 0;
     try {
-      json12(response, 200, await deps.service.toggle(desired));
+      json13(response, 200, await deps.service.toggle(desired));
     } catch (error62) {
-      json12(response, 500, { ok: false, error: String(error62 instanceof Error ? error62.message : error62) });
+      json13(response, 500, { ok: false, error: String(error62 instanceof Error ? error62.message : error62) });
     }
   };
   return [
@@ -51990,8 +52666,8 @@ function relayHandlers(deps) {
 }
 
 // src/relay/service.ts
-import { existsSync as existsSync11, mkdirSync as mkdirSync16, readFileSync as readFileSync16, unlinkSync as unlinkSync3, writeFileSync as writeFileSync12 } from "node:fs";
-import path45 from "node:path";
+import { existsSync as existsSync11, mkdirSync as mkdirSync17, readFileSync as readFileSync17, unlinkSync as unlinkSync3, writeFileSync as writeFileSync13 } from "node:fs";
+import path46 from "node:path";
 
 // src/relay/proxy.ts
 import { execFile } from "node:child_process";
@@ -52476,7 +53152,7 @@ import { spawn as spawn5 } from "node:child_process";
 import { existsSync as existsSync10 } from "node:fs";
 import net4 from "node:net";
 import os7 from "node:os";
-import path44 from "node:path";
+import path45 from "node:path";
 function probePort(port, timeoutMs = 700) {
   return new Promise((resolve) => {
     const socket = net4.connect({ host: "127.0.0.1", port });
@@ -52500,7 +53176,7 @@ function createSshUpstream(options = {}) {
   const port = options.port ?? 17890;
   const host = options.host ?? "43.155.215.3";
   const user = options.user ?? "ubuntu";
-  const keyPath = options.keyPath ?? path44.join(os7.homedir(), ".ssh", "dsh_seoul");
+  const keyPath = options.keyPath ?? path45.join(os7.homedir(), ".ssh", "dsh_seoul");
   const defaultSsh = "C:\\Windows\\System32\\OpenSSH\\ssh.exe";
   const sshPath = options.sshPath ?? (existsSync10(defaultSsh) ? defaultSsh : "ssh");
   let child;
@@ -52601,7 +53277,7 @@ function createRelayService(deps) {
   const upstreamPort = deps.upstreamPort ?? 17890;
   const system = deps.systemProxy ?? createWindowsSystemProxy();
   const upstream = deps.upstream ?? createSshUpstream({ port: upstreamPort, log });
-  const backupFile = path45.join(dshHome, "storages", "dsh-remote-dafeiyu", "relay-system-proxy.json");
+  const backupFile = path46.join(dshHome, "storages", "dsh-remote-dafeiyu", "relay-system-proxy.json");
   let config2 = loadRelayConfig(dshHome);
   let proxy;
   let systemApplied = false;
@@ -52616,15 +53292,15 @@ function createRelayService(deps) {
   };
   const readBackup = () => {
     try {
-      const raw = JSON.parse(readFileSync16(backupFile, "utf8"));
+      const raw = JSON.parse(readFileSync17(backupFile, "utf8"));
       if (raw.previous && typeof raw.pacBase === "string") return { previous: raw.previous, pacBase: raw.pacBase };
     } catch {
     }
     return void 0;
   };
   const writeBackup = (backup) => {
-    mkdirSync16(path45.dirname(backupFile), { recursive: true });
-    writeFileSync12(backupFile, JSON.stringify(backup, null, 2) + "\n", "utf8");
+    mkdirSync17(path46.dirname(backupFile), { recursive: true });
+    writeFileSync13(backupFile, JSON.stringify(backup, null, 2) + "\n", "utf8");
   };
   const clearBackup = () => {
     try {
@@ -52868,9 +53544,9 @@ function startRelay(ctx, input2) {
 }
 
 // src/wechatide-probe/guide.ts
-import { existsSync as existsSync12, readFileSync as readFileSync17 } from "node:fs";
-import path46 from "node:path";
-var WECHATIDE_PROBE_GUIDE_RELATIVE = path46.join("assets", "wechatide-probe", "\u7528\u6CD5.md");
+import { existsSync as existsSync12, readFileSync as readFileSync18 } from "node:fs";
+import path47 from "node:path";
+var WECHATIDE_PROBE_GUIDE_RELATIVE = path47.join("assets", "wechatide-probe", "\u7528\u6CD5.md");
 var WECHATIDE_PROBE_GUIDE_FALLBACK = [
   "# wechatide-probe\uFF08\u515C\u5E95\u8BF4\u660E\uFF09",
   "",
@@ -52884,9 +53560,9 @@ var WECHATIDE_PROBE_GUIDE_FALLBACK = [
 ].join("\n");
 function readWechatIdeGuideBody(assetsRoot) {
   try {
-    const file2 = path46.join(assetsRoot, WECHATIDE_PROBE_GUIDE_RELATIVE);
+    const file2 = path47.join(assetsRoot, WECHATIDE_PROBE_GUIDE_RELATIVE);
     if (existsSync12(file2)) {
-      const text2 = readFileSync17(file2, "utf8");
+      const text2 = readFileSync18(file2, "utf8");
       if (text2.trim() !== "") return text2;
     }
   } catch {
@@ -53369,16 +54045,16 @@ function createWechatIdePort(options = {}) {
 }
 
 // src/relayhost/start.ts
-import { mkdirSync as mkdirSync18, readFileSync as readFileSync19, writeFileSync as writeFileSync14 } from "node:fs";
+import { mkdirSync as mkdirSync19, readFileSync as readFileSync20, writeFileSync as writeFileSync15 } from "node:fs";
 import os9 from "node:os";
-import path48 from "node:path";
+import path49 from "node:path";
 
 // src/relayhost/routes.ts
 var RELAYHOST_STATUS_ROUTE = "/api/dsh-remote-dafeiyu/relayhost/status";
 var RELAYHOST_DEPLOY_ROUTE = "/api/dsh-remote-dafeiyu/relayhost/deploy";
 var RELAYHOST_STOP_ROUTE = "/api/dsh-remote-dafeiyu/relayhost/stop";
 var MAX_RELAYHOST_BODY_BYTES = 4 * 1024;
-function json13(response, status, body) {
+function json14(response, status, body) {
   const payload = JSON.stringify(body);
   response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
   response.end(payload);
@@ -53434,20 +54110,20 @@ function relayhostStatusHandler(deps) {
     applyCors(request, response);
     if (preflight(request, response)) return;
     if (request.method !== "GET" && request.method !== "HEAD") {
-      json13(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET\uFF08\u90E8\u7F72\u8981 POST\uFF09" });
+      json14(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET\uFF08\u90E8\u7F72\u8981 POST\uFF09" });
       return;
     }
-    const denied4 = readDenied(request);
-    if (denied4 !== void 0) {
-      json13(response, 403, { ok: false, error: denied4 });
+    const denied5 = readDenied(request);
+    if (denied5 !== void 0) {
+      json14(response, 403, { ok: false, error: denied5 });
       return;
     }
     try {
-      json13(response, 200, answerWith(await deps.service.status()));
+      json14(response, 200, answerWith(await deps.service.status()));
     } catch (error62) {
       const message = chineseReason2(error62, "\u8BFB\u53D6\u672C\u673A\u4E2D\u7EE7\u72B6\u6001\u5931\u8D25");
       deps.log("\u8BFB\u53D6\u672C\u673A\u4E2D\u7EE7\u72B6\u6001\u5931\u8D25", { message });
-      json13(response, 500, { ok: false, message });
+      json14(response, 500, { ok: false, message });
     }
   };
 }
@@ -53456,25 +54132,25 @@ function relayhostDeployHandler(deps) {
     applyCors(request, response);
     if (preflight(request, response)) return;
     if (request.method !== "POST") {
-      json13(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST\uFF08\u770B\u72B6\u6001\u7528 GET /relayhost/status\uFF09" });
+      json14(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST\uFF08\u770B\u72B6\u6001\u7528 GET /relayhost/status\uFF09" });
       return;
     }
-    const denied4 = writeDenied(request);
-    if (denied4 !== void 0) {
-      deps.log("\u4E00\u952E\u90E8\u7F72\u88AB\u5B88\u536B\u62D2", { guard: denied4 });
-      json13(response, 403, { ok: false, error: denied4 });
+    const denied5 = writeDenied(request);
+    if (denied5 !== void 0) {
+      deps.log("\u4E00\u952E\u90E8\u7F72\u88AB\u5B88\u536B\u62D2", { guard: denied5 });
+      json14(response, 403, { ok: false, error: denied5 });
       return;
     }
     const body = await readJsonBody4(request);
     if (body === void 0 || body === null || typeof body !== "object" || Array.isArray(body)) {
-      json13(response, 400, { ok: false, message: "\u8BF7\u6C42\u4F53\u8981\u662F\u4E00\u4E2A JSON \u5BF9\u8C61\uFF08{ port?, token? }\uFF09" });
+      json14(response, 400, { ok: false, message: "\u8BF7\u6C42\u4F53\u8981\u662F\u4E00\u4E2A JSON \u5BF9\u8C61\uFF08{ port?, token? }\uFF09" });
       return;
     }
     const record2 = body;
     let port;
     if (record2.port !== void 0 && record2.port !== null) {
       if (typeof record2.port !== "number" || !Number.isInteger(record2.port) || record2.port < 1 || record2.port > 65535) {
-        json13(response, 400, { ok: false, message: "port \u8981\u662F 1~65535 \u7684\u6574\u6570" });
+        json14(response, 400, { ok: false, message: "port \u8981\u662F 1~65535 \u7684\u6574\u6570" });
         return;
       }
       port = record2.port;
@@ -53482,11 +54158,11 @@ function relayhostDeployHandler(deps) {
     let token;
     if (record2.token !== void 0 && record2.token !== null) {
       if (typeof record2.token !== "string") {
-        json13(response, 400, { ok: false, message: "token \u8981\u662F\u5B57\u7B26\u4E32" });
+        json14(response, 400, { ok: false, message: "token \u8981\u662F\u5B57\u7B26\u4E32" });
         return;
       }
       if (record2.token.trim().length > 256) {
-        json13(response, 400, { ok: false, message: "token \u592A\u957F\uFF1A\u6700\u591A 256 \u4E2A\u5B57\u7B26" });
+        json14(response, 400, { ok: false, message: "token \u592A\u957F\uFF1A\u6700\u591A 256 \u4E2A\u5B57\u7B26" });
         return;
       }
       token = record2.token.trim() === "" ? void 0 : record2.token.trim();
@@ -53503,11 +54179,11 @@ function relayhostDeployHandler(deps) {
       } catch {
         current = void 0;
       }
-      json13(response, 500, { ok: false, message, state: current?.state, status: current });
+      json14(response, 500, { ok: false, message, state: current?.state, status: current });
       return;
     }
     deps.log("\u672C\u673A\u4E2D\u7EE7\u4E00\u952E\u90E8\u7F72\u5B8C\u6210", { state: status.state, port: status.port });
-    json13(response, 200, answerWith(status));
+    json14(response, 200, answerWith(status));
   };
 }
 function relayhostStopHandler(deps) {
@@ -53515,23 +54191,23 @@ function relayhostStopHandler(deps) {
     applyCors(request, response);
     if (preflight(request, response)) return;
     if (request.method !== "POST") {
-      json13(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST" });
+      json14(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST" });
       return;
     }
-    const denied4 = writeDenied(request);
-    if (denied4 !== void 0) {
-      deps.log("\u505C\u6B62\u672C\u673A\u4E2D\u7EE7\u88AB\u5B88\u536B\u62D2", { guard: denied4 });
-      json13(response, 403, { ok: false, error: denied4 });
+    const denied5 = writeDenied(request);
+    if (denied5 !== void 0) {
+      deps.log("\u505C\u6B62\u672C\u673A\u4E2D\u7EE7\u88AB\u5B88\u536B\u62D2", { guard: denied5 });
+      json14(response, 403, { ok: false, error: denied5 });
       return;
     }
     try {
       const status = await deps.service.stop();
       deps.log("\u672C\u673A\u4E2D\u7EE7\u5DF2\u505C\u6B62", { state: status.state });
-      json13(response, 200, answerWith(status));
+      json14(response, 200, answerWith(status));
     } catch (error62) {
       const message = chineseReason2(error62, "\u505C\u6B62\u672C\u673A\u4E2D\u7EE7\u5931\u8D25");
       deps.log("\u505C\u6B62\u672C\u673A\u4E2D\u7EE7\u5931\u8D25", { message });
-      json13(response, 500, { ok: false, message });
+      json14(response, 500, { ok: false, message });
     }
   };
 }
@@ -53546,10 +54222,10 @@ function relayhostHandlers(deps) {
 // src/relayhost/service.ts
 import { createHash as createHash6, randomBytes as randomBytes5 } from "node:crypto";
 import { spawn as spawn7 } from "node:child_process";
-import { existsSync as existsSync13, mkdirSync as mkdirSync17, readFileSync as readFileSync18, renameSync as renameSync2, rmSync, statSync as statSync4, writeFileSync as writeFileSync13 } from "node:fs";
+import { existsSync as existsSync13, mkdirSync as mkdirSync18, readFileSync as readFileSync19, renameSync as renameSync2, rmSync, statSync as statSync4, writeFileSync as writeFileSync14 } from "node:fs";
 import { request as httpRequest } from "node:http";
 import os8 from "node:os";
-import path47 from "node:path";
+import path48 from "node:path";
 var RELAY_BUNDLE_VERSION = "0.5.4";
 var RELAY_BUNDLE_URL = "https://github.com/dsh-remote/relay/releases/download/v0.5.4/main.js";
 var RELAY_BUNDLE_SHA256 = "84111d39e7fdcc55dd77f3c4cc92c583897b2f1a260002cd91cd8e389a8addd1";
@@ -53724,7 +54400,7 @@ function createRelayHost(deps) {
   const version2 = (deps.bundle?.version ?? "").trim() || RELAY_BUNDLE_VERSION;
   const bundleUrl = (deps.bundle?.url ?? "").trim() || RELAY_BUNDLE_URL;
   const expectedSha = ((deps.bundle?.sha256 ?? "").trim() || RELAY_BUNDLE_SHA256).toLowerCase();
-  const bundleFile = path47.join(deps.dir, `relay-${version2}.mjs`);
+  const bundleFile = path48.join(deps.dir, `relay-${version2}.mjs`);
   const markerFile = bundleFile + RELAY_MARKER_SUFFIX;
   let child;
   let starting = false;
@@ -53767,7 +54443,7 @@ function createRelayHost(deps) {
   }
   function readMarker() {
     try {
-      const parsed = JSON.parse(readFileSync18(markerFile, "utf8"));
+      const parsed = JSON.parse(readFileSync19(markerFile, "utf8"));
       const sha = typeof parsed.sha256 === "string" ? parsed.sha256.trim().toLowerCase() : "";
       const size = numberOrUndefined(parsed.size);
       if (sha === "" || size === void 0) return void 0;
@@ -53783,14 +54459,14 @@ function createRelayHost(deps) {
       if (size === 0) return false;
       const marker = readMarker();
       if (marker !== void 0 && marker.sha256 === expectedSha && marker.size === size) return true;
-      return sha256Hex(readFileSync18(bundleFile)) === expectedSha;
+      return sha256Hex(readFileSync19(bundleFile)) === expectedSha;
     } catch {
       return false;
     }
   }
   function writeMarker(size) {
     try {
-      writeFileSync13(markerFile, `${JSON.stringify({ sha256: expectedSha, size }, null, 2)}
+      writeFileSync14(markerFile, `${JSON.stringify({ sha256: expectedSha, size }, null, 2)}
 `, { mode: 384 });
     } catch (error62) {
       log("\u4E2D\u7EE7\u5B89\u88C5\u6807\u8BB0\u5199\u4E0D\u8FDB\u53BB\uFF08\u4E0B\u6B21\u4F1A\u91CD\u7B97\u54C8\u5E0C\uFF09", { message: reasonText(error62) });
@@ -53799,7 +54475,7 @@ function createRelayHost(deps) {
   async function ensureBundle() {
     if (bundleInstalled()) return { downloaded: false };
     try {
-      mkdirSync17(deps.dir, { recursive: true });
+      mkdirSync18(deps.dir, { recursive: true });
     } catch (error62) {
       throw new Error("\u5EFA\u4E2D\u7EE7\u76EE\u5F55\u5931\u8D25\uFF1A" + reasonText(error62));
     }
@@ -53827,7 +54503,7 @@ function createRelayHost(deps) {
     }
     const tempFile = bundleFile + ".download";
     try {
-      writeFileSync13(tempFile, bytes);
+      writeFileSync14(tempFile, bytes);
       renameSync2(tempFile, bundleFile);
     } catch (error62) {
       try {
@@ -54004,11 +54680,11 @@ function pickLanAddress() {
 }
 function startRelayHost(ctx, input2) {
   const probe = {};
-  const dir = path48.join(input2.dshHome, "storages", "dsh-remote-dafeiyu", "relayhost");
-  const autostartFile = path48.join(dir, "autostart.json");
+  const dir = path49.join(input2.dshHome, "storages", "dsh-remote-dafeiyu", "relayhost");
+  const autostartFile = path49.join(dir, "autostart.json");
   const readAutostart = () => {
     try {
-      const parsed = JSON.parse(readFileSync19(autostartFile, "utf8"));
+      const parsed = JSON.parse(readFileSync20(autostartFile, "utf8"));
       return { enabled: parsed.enabled === true, ...typeof parsed.port === "number" ? { port: parsed.port } : {} };
     } catch {
       return { enabled: false };
@@ -54016,8 +54692,8 @@ function startRelayHost(ctx, input2) {
   };
   const writeAutostart = (value) => {
     try {
-      mkdirSync18(dir, { recursive: true });
-      writeFileSync14(autostartFile, JSON.stringify(value, null, 2) + "\n", "utf8");
+      mkdirSync19(dir, { recursive: true });
+      writeFileSync15(autostartFile, JSON.stringify(value, null, 2) + "\n", "utf8");
     } catch (error62) {
       input2.log("\u4E2D\u7EE7\u81EA\u542F\u5F00\u5173\u5199\u4E0D\u8FDB\u76D8\uFF08\u4E0B\u6B21\u542F\u52A8\u4F1A\u6309\u65E7\u503C\u8D70\uFF09", {
         message: String(error62?.message ?? error62).slice(0, 160)
@@ -54041,7 +54717,7 @@ function startRelayHost(ctx, input2) {
   }
   const routeDeps = { service, log: input2.log };
   const autostartHandler = async (request, response) => {
-    const json16 = (status, body2) => {
+    const json17 = (status, body2) => {
       const payload = JSON.stringify(body2);
       response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
       response.end(payload);
@@ -54049,20 +54725,20 @@ function startRelayHost(ctx, input2) {
     applyCors(request, response);
     if (preflight(request, response)) return;
     if (!hostIsLoopback(request.headers.host) || !originIsLoopbackOrAbsent(request.headers.origin)) {
-      json16(403, { ok: false, error: "host-not-loopback" });
+      json17(403, { ok: false, error: "host-not-loopback" });
       return;
     }
     if (request.method === "GET") {
-      json16(200, { ok: true, enabled: readAutostart().enabled });
+      json17(200, { ok: true, enabled: readAutostart().enabled });
       return;
     }
     if (request.method !== "POST") {
-      json16(405, { ok: false, error: "\u53EA\u652F\u6301 GET/POST" });
+      json17(405, { ok: false, error: "\u53EA\u652F\u6301 GET/POST" });
       return;
     }
-    const denied4 = rejectedBy(request);
-    if (denied4) {
-      json16(403, { ok: false, error: denied4 });
+    const denied5 = rejectedBy(request);
+    if (denied5) {
+      json17(403, { ok: false, error: denied5 });
       return;
     }
     const chunks = [];
@@ -54071,13 +54747,13 @@ function startRelayHost(ctx, input2) {
     try {
       body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
     } catch {
-      json16(400, { ok: false, error: "\u8BF7\u6C42\u4F53\u4E0D\u662F\u5408\u6CD5 JSON" });
+      json17(400, { ok: false, error: "\u8BF7\u6C42\u4F53\u4E0D\u662F\u5408\u6CD5 JSON" });
       return;
     }
     const enabled = body.enabled !== false;
     const saved = writeAutostart({ ...readAutostart(), enabled });
     input2.log("\u4E2D\u7EE7\u81EA\u542F\u5F00\u5173", { enabled: saved.enabled });
-    json16(200, { ok: true, enabled: saved.enabled });
+    json17(200, { ok: true, enabled: saved.enabled });
   };
   const disposers = [];
   const tryRoutes = (web2) => {
@@ -54165,18 +54841,18 @@ function startRelayHost(ctx, input2) {
 }
 
 // src/skills/install.ts
-import { cpSync, existsSync as existsSync14, mkdirSync as mkdirSync19, readFileSync as readFileSync20, readdirSync as readdirSync6, rmSync as rmSync2, statSync as statSync5, writeFileSync as writeFileSync15 } from "node:fs";
-import path49 from "node:path";
+import { cpSync, existsSync as existsSync14, mkdirSync as mkdirSync20, readFileSync as readFileSync21, readdirSync as readdirSync6, rmSync as rmSync2, statSync as statSync5, writeFileSync as writeFileSync16 } from "node:fs";
+import path50 from "node:path";
 import { fileURLToPath } from "node:url";
 var SKILL_VERSION_FILE = ".dafeiyu-skill-version";
 function packageRoot() {
   try {
-    let candidate = path49.dirname(fileURLToPath(import.meta.url));
+    let candidate = path50.dirname(fileURLToPath(import.meta.url));
     for (let depth = 0; depth < 5; depth += 1) {
-      if (existsSync14(path49.join(candidate, "package.json")) && existsSync14(path49.join(candidate, "assets", "skills"))) {
+      if (existsSync14(path50.join(candidate, "package.json")) && existsSync14(path50.join(candidate, "assets", "skills"))) {
         return candidate;
       }
-      const parent = path49.dirname(candidate);
+      const parent = path50.dirname(candidate);
       if (parent === candidate) break;
       candidate = parent;
     }
@@ -54186,7 +54862,7 @@ function packageRoot() {
 }
 function packageVersion() {
   try {
-    const raw = readFileSync20(path49.join(packageRoot(), "package.json"), "utf8");
+    const raw = readFileSync21(path50.join(packageRoot(), "package.json"), "utf8");
     const parsed = JSON.parse(raw);
     return typeof parsed.version === "string" ? parsed.version : "unknown";
   } catch {
@@ -54197,7 +54873,7 @@ function fingerprint(dir) {
   const walk2 = (base, rel) => {
     let entries;
     try {
-      entries = readdirSync6(path49.join(base, rel), { withFileTypes: true });
+      entries = readdirSync6(path50.join(base, rel), { withFileTypes: true });
     } catch {
       return [];
     }
@@ -54207,7 +54883,7 @@ function fingerprint(dir) {
       if (entry.isDirectory()) out.push(...walk2(base, childRel));
       else {
         try {
-          out.push(`${childRel}:${statSync5(path49.join(base, childRel)).size}`);
+          out.push(`${childRel}:${statSync5(path50.join(base, childRel)).size}`);
         } catch {
           out.push(`${childRel}:?`);
         }
@@ -54220,21 +54896,21 @@ function fingerprint(dir) {
 function installBundledSkills(deps) {
   let entries;
   try {
-    entries = readdirSync6(deps.assetsRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => ({ name: entry.name, dir: path49.join(deps.assetsRoot, entry.name) })).filter((entry) => existsSync14(path49.join(entry.dir, "SKILL.md")));
+    entries = readdirSync6(deps.assetsRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => ({ name: entry.name, dir: path50.join(deps.assetsRoot, entry.name) })).filter((entry) => existsSync14(path50.join(entry.dir, "SKILL.md")));
   } catch (error62) {
     return { ok: false, installed: [], reason: `missing-asset: ${String(error62?.message ?? error62)}` };
   }
   if (entries.length === 0) return { ok: false, installed: [], reason: `no-skill-under: ${deps.assetsRoot}` };
   const installed = [];
   for (const entry of entries) {
-    const target = path49.join(deps.dshHome, "skills", entry.name);
-    const stamp = path49.join(target, SKILL_VERSION_FILE);
+    const target = path50.join(deps.dshHome, "skills", entry.name);
+    const stamp = path50.join(target, SKILL_VERSION_FILE);
     try {
       if (existsSync14(stamp) && fingerprint(entry.dir) === fingerprint(target)) continue;
-      mkdirSync19(path49.dirname(target), { recursive: true });
+      mkdirSync20(path50.dirname(target), { recursive: true });
       if (existsSync14(target)) rmSync2(target, { recursive: true, force: true });
       cpSync(entry.dir, target, { recursive: true });
-      writeFileSync15(stamp, `${deps.version}
+      writeFileSync16(stamp, `${deps.version}
 `, "utf8");
       installed.push(entry.name);
     } catch (error62) {
@@ -54252,7 +54928,7 @@ function installPackagedSkills(deps) {
   try {
     return installBundledSkills({
       dshHome: deps.dshHome,
-      assetsRoot: path49.join(packageRoot(), "assets", "skills"),
+      assetsRoot: path50.join(packageRoot(), "assets", "skills"),
       version: packageVersion(),
       log: deps.log
     });
@@ -54263,8 +54939,8 @@ function installPackagedSkills(deps) {
 
 // src/extensions/service.ts
 import { spawn as spawn8 } from "node:child_process";
-import { existsSync as existsSync15, readFileSync as readFileSync21, renameSync as renameSync3, unlinkSync as unlinkSync4, writeFileSync as writeFileSync16 } from "node:fs";
-import path50 from "node:path";
+import { existsSync as existsSync15, readFileSync as readFileSync22, renameSync as renameSync3, unlinkSync as unlinkSync4, writeFileSync as writeFileSync17 } from "node:fs";
+import path51 from "node:path";
 
 // src/extensions/registry.ts
 var EXTENSIONS = [
@@ -54444,13 +55120,13 @@ function isExtensionAction(value) {
 var nodeFs = {
   existsSync: (file2) => existsSync15(file2),
   // 包一层而不是直接传引用：node 的 readFileSync 是重载，直接传会被 TS 判成 Buffer 那个签名。
-  readFileSync: (file2, encoding) => readFileSync21(file2, encoding),
-  writeFileSync: (file2, data, encoding) => writeFileSync16(file2, data, encoding),
+  readFileSync: (file2, encoding) => readFileSync22(file2, encoding),
+  writeFileSync: (file2, data, encoding) => writeFileSync17(file2, data, encoding),
   renameSync: (from, to) => renameSync3(from, to),
   unlinkSync: (file2) => unlinkSync4(file2)
 };
 function profilePackageFile(profileDir) {
-  return path50.join(profileDir, "package.json");
+  return path51.join(profileDir, "package.json");
 }
 function asRecord7(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
@@ -54483,7 +55159,7 @@ function dependenciesOf(doc) {
   return asRecord7(doc.dependencies);
 }
 function installedPackageFile(profileDir, packageName) {
-  return path50.join(profileDir, "node_modules", ...packageName.split("/"), "package.json");
+  return path51.join(profileDir, "node_modules", ...packageName.split("/"), "package.json");
 }
 function readInstalledVersion(profileDir, spec, fs12) {
   const file2 = installedPackageFile(profileDir, spec.packageName);
@@ -54661,7 +55337,7 @@ function pnpmInstallArgs(pnpmScript) {
 }
 function resolveRuntimeDir(env = process.env, options = {}) {
   const exists = options.exists ?? existsSync15;
-  const hasPnpm = (dir) => exists(path50.join(dir, "dependencies", "pnpm", "bin", "pnpm.mjs"));
+  const hasPnpm = (dir) => exists(path51.join(dir, "dependencies", "pnpm", "bin", "pnpm.mjs"));
   const candidates = [];
   const explicit = (env.DSH_RUNTIME_DIR ?? "").trim();
   if (explicit !== "") candidates.push(explicit);
@@ -54669,17 +55345,17 @@ function resolveRuntimeDir(env = process.env, options = {}) {
   if (installDir !== "") {
     let current = installDir;
     for (let depth = 0; depth < 8; depth += 1) {
-      const parent = path50.dirname(current);
+      const parent = path51.dirname(current);
       if (parent === current) break;
       current = parent;
-      if (path50.basename(current).toLowerCase() === "resources") {
-        candidates.push(path50.join(current, "runtime", "primary-runtime"), path50.join(current, "runtime"));
+      if (path51.basename(current).toLowerCase() === "resources") {
+        candidates.push(path51.join(current, "runtime", "primary-runtime"), path51.join(current, "runtime"));
         break;
       }
     }
   }
   const resources = (options.resourcesPath ?? process.resourcesPath ?? "").trim();
-  if (resources !== "") candidates.push(path50.join(resources, "runtime", "primary-runtime"), path50.join(resources, "runtime"));
+  if (resources !== "") candidates.push(path51.join(resources, "runtime", "primary-runtime"), path51.join(resources, "runtime"));
   for (const dir of candidates) if (hasPnpm(dir)) return dir;
   return void 0;
 }
@@ -54697,8 +55373,8 @@ function runPnpmInstall(input2) {
   if (runtimeDir === void 0) {
     return Promise.resolve({ ok: false, message: "\u627E\u4E0D\u5230\u5BBF\u4E3B\u81EA\u5E26\u7684 pnpm\uFF08\u8FD0\u884C\u65F6\u76EE\u5F55\u672A\u5B9A\u4F4D\uFF09\uFF0C\u6CA1\u6CD5\u5B89\u88C5\uFF1B\u8BF7\u7528\u684C\u9762\u7248\u5B89\u88C5\u5668\u91CD\u88C5\u540E\u518D\u8BD5" });
   }
-  const pnpmScript = path50.join(runtimeDir, "dependencies", "pnpm", "bin", "pnpm.mjs");
-  const nodeExe = path50.join(runtimeDir, "dependencies", "node", "bin", process.platform === "win32" ? "node.exe" : "node");
+  const pnpmScript = path51.join(runtimeDir, "dependencies", "pnpm", "bin", "pnpm.mjs");
+  const nodeExe = path51.join(runtimeDir, "dependencies", "node", "bin", process.platform === "win32" ? "node.exe" : "node");
   const useBundledNode = existsSync15(nodeExe);
   const command = useBundledNode ? nodeExe : process.execPath;
   const env = useBundledNode ? { ...process.env } : { ...process.env, ELECTRON_RUN_AS_NODE: "1" };
@@ -54838,14 +55514,14 @@ function resolveProfileDir2(env = process.env, dshHome) {
   const explicit = (env.DSH_PROFILE_DIR ?? "").trim();
   if (explicit !== "") return explicit;
   const profile = (env.DSH_PROFILE ?? "").trim() || "desktop";
-  return path50.join(dshHome, "profiles", profile);
+  return path51.join(dshHome, "profiles", profile);
 }
 
 // src/extensions/routes.ts
 var EXTENSIONS_ROUTE = "/api/dsh-remote-control/extensions";
 var EXTENSIONS_ACTION_ROUTE = "/api/dsh-remote-control/extensions/action";
 var COMPAT_ROUTE = "/api/dsh-remote-dafeiyu/compat";
-function json14(response, status, body) {
+function json15(response, status, body) {
   const payload = JSON.stringify(body);
   response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
   response.end(payload);
@@ -54859,7 +55535,7 @@ var GUARD_MESSAGE = {
   "host-not-loopback": "\u53EA\u63A5\u53D7\u672C\u673A\u56DE\u73AF\u8BF7\u6C42",
   "origin-not-trusted": "\u8BF7\u6C42\u6765\u6E90\u4E0D\u53EF\u4FE1\uFF08\u53EA\u8BA4\u5BBF\u4E3B\u81EA\u5DF1\uFF09"
 };
-function readBody8(request) {
+function readBody9(request) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
@@ -54880,22 +55556,22 @@ function extensionsListHandler(deps) {
   return (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied4 = rejected6(request);
-    if (denied4 !== void 0) {
-      deps.log("\u6269\u5C55\u5217\u8868\u8BF7\u6C42\u88AB\u5B88\u536B\u62D2", { guard: denied4 });
-      json14(response, 403, { ok: false, error: denied4, message: GUARD_MESSAGE[denied4] ?? "\u8BF7\u6C42\u4E0D\u53EF\u4FE1" });
+    const denied5 = rejected6(request);
+    if (denied5 !== void 0) {
+      deps.log("\u6269\u5C55\u5217\u8868\u8BF7\u6C42\u88AB\u5B88\u536B\u62D2", { guard: denied5 });
+      json15(response, 403, { ok: false, error: denied5, message: GUARD_MESSAGE[denied5] ?? "\u8BF7\u6C42\u4E0D\u53EF\u4FE1" });
       return;
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
-      json14(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET" });
+      json15(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET" });
       return;
     }
     try {
-      json14(response, 200, { ok: true, extensions: deps.list() });
+      json15(response, 200, { ok: true, extensions: deps.list() });
     } catch (error62) {
       const message = String(error62?.message ?? error62).slice(0, 200);
       deps.log("\u6269\u5C55\u5217\u8868\u8BFB\u4E0D\u51FA\u6765", { message });
-      json14(response, 500, { ok: false, message: `\u8BFB\u4E0D\u51FA\u6765\uFF1A${message}`, extensions: [] });
+      json15(response, 500, { ok: false, message: `\u8BFB\u4E0D\u51FA\u6765\uFF1A${message}`, extensions: [] });
     }
   };
 }
@@ -54903,21 +55579,21 @@ function compatHandler(deps) {
   return (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied4 = rejected6(request);
-    if (denied4 !== void 0) {
-      json14(response, 403, { ok: false, error: denied4, message: GUARD_MESSAGE[denied4] ?? "\u8BF7\u6C42\u4E0D\u53EF\u4FE1" });
+    const denied5 = rejected6(request);
+    if (denied5 !== void 0) {
+      json15(response, 403, { ok: false, error: denied5, message: GUARD_MESSAGE[denied5] ?? "\u8BF7\u6C42\u4E0D\u53EF\u4FE1" });
       return;
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
-      json14(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET" });
+      json15(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 GET" });
       return;
     }
     try {
-      json14(response, 200, { ok: true, ...deps.report() });
+      json15(response, 200, { ok: true, ...deps.report() });
     } catch (error62) {
       const message = String(error62?.message ?? error62).slice(0, 200);
       deps.log("\u517C\u5BB9\u62A5\u544A\u7B97\u4E0D\u51FA\u6765", { message });
-      json14(response, 200, { ok: true, packages: [], blockedRooms: [], warnRooms: [], message });
+      json15(response, 200, { ok: true, packages: [], blockedRooms: [], warnRooms: [], message });
     }
   };
 }
@@ -54925,30 +55601,30 @@ function extensionsActionHandler(deps) {
   return async (request, response) => {
     applyCors(request, response);
     if (preflight(request, response)) return;
-    const denied4 = rejected6(request);
-    if (denied4 !== void 0) {
-      deps.log("\u6269\u5C55\u52A8\u4F5C\u8BF7\u6C42\u88AB\u5B88\u536B\u62D2", { guard: denied4 });
-      json14(response, 403, { ok: false, error: denied4, message: GUARD_MESSAGE[denied4] ?? "\u8BF7\u6C42\u4E0D\u53EF\u4FE1" });
+    const denied5 = rejected6(request);
+    if (denied5 !== void 0) {
+      deps.log("\u6269\u5C55\u52A8\u4F5C\u8BF7\u6C42\u88AB\u5B88\u536B\u62D2", { guard: denied5 });
+      json15(response, 403, { ok: false, error: denied5, message: GUARD_MESSAGE[denied5] ?? "\u8BF7\u6C42\u4E0D\u53EF\u4FE1" });
       return;
     }
     if (request.method !== "POST") {
-      json14(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST" });
+      json15(response, 405, { ok: false, message: "\u8FD9\u8FB9\u53EA\u652F\u6301 POST" });
       return;
     }
     if (String(request.headers["x-drc-pair"] ?? "") === "") {
-      json14(response, 403, { ok: false, error: "missing x-drc-pair", message: "\u7F3A\u5C11 x-drc-pair \u5934\uFF08\u53EA\u6709\u672C\u673A\u9875\u9762\u80FD\u6539\u6269\u5C55\uFF09" });
+      json15(response, 403, { ok: false, error: "missing x-drc-pair", message: "\u7F3A\u5C11 x-drc-pair \u5934\uFF08\u53EA\u6709\u672C\u673A\u9875\u9762\u80FD\u6539\u6269\u5C55\uFF09" });
       return;
     }
     let body;
     try {
-      const text2 = await readBody8(request);
+      const text2 = await readBody9(request);
       const parsed = JSON.parse(text2 === "" ? "{}" : text2);
       if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("\u8BF7\u6C42\u4F53\u4E0D\u662F JSON \u5BF9\u8C61");
       body = parsed;
     } catch (error62) {
       const message = String(error62?.message ?? error62).slice(0, 160);
       deps.log("\u6269\u5C55\u52A8\u4F5C\u7684\u8BF7\u6C42\u4F53\u8BFB\u4E0D\u51FA\u6765", { message });
-      json14(response, 400, { ok: false, message: `\u8BF7\u6C42\u4F53\u4E0D\u5BF9\uFF1A${message}` });
+      json15(response, 400, { ok: false, message: `\u8BF7\u6C42\u4F53\u4E0D\u5BF9\uFF1A${message}` });
       return;
     }
     const id = typeof body.id === "string" ? body.id : "";
@@ -54966,7 +55642,7 @@ function extensionsActionHandler(deps) {
     } catch (error62) {
       deps.log("\u6269\u5C55\u52A8\u4F5C\u540E\u5217\u8868\u5237\u65B0\u5931\u8D25", { message: String(error62?.message ?? error62).slice(0, 160) });
     }
-    json14(response, 200, {
+    json15(response, 200, {
       ok: result2.ok === true,
       changed: result2.changed === true,
       needsRestart: result2.needsRestart === true,
@@ -55110,7 +55786,7 @@ function startExtensions(ctx, deps) {
 
 // src/memory/routes.ts
 var MEMORY_ROUTE = "/api/dsh-remote-dafeiyu/memory";
-function json15(response, status, body) {
+function json16(response, status, body) {
   const payload = JSON.stringify(body);
   response.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) });
   response.end(payload);
@@ -55120,7 +55796,7 @@ function rejected7(request) {
   if (!originIsLoopbackOrAbsent(request.headers.origin)) return "origin-not-trusted";
   return void 0;
 }
-function readBody9(request) {
+function readBody10(request) {
   return new Promise((resolve) => {
     const chunks = [];
     let size = 0;
@@ -55154,39 +55830,39 @@ function personaOf(request) {
 }
 function memoryHandler(deps) {
   return async (request, response) => {
-    const denied4 = rejected7(request);
-    if (denied4) {
-      json15(response, 403, { ok: false, error: denied4 });
+    const denied5 = rejected7(request);
+    if (denied5) {
+      json16(response, 403, { ok: false, error: denied5 });
       return;
     }
     if (request.method === "GET" || request.method === "HEAD") {
       const persona2 = personaOf(request);
       if (persona2 === "") {
-        json15(response, 400, { ok: false, error: "\u7F3A\u5C11 persona \u53C2\u6570" });
+        json16(response, 400, { ok: false, error: "\u7F3A\u5C11 persona \u53C2\u6570" });
         return;
       }
-      json15(response, 200, { ok: true, persona: persona2, entries: deps.service.list(persona2) });
+      json16(response, 200, { ok: true, persona: persona2, entries: deps.service.list(persona2) });
       return;
     }
     if (request.method !== "POST") {
-      json15(response, 405, { ok: false, error: "\u53EA\u652F\u6301 GET / POST" });
+      json16(response, 405, { ok: false, error: "\u53EA\u652F\u6301 GET / POST" });
       return;
     }
-    const body = await readBody9(request);
+    const body = await readBody10(request);
     if (!body.ok) {
-      json15(response, body.status, { ok: false, error: body.error });
+      json16(response, body.status, { ok: false, error: body.error });
       return;
     }
     let parsed;
     try {
       parsed = body.text === "" ? {} : JSON.parse(body.text);
     } catch {
-      json15(response, 400, { ok: false, error: "\u8BF7\u6C42\u4F53\u4E0D\u662F\u5408\u6CD5 JSON" });
+      json16(response, 400, { ok: false, error: "\u8BF7\u6C42\u4F53\u4E0D\u662F\u5408\u6CD5 JSON" });
       return;
     }
     const persona = typeof parsed.persona === "string" ? parsed.persona.trim() : "";
     if (persona === "") {
-      json15(response, 400, { ok: false, error: "\u7F3A\u5C11 persona" });
+      json16(response, 400, { ok: false, error: "\u7F3A\u5C11 persona" });
       return;
     }
     const action = typeof parsed.action === "string" ? parsed.action : "add";
@@ -55194,39 +55870,39 @@ function memoryHandler(deps) {
       const text2 = typeof parsed.text === "string" ? parsed.text : "";
       const result2 = deps.service.add(persona, text2, { importance: parsed.importance, source: "manual" });
       if (!result2.ok) {
-        json15(response, 400, { ok: false, error: result2.error });
+        json16(response, 400, { ok: false, error: result2.error });
         return;
       }
-      json15(response, 200, { ok: true, entries: deps.service.list(persona) });
+      json16(response, 200, { ok: true, entries: deps.service.list(persona) });
       return;
     }
     if (action === "remove") {
       const id = typeof parsed.id === "string" ? parsed.id : "";
       if (id === "" || !deps.service.remove(persona, id)) {
-        json15(response, 400, { ok: false, error: "\u6CA1\u6709\u8FD9\u6761\u8BB0\u5FC6" });
+        json16(response, 400, { ok: false, error: "\u6CA1\u6709\u8FD9\u6761\u8BB0\u5FC6" });
         return;
       }
-      json15(response, 200, { ok: true, entries: deps.service.list(persona) });
+      json16(response, 200, { ok: true, entries: deps.service.list(persona) });
       return;
     }
     if (action === "update") {
       const id = typeof parsed.id === "string" ? parsed.id : "";
       if (id === "" || !deps.service.update(persona, id, { text: parsed.text, importance: parsed.importance })) {
-        json15(response, 400, { ok: false, error: "\u6CA1\u6709\u8FD9\u6761\u8BB0\u5FC6" });
+        json16(response, 400, { ok: false, error: "\u6CA1\u6709\u8FD9\u6761\u8BB0\u5FC6" });
         return;
       }
-      json15(response, 200, { ok: true, entries: deps.service.list(persona) });
+      json16(response, 200, { ok: true, entries: deps.service.list(persona) });
       return;
     }
     if (action === "clear") {
       if (!deps.service.clear(persona)) {
-        json15(response, 500, { ok: false, error: "\u6E05\u7A7A\u5931\u8D25" });
+        json16(response, 500, { ok: false, error: "\u6E05\u7A7A\u5931\u8D25" });
         return;
       }
-      json15(response, 200, { ok: true, entries: [] });
+      json16(response, 200, { ok: true, entries: [] });
       return;
     }
-    json15(response, 400, { ok: false, error: `\u672A\u77E5\u52A8\u4F5C\uFF1A${action}` });
+    json16(response, 400, { ok: false, error: `\u672A\u77E5\u52A8\u4F5C\uFF1A${action}` });
   };
 }
 function registerMemoryRoutes(webServer, deps) {
@@ -55550,12 +56226,12 @@ function startMemory(ctx, deps) {
 }
 
 // src/backup/service.ts
-import { existsSync as existsSync18, mkdirSync as mkdirSync21, readdirSync as readdirSync8, readFileSync as readFileSync24, renameSync as renameSync4, rmSync as rmSync4, statSync as statSync7, writeFileSync as writeFileSync18 } from "node:fs";
-import path53 from "node:path";
+import { existsSync as existsSync18, mkdirSync as mkdirSync22, readdirSync as readdirSync8, readFileSync as readFileSync25, renameSync as renameSync4, rmSync as rmSync4, statSync as statSync7, writeFileSync as writeFileSync19 } from "node:fs";
+import path54 from "node:path";
 
 // src/backup/config.ts
-import { existsSync as existsSync16, readFileSync as readFileSync22 } from "node:fs";
-import path51 from "node:path";
+import { existsSync as existsSync16, readFileSync as readFileSync23 } from "node:fs";
+import path52 from "node:path";
 var DEFAULT_BACKUP_CONFIG = {
   enabled: false,
   repoUrl: "",
@@ -55567,23 +56243,23 @@ var DEFAULT_BACKUP_CONFIG = {
   restoreBackupSuffix: "before-restore"
 };
 function backupDir(dshHome) {
-  return path51.join(dshHome, "dsh-backup-git");
+  return path52.join(dshHome, "dsh-backup-git");
 }
 function configFile(dshHome) {
-  return path51.join(backupDir(dshHome), "config.json");
+  return path52.join(backupDir(dshHome), "config.json");
 }
 function credentialFile(dshHome) {
-  return path51.join(backupDir(dshHome), "credential.json");
+  return path52.join(backupDir(dshHome), "credential.json");
 }
 function statusFile(dshHome) {
-  return path51.join(backupDir(dshHome), "status.json");
+  return path52.join(backupDir(dshHome), "status.json");
 }
 function cosStatusFile(dshHome) {
-  return path51.join(dshHome, "cos-backup", "status.json");
+  return path52.join(dshHome, "cos-backup", "status.json");
 }
 function readCosStatus(dshHome) {
   try {
-    const text2 = readFileSync22(cosStatusFile(dshHome), "utf8");
+    const text2 = readFileSync23(cosStatusFile(dshHome), "utf8");
     const parsed = JSON.parse(text2);
     if (parsed === null || typeof parsed !== "object") return void 0;
     return parsed;
@@ -55592,14 +56268,14 @@ function readCosStatus(dshHome) {
   }
 }
 function workDir(dshHome) {
-  return path51.join(backupDir(dshHome), "work");
+  return path52.join(backupDir(dshHome), "work");
 }
 function readBackupConfig(dshHome) {
   const file2 = configFile(dshHome);
   if (!existsSync16(file2)) return { config: { ...DEFAULT_BACKUP_CONFIG } };
   let parsed;
   try {
-    parsed = JSON.parse(readFileSync22(file2, "utf8"));
+    parsed = JSON.parse(readFileSync23(file2, "utf8"));
   } catch (error62) {
     return {
       config: { ...DEFAULT_BACKUP_CONFIG },
@@ -55714,7 +56390,7 @@ function readToken(dshHome) {
   const file2 = credentialFile(dshHome);
   if (!existsSync16(file2)) return "";
   try {
-    const parsed = JSON.parse(readFileSync22(file2, "utf8"));
+    const parsed = JSON.parse(readFileSync23(file2, "utf8"));
     return typeof parsed.token === "string" ? parsed.token.trim() : "";
   } catch {
     return "";
@@ -55826,19 +56502,19 @@ function runGitAsync(args, options) {
 
 // src/backup/pack.ts
 import { createHash as createHash7 } from "node:crypto";
-import { existsSync as existsSync17, readdirSync as readdirSync7, readFileSync as readFileSync23, statSync as statSync6 } from "node:fs";
+import { existsSync as existsSync17, readdirSync as readdirSync7, readFileSync as readFileSync24, statSync as statSync6 } from "node:fs";
 import { chmod, copyFile, mkdir, readFile, readdir, rename, rm, stat as stat2, writeFile } from "node:fs/promises";
 import { hostname as hostname3 } from "node:os";
-import path52 from "node:path";
+import path53 from "node:path";
 function scanSessions(sessionsRoot) {
   const entries = [];
   for (const slug of safeDirs(sessionsRoot)) {
-    const slugDir = path52.join(sessionsRoot, slug);
+    const slugDir = path53.join(sessionsRoot, slug);
     for (const dirName of safeDirs(slugDir)) {
-      const sessionDir = path52.join(slugDir, dirName);
+      const sessionDir = path53.join(slugDir, dirName);
       for (const fileName of safeFiles(sessionDir)) {
         if (!isSessionFile(fileName)) continue;
-        const file2 = path52.join(sessionDir, fileName);
+        const file2 = path53.join(sessionDir, fileName);
         let stat3;
         try {
           stat3 = statSync6(file2);
@@ -55850,7 +56526,7 @@ function scanSessions(sessionsRoot) {
           dirName,
           fileName,
           file: file2,
-          relPath: path52.posix.join(slug, dirName, fileName),
+          relPath: path53.posix.join(slug, dirName, fileName),
           mtimeMs: stat3.mtimeMs,
           size: stat3.size
         });
@@ -55899,11 +56575,11 @@ function classify(input2) {
   return { hot: [...hot, ...revived], cooling, resting, revived };
 }
 async function buildHotTree(input2) {
-  const staging = path52.join(input2.stagingDir, "latest");
+  const staging = path53.join(input2.stagingDir, "latest");
   await resetDir(staging);
   const sessionList = [];
   for (const entry of input2.hot) {
-    const target = path52.join(staging, "sessions", entry.relPath);
+    const target = path53.join(staging, "sessions", entry.relPath);
     await copyFileFresh(entry.file, target);
     sessionList.push({
       key: sessionKey2(entry),
@@ -55912,20 +56588,20 @@ async function buildHotTree(input2) {
       sha256: await sha256Of(entry.file)
     });
   }
-  const storages = await copyFlat(input2.storagesDir, path52.join(staging, "storages"));
+  const storages = await copyFlat(input2.storagesDir, path53.join(staging, "storages"));
   const profiles = [];
   if (input2.profileDir !== "") {
-    const target = path52.join(staging, "profiles", path52.basename(input2.profileDir));
+    const target = path53.join(staging, "profiles", path53.basename(input2.profileDir));
     for (const name2 of ["package.json", "cordis.patch.yml", "cordis.yml", "pnpm-workspace.yaml"]) {
-      const source = path52.join(input2.profileDir, name2);
+      const source = path53.join(input2.profileDir, name2);
       if (!existsSync17(source)) continue;
-      await copyFileFresh(source, path52.join(target, name2));
+      await copyFileFresh(source, path53.join(target, name2));
       profiles.push(name2);
     }
   }
   let attachments = null;
   if (input2.includeAttachments) {
-    const counted = await copyTree(input2.attachmentsDir, path52.join(staging, "attachments"));
+    const counted = await copyTree(input2.attachmentsDir, path53.join(staging, "attachments"));
     if (counted.count > 0) attachments = counted;
   }
   const newestMtime = input2.hot.reduce((max, entry) => Math.max(max, entry.mtimeMs), 0);
@@ -55941,17 +56617,17 @@ async function buildHotTree(input2) {
     profiles,
     attachments
   };
-  await writeFile(path52.join(staging, "MANIFEST.json"), `${JSON.stringify(manifest, null, 2)}
+  await writeFile(path53.join(staging, "MANIFEST.json"), `${JSON.stringify(manifest, null, 2)}
 `, "utf8");
   return manifest;
 }
 async function buildArchiveTree(stagingDir, cooling) {
-  const root = path52.join(stagingDir, "archive");
+  const root = path53.join(stagingDir, "archive");
   let written = 0;
   let bytes = 0;
   const keys = [];
   for (const entry of cooling) {
-    const target = path52.join(root, entry.relPath);
+    const target = path53.join(root, entry.relPath);
     if (existsSync17(target)) continue;
     await copyFileFresh(entry.file, target);
     written += 1;
@@ -55997,7 +56673,7 @@ async function stripReadOnly(dir) {
     return;
   }
   for (const entry of entries) {
-    const full = path52.join(dir, entry.name);
+    const full = path53.join(dir, entry.name);
     if (entry.isDirectory()) {
       await stripReadOnly(full);
       await chmod(full, 493).catch(() => void 0);
@@ -56008,7 +56684,7 @@ async function stripReadOnly(dir) {
   }
 }
 async function copyFileFresh(source, target) {
-  await mkdir(path52.dirname(target), { recursive: true });
+  await mkdir(path53.dirname(target), { recursive: true });
   if (existsSync17(target)) {
     await chmod(target, 420).catch(() => void 0);
     await rm(target, { force: true }).catch(() => void 0);
@@ -56021,7 +56697,7 @@ async function copyFlat(sourceDir, targetDir) {
   const names = [];
   for (const name2 of safeFiles(sourceDir)) {
     if (!/\.json$/.test(name2)) continue;
-    await copyFileFresh(path52.join(sourceDir, name2), path52.join(targetDir, name2));
+    await copyFileFresh(path53.join(sourceDir, name2), path53.join(targetDir, name2));
     names.push(name2);
   }
   return names;
@@ -56034,8 +56710,8 @@ async function copyTree(sourceDir, targetDir) {
 }
 async function walk(sourceDir, targetDir, total) {
   for (const entry of await readdir(sourceDir, { withFileTypes: true })) {
-    const source = path52.join(sourceDir, entry.name);
-    const target = path52.join(targetDir, entry.name);
+    const source = path53.join(sourceDir, entry.name);
+    const target = path53.join(targetDir, entry.name);
     if (entry.isDirectory()) {
       await walk(source, target, total);
       continue;
@@ -56070,11 +56746,11 @@ function findProfileDir(profilesRoot, packageNames) {
   if (!existsSync17(profilesRoot)) return "";
   let best = { dir: "", mtimeMs: 0 };
   for (const name2 of safeDirs(profilesRoot)) {
-    const dir = path52.join(profilesRoot, name2);
-    const manifest = path52.join(dir, "package.json");
+    const dir = path53.join(profilesRoot, name2);
+    const manifest = path53.join(dir, "package.json");
     if (!existsSync17(manifest)) continue;
     try {
-      const parsed = JSON.parse(readFileSync23(manifest, "utf8"));
+      const parsed = JSON.parse(readFileSync24(manifest, "utf8"));
       const bundles = Array.isArray(parsed.dsh?.profile?.bundles) ? parsed.dsh.profile.bundles : [];
       if (!bundles.some((entry) => typeof entry === "string" && packageNames.includes(entry))) continue;
       const mtimeMs = statSync6(manifest).mtimeMs;
@@ -56236,7 +56912,7 @@ var BackupService = class {
     this.status.running = true;
     try {
       const dirs = this.layout();
-      mkdirSync21(dirs.base, { recursive: true });
+      mkdirSync22(dirs.base, { recursive: true });
       const archiveRemote = await this.fetchBranch(dirs.archiveRepo, this.config.archiveBranch);
       const archivedKeys = archivedKeysFromLsTree(archiveRemote.stdout);
       const sessions = scanSessions(dirs.sessionsRoot);
@@ -56323,13 +56999,13 @@ var BackupService = class {
     return {
       base,
       work: workDir(this.deps.dshHome),
-      staging: path53.join(base, "staging"),
-      hotRepo: path53.join(workDir(this.deps.dshHome), "hot"),
-      archiveRepo: path53.join(workDir(this.deps.dshHome), "archive"),
-      sessionsRoot: path53.join(this.deps.dshHome, "sessions"),
-      storagesDir: path53.join(this.deps.dshHome, "storages"),
-      profilesRoot: path53.join(this.deps.dshHome, "profiles"),
-      attachmentsDir: path53.join(this.deps.dshHome, "attachments")
+      staging: path54.join(base, "staging"),
+      hotRepo: path54.join(workDir(this.deps.dshHome), "hot"),
+      archiveRepo: path54.join(workDir(this.deps.dshHome), "archive"),
+      sessionsRoot: path54.join(this.deps.dshHome, "sessions"),
+      storagesDir: path54.join(this.deps.dshHome, "storages"),
+      profilesRoot: path54.join(this.deps.dshHome, "profiles"),
+      attachmentsDir: path54.join(this.deps.dshHome, "attachments")
     };
   }
   /**
@@ -56351,8 +57027,8 @@ var BackupService = class {
     return runGitAsync(["ls-tree", "-r", "--name-only", "HEAD"], { cwd: repo, env: this.gitEnv() });
   }
   async prepareRepo(repo) {
-    mkdirSync21(repo, { recursive: true });
-    if (!existsSync18(path53.join(repo, ".git"))) {
+    mkdirSync22(repo, { recursive: true });
+    if (!existsSync18(path54.join(repo, ".git"))) {
       await runGitAsync(["init", "-q"], { cwd: repo, env: this.gitEnv() });
       await runGitAsync(["config", "user.name", "dsh-backup"], { cwd: repo, env: this.gitEnv() });
       await runGitAsync(["config", "user.email", "dsh-backup@localhost"], { cwd: repo, env: this.gitEnv() });
@@ -56372,7 +57048,7 @@ var BackupService = class {
     if (tracked.code !== 0) return { ok: false, reason: briefGitError(tracked), commit: "" };
     const keep = new Set(tracked.stdout.split("\n").map((line) => line.trim()).filter((line) => line !== ""));
     clearExceptGit(repo);
-    const source = path53.join(this.layout().staging, branch === this.config.latestBranch ? "latest" : "archive");
+    const source = path54.join(this.layout().staging, branch === this.config.latestBranch ? "latest" : "archive");
     if (!existsSync18(source)) return { ok: false, reason: "\u6682\u5B58\u76EE\u5F55\u662F\u7A7A\u7684\uFF08\u8FD9\u4E00\u6B65\u4E0D\u8BE5\u5931\u8D25\uFF09", commit: "" };
     await copyTree(source, repo);
     const added = await runGitAsync(["add", "-A"], { cwd: repo, env: this.gitEnv() });
@@ -56416,15 +57092,15 @@ var BackupService = class {
   }
   askpassScript() {
     const base = backupDir(this.deps.dshHome);
-    mkdirSync21(base, { recursive: true });
+    mkdirSync22(base, { recursive: true });
     if (process.platform === "win32") {
-      const file3 = path53.join(base, "askpass.cmd");
-      if (!existsSync18(file3)) writeFileSync18(file3, "@echo off\r\n<NUL set /p =%DSH_BACKUP_TOKEN%\r\n", "utf8");
+      const file3 = path54.join(base, "askpass.cmd");
+      if (!existsSync18(file3)) writeFileSync19(file3, "@echo off\r\n<NUL set /p =%DSH_BACKUP_TOKEN%\r\n", "utf8");
       return file3;
     }
-    const file2 = path53.join(base, "askpass.sh");
+    const file2 = path54.join(base, "askpass.sh");
     if (!existsSync18(file2)) {
-      writeFileSync18(file2, '#!/bin/sh\nprintf "%s" "$DSH_BACKUP_TOKEN"\n', { encoding: "utf8", mode: 448 });
+      writeFileSync19(file2, '#!/bin/sh\nprintf "%s" "$DSH_BACKUP_TOKEN"\n', { encoding: "utf8", mode: 448 });
     }
     return file2;
   }
@@ -56446,31 +57122,31 @@ var BackupService = class {
       await resetDir(staging);
       const latest = await this.fetchBranch(dirs.hotRepo, this.config.latestBranch);
       if (latest.code !== 0) return this.restoreDone(false, `\u62C9\u53D6\u5931\u8D25\uFF1A${briefGitError(latest)}`);
-      await copyTree(dirs.hotRepo, path53.join(staging, "latest"));
+      await copyTree(dirs.hotRepo, path54.join(staging, "latest"));
       const archiveRepoDir = dirs.archiveRepo;
       const archive = await this.fetchBranch(archiveRepoDir, this.config.archiveBranch);
       let archivedSessions = 0;
       if (archive.code === 0 && archive.stdout.trim() !== "") {
-        await copyTree(archiveRepoDir, path53.join(staging, "archive"));
-        archivedSessions = countSessionFiles(path53.join(staging, "archive"));
+        await copyTree(archiveRepoDir, path54.join(staging, "archive"));
+        archivedSessions = countSessionFiles(path54.join(staging, "archive"));
       }
       const stamp = new Date(this.now()).toISOString().replace(/[:.]/g, "-");
       const sessionsRoot = dirs.sessionsRoot;
-      const restoreLatest = path53.join(staging, "latest");
-      const restoredHot = existsSync18(path53.join(restoreLatest, "sessions")) ? countSessionFiles(path53.join(restoreLatest, "sessions")) : 0;
+      const restoreLatest = path54.join(staging, "latest");
+      const restoredHot = existsSync18(path54.join(restoreLatest, "sessions")) ? countSessionFiles(path54.join(restoreLatest, "sessions")) : 0;
       for (const name2 of ["sessions", "storages", "attachments"]) {
-        const target = path53.join(this.deps.dshHome, name2);
+        const target = path54.join(this.deps.dshHome, name2);
         if (existsSync18(target)) {
           renameSync4(target, `${target}.${this.config.restoreBackupSuffix}-${stamp}`);
         }
       }
-      await mergeTree(path53.join(restoreLatest, "sessions"), sessionsRoot);
-      await mergeTree(path53.join(restoreLatest, "storages"), path53.join(this.deps.dshHome, "storages"));
-      if (existsSync18(path53.join(restoreLatest, "attachments"))) {
-        await mergeTree(path53.join(restoreLatest, "attachments"), path53.join(this.deps.dshHome, "attachments"));
+      await mergeTree(path54.join(restoreLatest, "sessions"), sessionsRoot);
+      await mergeTree(path54.join(restoreLatest, "storages"), path54.join(this.deps.dshHome, "storages"));
+      if (existsSync18(path54.join(restoreLatest, "attachments"))) {
+        await mergeTree(path54.join(restoreLatest, "attachments"), path54.join(this.deps.dshHome, "attachments"));
       }
-      await mergeTree(path53.join(staging, "archive"), sessionsRoot);
-      const profiles = path53.join(restoreLatest, "profiles");
+      await mergeTree(path54.join(staging, "archive"), sessionsRoot);
+      const profiles = path54.join(restoreLatest, "profiles");
       if (existsSync18(profiles)) await mergeProfiles(profiles, dirs.profilesRoot);
       return this.restoreDone(
         true,
@@ -56507,23 +57183,23 @@ ${result2.stdout}`.toLowerCase();
 function clearExceptGit(repo) {
   for (const entry of readdirSync8(repo, { withFileTypes: true })) {
     if (entry.name === ".git") continue;
-    const target = path53.join(repo, entry.name);
+    const target = path54.join(repo, entry.name);
     rmSync4(target, { recursive: true, force: true });
   }
 }
 async function mergeTree(source, target) {
   if (!existsSync18(source)) return;
   for (const entry of readdirSync8(source, { withFileTypes: true })) {
-    const from = path53.join(source, entry.name);
-    const to = path53.join(target, entry.name);
+    const from = path54.join(source, entry.name);
+    const to = path54.join(target, entry.name);
     if (entry.isDirectory()) {
-      mkdirSync21(to, { recursive: true });
+      mkdirSync22(to, { recursive: true });
       await mergeTree(from, to);
       continue;
     }
     if (!entry.isFile()) continue;
     if (existsSync18(to)) continue;
-    mkdirSync21(target, { recursive: true });
+    mkdirSync22(target, { recursive: true });
     await copyFileFresh(from, to);
   }
 }
@@ -56531,12 +57207,12 @@ async function mergeProfiles(source, profilesRoot) {
   if (!existsSync18(profilesRoot)) return;
   for (const entry of readdirSync8(source, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
-    const from = path53.join(source, entry.name);
-    const to = path53.join(profilesRoot, entry.name);
+    const from = path54.join(source, entry.name);
+    const to = path54.join(profilesRoot, entry.name);
     if (!existsSync18(to)) continue;
     for (const file2 of readdirSync8(from, { withFileTypes: true })) {
       if (!file2.isFile()) continue;
-      await copyFileFresh(path53.join(from, file2.name), path53.join(to, file2.name));
+      await copyFileFresh(path54.join(from, file2.name), path54.join(to, file2.name));
     }
   }
 }
@@ -56550,7 +57226,7 @@ function countSessionFiles(root) {
       return;
     }
     for (const entry of entries) {
-      const full = path53.join(dir, entry.name);
+      const full = path54.join(dir, entry.name);
       if (entry.isDirectory()) walk2(full);
       else if (/^session.*\.jsonl(\.zstd)?$/.test(entry.name)) count += 1;
     }
@@ -56565,8 +57241,8 @@ function formatBytes(bytes) {
 }
 
 // src/shell/claim-token.ts
-import { readFileSync as readFileSync25 } from "node:fs";
-import path54 from "node:path";
+import { readFileSync as readFileSync26 } from "node:fs";
+import path55 from "node:path";
 var CLAIM_PATH = "/api/claim-token";
 var CLAIMED_TOKEN_PATTERN = /^[0-9a-f]{48}$/;
 var CLAIM_TIMEOUT_MS = 8e3;
@@ -56596,14 +57272,14 @@ function claimUrlFor(serverUrl) {
   return url2.toString();
 }
 function resolveHostTokenFile(statusFile2) {
-  const base = statusFile2 ? path54.dirname(statusFile2) : dataDir();
-  return path54.join(base, HOST_TOKEN_FILE);
+  const base = statusFile2 ? path55.dirname(statusFile2) : dataDir();
+  return path55.join(base, HOST_TOKEN_FILE);
 }
 function readStoredHostToken(file2, serverUrl, hostId, log) {
   if (!file2) return void 0;
   let raw;
   try {
-    raw = readFileSync25(file2, "utf8");
+    raw = readFileSync26(file2, "utf8");
   } catch {
     return void 0;
   }
@@ -56611,12 +57287,12 @@ function readStoredHostToken(file2, serverUrl, hostId, log) {
   try {
     parsed = JSON.parse(raw);
   } catch {
-    log?.("host-token file is not JSON, ignoring it", { file: path54.basename(file2) });
+    log?.("host-token file is not JSON, ignoring it", { file: path55.basename(file2) });
     return void 0;
   }
   const shape = storedSchema.safeParse(parsed);
   if (!shape.success) {
-    log?.("host-token file has an unknown shape, ignoring it", { file: path54.basename(file2) });
+    log?.("host-token file has an unknown shape, ignoring it", { file: path55.basename(file2) });
     return void 0;
   }
   if (shape.data.serverUrl !== serverUrl) {
@@ -56655,7 +57331,7 @@ function writeStoredHostToken(file2, entry, log) {
     hostId: entry.hostId
   };
   try {
-    ensureSecureDir(path54.dirname(file2));
+    ensureSecureDir(path55.dirname(file2));
     writeSecure(file2, JSON.stringify(body, null, 2) + "\n");
     return true;
   } catch (error62) {
@@ -56848,7 +57524,7 @@ function applyInner(ctx, injected, clock) {
   const config2 = readConfig(injected, process.env, userOverrides);
   const oneShot = createOneShotTimers(clock);
   const status = new StatusFile(config2.statusFile, clock);
-  const hostId = resolveHostId(config2.statusFile ? path55.dirname(config2.statusFile) : "", config2.hostId);
+  const hostId = resolveHostId(config2.statusFile ? path56.dirname(config2.statusFile) : "", config2.hostId);
   const hostTokenFile = resolveHostTokenFile(config2.statusFile);
   const envToken = (config2.hostTokenEnv ? process.env[config2.hostTokenEnv] ?? "" : "").trim();
   const patchToken = typeof injected?.hostToken === "string" ? injected.hostToken.trim() : "";
@@ -56871,7 +57547,7 @@ function applyInner(ctx, injected, clock) {
     if (stored) {
       claimedToken = stored;
       claimedForUrl = config2.serverUrl;
-      log("host token restored from disk", { file: path55.basename(hostTokenFile), tokenLength: stored.length });
+      log("host token restored from disk", { file: path56.basename(hostTokenFile), tokenLength: stored.length });
     } else {
       claimState = "pending";
     }
@@ -57420,7 +58096,7 @@ function applyInner(ctx, injected, clock) {
           claim: claimState,
           claimReason: claimState === "failed" ? claimReason : "",
           claimStatus: claimState === "failed" ? claimStatus : 0,
-          file: hostTokenFile ? path55.basename(hostTokenFile) : "",
+          file: hostTokenFile ? path56.basename(hostTokenFile) : "",
           heals: healTotal,
           healFailedInRow: healAttempts,
           healReason
@@ -57623,7 +58299,7 @@ function applyInner(ctx, injected, clock) {
     config2.hostToken = fresh.hostToken;
     return { ok: true };
   };
-  const dshHome = config2.statusFile !== "" ? path55.dirname(path55.dirname(config2.statusFile)) : path55.join(process.env.USERPROFILE ?? process.env.HOME ?? "", ".dsh");
+  const dshHome = config2.statusFile !== "" ? path56.dirname(path56.dirname(config2.statusFile)) : path56.join(process.env.USERPROFILE ?? process.env.HOME ?? "", ".dsh");
   let backup;
   try {
     backup = new BackupService({ dshHome, log });
@@ -58110,6 +58786,16 @@ function applyInner(ctx, injected, clock) {
     });
   }
   softProbe.burn = burnHandle?.probe;
+  let toolboxHandle;
+  try {
+    toolboxHandle = startToolbox(ctx, { dshHome, log });
+  } catch (error62) {
+    toolboxHandle = void 0;
+    log("\u5DE5\u5177\u9762\u677F\u8D77\u4E0D\u6765\uFF08\u5176\u5B83\u529F\u80FD\u4E0D\u53D7\u5F71\u54CD\uFF09", {
+      message: String(error62?.message ?? error62).slice(0, 200)
+    });
+  }
+  softProbe.toolbox = toolboxHandle?.probe;
   let relayHandle;
   try {
     relayHandle = startRelay(ctx, { dshHome, log });
@@ -58269,6 +58955,10 @@ function applyInner(ctx, injected, clock) {
       }
       try {
         burnHandle?.stop();
+      } catch {
+      }
+      try {
+        toolboxHandle?.stop();
       } catch {
       }
       try {
