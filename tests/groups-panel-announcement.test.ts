@@ -29,6 +29,7 @@ interface FakeEvent {
 class El {
   tagName: string
   id = ''
+  className = ''
   title = ''
   type = ''
   value = ''
@@ -118,6 +119,12 @@ class El {
     const event: FakeEvent = { stopPropagation: () => undefined, preventDefault: () => undefined, target: this, key, ctrlKey }
     for (const handler of this.listeners['keydown'] ?? []) handler(event)
   }
+
+  /** 模拟任意事件（input / change 等）。 */
+  fire(type: string, extra: Partial<FakeEvent> = {}): void {
+    const event: FakeEvent = { stopPropagation: () => undefined, preventDefault: () => undefined, target: this, ...extra }
+    for (const handler of [...(this.listeners[type] ?? [])]) handler(event)
+  }
 }
 
 const created: El[] = []
@@ -184,6 +191,8 @@ interface Harness {
   announcementPosts: Array<Record<string, unknown>>
   /** GET 列表时回什么（判据里现改，模拟"宿主那边的群变了"）。 */
   groups: GroupRow[]
+  /** GET messages 时回什么。 */
+  messages: Array<{ at: number; kind: string; from: string; text: string; summary?: string; targets?: string[] }>
   /** POST 公告时回什么（默认成功；失败那条判据覆盖它）。 */
   announcementReply: Record<string, unknown>
 }
@@ -196,6 +205,7 @@ function makeHarness(): Harness {
     doc,
     announcementPosts: [],
     groups: [],
+    messages: [],
     announcementReply: { ok: true, announcement: '' },
   }
   harness.sandbox = {
@@ -239,7 +249,7 @@ function makeHarness(): Harness {
         }
         return reply(harness.announcementReply)
       }
-      if (path.startsWith(LIST_ROUTE + '/messages')) return reply({ ok: true, messages: [] })
+      if (path.startsWith(LIST_ROUTE + '/messages')) return reply({ ok: true, messages: harness.messages })
       if (path.startsWith(LIST_ROUTE)) return reply({ ok: true, groups: harness.groups })
       return reply({ ok: false, error: '不该请求这个地址：' + path })
     },
@@ -355,12 +365,12 @@ test('⑧ 横幅空态：没有公告也占位显示「点击设置群公告」�
   assert.match(input!.placeholder ?? '', /500/)
 })
 
-test('⑨ 有公告：横幅显示它（换行压成单行），刷新后跟着变', async () => {
+test('⑨ 有公告：公告页显示全文（保留换行），刷新后跟着变', async () => {
   const harness = makeHarness()
   harness.groups = [{ ...GROUP, announcement: '只说结论\n不许替别人转生' }]
   const panel = await mountOpen(harness)
   const text = byRole('group-announcement-text')
-  assert.equal(text!.textContent, '只说结论 不许替别人转生', '单行显示：换行压成空格')
+  assert.equal(text!.textContent, '只说结论\n不许替别人转生', '公告页显示全文（保留换行，不再压成单行）')
   assert.equal(text!.style.color, '#365a96', '有公告时用正常字色（不是灰色占位）')
 
   harness.groups = [{ ...GROUP }]
@@ -428,6 +438,94 @@ test('⑪ 保存失败：把后端原话显示在编辑区（不静默），编�
   assert.equal(editor.style.display, 'block', '失败时编辑区留着，用户能改完再试')
   const shown = descendants(editor).map((node) => node.textContent).join(' | ')
   assert.ok(shown.includes('只有群主能改群公告'), '后端原话要显示出来：' + shown)
+})
+
+test('⑫ 新界面：四标签切换、右栏在非聊天页收起、点成员打开成员卡片', async () => {
+  const harness = makeHarness()
+  harness.groups = [{ ...GROUP }]
+  await mountOpen(harness)
+  for (const id of ['chat', 'announcement', 'members', 'settings']) {
+    assert.ok(byRole('group-tab-' + id) !== undefined, '缺标签：' + id)
+  }
+  assert.equal(byRole('group-pane-chat')!.style.display, 'flex', '默认聊天页显示')
+  byRole('group-tab-members')!.click()
+  assert.equal(byRole('group-pane-members')!.style.display, 'block', '成员页显示')
+  assert.equal(byRole('group-pane-chat')!.style.display, 'none', '聊天页收起')
+  assert.equal(byRole('group-right-rail')!.style.display, 'none', '非聊天页右栏收起')
+  assert.ok(byRole('group-add-member') !== undefined, '加人按钮保留（移到了群标题栏）')
+  const row = created.find((node) => node.getAttribute('data-role') === 'group-member-row' && node.getAttribute('data-member') === 'session-peer')
+  assert.ok(row !== undefined)
+  row!.click()
+  const card = byRole('group-member-card')
+  assert.equal(card!.style.display, 'block', '点成员打开成员卡片')
+  assert.ok(descendants(card!).some((node) => node.textContent === '@ 提及'), '成员卡片要有 @ 提及')
+  byRole('group-tab-settings')!.click()
+  assert.equal(byRole('group-pane-settings')!.style.display, 'block', '设置页显示')
+})
+
+test('⑬ 系统消息：居中灰色无头像无昵称（时间 + 灰色圆角底块正文）', async () => {
+  const harness = makeHarness()
+  harness.groups = [{ ...GROUP }]
+  harness.messages = [
+    { at: Date.UTC(2026, 11, 24, 8, 0, 0), kind: 'system', from: 'system', text: '棒君加入本群。' },
+    { at: Date.UTC(2026, 11, 24, 8, 1, 0), kind: 'agent', from: 'session-peer', text: '普通消息' },
+  ]
+  await mountOpen(harness)
+  const sys = byRole('group-system-msg')
+  assert.ok(sys !== undefined, '要有系统消息节点')
+  const pill = byRole('group-system-text')!
+  assert.equal(pill.textContent, '棒君加入本群。', '系统正文直接挂在灰色圆角底块里')
+  assert.equal(pill.className, 'g-sys-pill')
+  assert.ok(descendants(sys!).some((node) => node.textContent.includes('2026/12/24')), '时间在上方单独一行')
+  assert.equal(descendants(sys!).some((node) => node.textContent === '系统'), false, '无头：不显示「系统」发送者/头像标题')
+  assert.equal(descendants(sys!).some((node) => node.textContent === '棒君加入本群。' && node.getAttribute('data-role') !== 'group-system-text' && node.className === 'g-sys-pill'), false)
+})
+
+test('⑭ 输入 @ 直接触发成员候选，继续输入过滤，点候选加入 targets 并清掉 @query', async () => {
+  const harness = makeHarness()
+  harness.groups = [{ ...GROUP }]
+  await mountOpen(harness)
+  const input = created.find((node) => node.tagName === 'textarea')!
+  input.value = '@对'
+  input.fire('input')
+  await flush(2)
+  const candidates = created.filter((node) => node.tagName === 'button' && node.getAttribute('data-role') === 'group-at-candidate')
+  assert.equal(candidates.length, 1, '@对 只应匹配「对端」')
+  assert.ok(candidates[0]!.textContent.includes('对端'))
+  candidates[0]!.click()
+  await flush(2)
+  assert.equal(input.value, '', '选完人把光标前的 @query 清掉')
+  assert.ok(created.some((node) => node.textContent.includes('@对端')), '被选成员出现在 @ 胶囊里')
+})
+
+test('⑮ 本地已读游标：上次已读后有新消息时显示未读数与首条未读分隔，点群后清掉', async () => {
+  const harness = makeHarness()
+  harness.groups = [{ ...GROUP }]
+  harness.messages = [
+    { at: 1000, kind: 'agent', from: 'session-peer', text: '旧消息' },
+    { at: 2000, kind: 'agent', from: 'session-peer', text: '新消息一' },
+    { at: 3000, kind: 'agent', from: 'session-peer', text: '新消息二' },
+  ]
+  harness.sandbox.localStorage = {
+    getItem: (key: string): string | null => key === 'dafeiyu.groups.seenAt' ? JSON.stringify({ 'g-1': 1500 }) : null,
+    setItem: (): void => undefined,
+    removeItem: (): void => undefined,
+  }
+  await mountOpen(harness)
+  assert.ok(created.some((node) => node.className === 'g-unread' && node.textContent === '2'), '未读徽标显示 2')
+  assert.ok(created.some((node) => node.className === 'g-unread-divider' && node.textContent === '首条未读消息'), '未读分隔线要在')
+  const attached = (node: El): boolean => {
+    let here: El | undefined = node
+    while (here !== undefined) {
+      if (here === harness.doc.body) return true
+      here = here.parentNode
+    }
+    return false
+  }
+  const item = created.find((node) => node.getAttribute('data-role') === 'group-item' && node.getAttribute('data-group') === 'g-1')!
+  item.click()
+  await flush(4)
+  assert.equal(created.some((node) => attached(node) && node.className === 'g-unread' && node.textContent === '2'), false, '点开群后清未读')
 })
 
 test('关闭修复：面板标 no-drag（不被 Windows 顶栏拖动带吞点击），点「关闭 ✕」真的收起并清定时器，Esc 也能关', async () => {

@@ -271,7 +271,9 @@ if (factoryBodyAt >= 0) {
 // 这条闸的真实用途是抓「把 react 打进浏览器面」——那一次会多 100KB 以上；线性长几十 KB 属正常生长。
 // 2026-12-16（225）：燃烧模式并入（聊天框开关 + 进度悬浮窗 + 设置页「燃烧吧肥鱼」栏）后 ~401KB，
 // 上限提到 430KB。这次 +18KB 是三块 DOM 面板与 CSS 字符串的开销，不是内联依赖。
-const CLIENT_BUDGET = 430 * 1024
+// 2026-12-24（241）：肥鱼拉群新三栏界面（四标签页 + 成员卡片 + 成员/设置页 + DSH 主题样式）后 ~486KB，
+// 上限提到 500KB。这次 +56KB 是纯 DOM/CSS 结构开销（构建仍有「不许出现静态 require('react')」探针）。
+const CLIENT_BUDGET = 500 * 1024
 if (clientBytes > CLIENT_BUDGET) {
   console.error(
     `[bundle-plugin] client.cjs ${(clientBytes / 1024).toFixed(0)} KB，超过 ${CLIENT_BUDGET / 1024} KB 上限：` +

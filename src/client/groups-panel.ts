@@ -164,10 +164,184 @@ async function call(route: string, body?: unknown): Promise<Record<string, unkno
   return (await callRaw(route, body)).answer
 }
 
+
+/** 群面板新界面样式（2026-12-24，遵循 DSH 主题 token；无 token 时用浅色回退）。 */
+const GROUPS_CSS = `
+#dafeiyu-groups-panel { font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+#dafeiyu-groups-panel *, #dafeiyu-groups-panel *::before, #dafeiyu-groups-panel *::after { box-sizing: border-box; }
+#dafeiyu-groups-panel button { font: inherit; cursor: pointer; }
+#dafeiyu-groups-panel button:disabled { opacity: .45; cursor: default; }
+#dafeiyu-groups-panel input, #dafeiyu-groups-panel textarea, #dafeiyu-groups-panel select {
+  font: inherit; color: var(--dsw-alias-label-primary, #1b2333) !important;
+  background: var(--dsw-alias-bg-layer-1, #fff) !important;
+  border-color: var(--dsw-alias-border-l2, #dbe3f0) !important;
+}
+#dafeiyu-groups-panel input::placeholder, #dafeiyu-groups-panel textarea::placeholder { color: var(--dsw-alias-label-tertiary, #8c97aa) !important; }
+.g-panel { background: var(--dsw-alias-bg-layer-1, #fff) !important; color: var(--dsw-alias-label-primary, #1b2333) !important;
+  border: 1px solid var(--dsw-alias-border-l2, #dbe3f0) !important; border-radius: 15px !important;
+  box-shadow: 0 28px 70px rgba(26,47,88,.2), 0 6px 18px rgba(26,47,88,.08) !important; -webkit-app-region: no-drag; }
+.g-titlebar { flex: 0 0 42px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 10px 0 16px;
+  background: var(--dsw-alias-bg-layer-2, #f7f9fd) !important; border-bottom: 1px solid var(--dsw-alias-border-l1, #e7ecf5) !important;
+  cursor: move; user-select: none; touch-action: none; font-weight: 600; font-size: 13px; color: var(--dsw-alias-label-primary, #1b2333) !important; }
+.g-titlebar .g-brand { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-win { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.g-win button { width: 28px; height: 26px; border: 0 !important; border-radius: 7px; background: transparent !important; color: var(--dsw-alias-label-secondary, #5b677b) !important; font-size: 16px; line-height: 1; padding: 0 !important; }
+.g-win button:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(24,45,90,.055)) !important; color: var(--dsw-alias-label-primary, #1b2333) !important; }
+.g-close { color: var(--dsw-alias-brand-primary, #4d6bfe) !important; font-size: 12.5px !important; font-weight: 600; width: auto !important; padding: 3px 8px !important; border-radius: 6px; }
+.g-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 224px minmax(0, 1fr) 248px; background: var(--dsw-alias-bg-layer-1, #fff) !important; }
+.g-left { min-width: 0; display: flex; flex-direction: column; background: var(--dsw-alias-bg-layer-2, #f7f9fd) !important; border-right: 1px solid var(--dsw-alias-border-l1, #e7ecf5) !important; }
+.g-left-head { display: flex; gap: 7px; padding: 10px 10px 8px; flex: 0 0 auto; align-items: center; }
+.g-search { flex: 1 1 auto; display: flex; align-items: center; gap: 5px; min-width: 0; height: 32px; padding: 0 8px; border-radius: 9px;
+  background: var(--dsw-alias-bg-layer-1, #fff); border: 1px solid var(--dsw-alias-border-l2, #dbe3f0); color: var(--dsw-alias-label-tertiary, #8c97aa); }
+.g-search input { flex: 1 1 auto; min-width: 0; height: 28px; border: 0 !important; background: transparent !important; padding: 0 !important; font-size: 12px; box-shadow: none !important; }
+.g-newgroup { flex: 0 0 32px; width: 32px; height: 32px; border: 0; border-radius: 9px; background: var(--dsw-alias-brand-primary, #4d6bfe) !important; color: #fff !important; font-size: 17px; line-height: 1; padding: 0 !important; }
+.g-newgroup:hover { filter: brightness(1.06); }
+.g-glist { flex: 1 1 auto; overflow-y: auto; padding: 2px 7px 8px; min-height: 0; }
+.g-gitem { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; padding: 9px 8px; border: 0; border-radius: 10px; margin-bottom: 2px; background: transparent !important; color: var(--dsw-alias-label-primary, #1b2333) !important; }
+.g-gitem:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(24,45,90,.055)) !important; }
+.g-gitem.on { background: var(--dsw-alias-brand-soft, rgba(77,107,254,.1)) !important; }
+.g-avatar { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; font-weight: 700; color: var(--dsw-alias-label-primary, #1b2333); border-radius: 10px; }
+.g-avatar.a0 { background: var(--dsw-alias-bg-secondary, #eef2f8); }
+.g-avatar.a1 { background: var(--dsw-alias-brand-soft, rgba(77,107,254,.1)); }
+.g-gitem .g-avatar { width: 36px; height: 36px; border-radius: 11px; font-size: 14px; }
+.g-gmain { flex: 1 1 auto; min-width: 0; display: block; }
+.g-gtop { display: flex; align-items: center; gap: 6px; }
+.g-gname { flex: 1 1 auto; min-width: 0; font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-gtime { flex: 0 0 auto; font-size: 10.5px; color: var(--dsw-alias-label-tertiary, #8c97aa); }
+.g-gprev { display: block; margin-top: 2px; font-size: 11px; color: var(--dsw-alias-label-secondary, #5b677b); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-unread { flex: 0 0 auto; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px; background: var(--dsw-alias-state-danger-primary, #dc4c5a); color: #fff; font-size: 10px; font-weight: 700; line-height: 17px; text-align: center; }
+.g-left-foot { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 9px 12px; border-top: 1px solid var(--dsw-alias-border-l1, #e7ecf5); color: var(--dsw-alias-label-tertiary, #8c97aa); font-size: 10.5px; }
+.g-live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dsw-alias-state-success-primary, #12a66a); }
+.g-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--dsw-alias-bg-layer-1, #fff) !important; }
+.g-header { flex: 0 0 auto; padding: 11px 16px 0; border-bottom: 1px solid var(--dsw-alias-border-l1, #e7ecf5); background: var(--dsw-alias-bg-layer-1, #fff); position: relative; }
+.g-head-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.g-head-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.g-head-avatar { width: 32px; height: 32px; border-radius: 10px; font-size: 13px; }
+.g-gname-row { display: flex; align-items: center; gap: 5px; font-weight: 650; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-icon-btn { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent !important; color: var(--dsw-alias-label-tertiary, #8c97aa) !important; font-size: 12px; font-weight: 400; flex: 0 0 auto; padding: 0; }
+.g-icon-btn:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(24,45,90,.055)) !important; color: var(--dsw-alias-label-primary, #1b2333) !important; }
+.g-gmeta { margin-top: 1px; color: var(--dsw-alias-label-tertiary, #8c97aa) !important; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-head-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; position: relative; }
+.g-btn { height: 29px; padding: 0 10px; border-radius: 8px; font-size: 11.5px; border: 1px solid transparent; white-space: nowrap; }
+.g-btn.soft { background: var(--dsw-alias-bg-secondary, #eef2f8) !important; color: var(--dsw-alias-label-secondary, #5b677b) !important; }
+.g-btn.soft:hover { color: var(--dsw-alias-label-primary, #1b2333) !important; }
+.g-btn.primary { background: var(--dsw-alias-brand-primary, #4d6bfe) !important; color: #fff !important; font-weight: 600; }
+.g-btn.ghost { border-color: var(--dsw-alias-border-l2, #dbe3f0) !important; background: transparent !important; color: var(--dsw-alias-label-secondary, #5b677b) !important; }
+.g-btn.danger { background: rgba(220,76,90,.1) !important; color: var(--dsw-alias-state-danger-primary, #dc4c5a) !important; border-color: rgba(220,76,90,.22) !important; }
+.g-tabs { display: flex; gap: 4px; margin-top: 8px; }
+.g-tab { position: relative; padding: 7px 12px 9px; border: 0 !important; background: transparent !important; font-size: 12.5px; color: var(--dsw-alias-label-secondary, #5b677b) !important; border-radius: 7px 7px 0 0; }
+.g-tab:hover { color: var(--dsw-alias-label-primary, #1b2333) !important; background: var(--dsw-alias-interactive-bg-hover, rgba(24,45,90,.055)) !important; }
+.g-tab.on { color: var(--dsw-alias-brand-primary, #4d6bfe) !important; font-weight: 600; }
+.g-tab.on::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; border-radius: 2px 2px 0 0; background: var(--dsw-alias-brand-primary, #4d6bfe); }
+.g-menu { position: absolute; right: 0; top: 34px; min-width: 150px; padding: 5px; border-radius: 10px; background: var(--dsw-alias-bg-layer-1, #fff); border: 1px solid var(--dsw-alias-border-l2, #dbe3f0); box-shadow: 0 12px 30px rgba(15,23,42,.18); z-index: 20; }
+.g-menu button { display: block; width: 100%; text-align: left; padding: 7px 9px; border: 0; border-radius: 7px; background: transparent !important; font-size: 12px; color: var(--dsw-alias-label-secondary, #5b677b) !important; }
+.g-menu button:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(24,45,90,.055)) !important; color: var(--dsw-alias-label-primary, #1b2333) !important; }
+.g-menu button.danger { color: var(--dsw-alias-state-danger-primary, #dc4c5a) !important; }
+.g-pane { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.g-chat-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px 18px 14px; background: var(--dsw-alias-bg-layer-1, #fff) !important; }
+.g-sys { text-align: center; margin: 10px 0 12px; color: var(--dsw-alias-label-tertiary, #8c97aa); font-size: 11px; line-height: 1.5; }
+.g-sys-time { margin-bottom: 4px; font-size: 10.5px; color: var(--dsw-alias-label-tertiary, #8c97aa); }
+.g-sys-pill { display: inline-block; max-width: 86%; padding: 4px 11px; border-radius: 8px; background: var(--dsw-alias-bg-secondary, #eef2f8); color: var(--dsw-alias-label-secondary, #5b677b); border: 1px solid var(--dsw-alias-border-l1, #e7ecf5); font-size: 11px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; text-align: left; }
+.g-msg-row { display: flex; gap: 9px; align-items: flex-start; margin-bottom: 12px; }
+.g-msg-row.me { flex-direction: row-reverse; }
+.g-msg-row .g-avatar { width: 32px; height: 32px; border-radius: 10px; font-size: 13px; margin-top: 1px; }
+.g-msg-main { min-width: 0; max-width: 86%; }
+.g-msg-row.me .g-msg-main { display: flex; flex-direction: column; align-items: flex-end; }
+.g-msg-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; color: var(--dsw-alias-label-tertiary, #8c97aa); font-size: 10.5px; }
+.g-msg-name { font-size: 11.5px; font-weight: 600; color: var(--dsw-alias-label-secondary, #5b677b); }
+.g-msg-row.me .g-msg-meta { justify-content: flex-end; }
+.g-tag { display: inline-flex; align-items: center; height: 17px; padding: 0 6px; border-radius: 5px; font-size: 10px; line-height: 1; white-space: nowrap; }
+.g-tag.owner { color: var(--dsw-alias-state-warning-primary, #e0961a); background: rgba(224,150,26,.12); }
+.g-tag.dsh { color: #3568c7; background: rgba(77,107,254,.1); }
+.g-tag.ext { color: #a04bff; background: rgba(160,75,255,.1); }
+.g-bubble { display: inline-block; max-width: 100%; padding: 8px 11px; border-radius: 4px 12px 12px 12px; background: var(--dsw-alias-bg-secondary, #eef2f8); color: var(--dsw-alias-label-primary, #1b2333); font-size: 12.5px; line-height: 1.58; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
+.g-msg-row.ext .g-bubble { background: rgba(160,75,255,.08); border: 1px solid rgba(160,75,255,.12); }
+.g-msg-row.me .g-bubble { background: var(--dsw-alias-brand-primary, #4d6bfe); color: #fff; border-radius: 12px 4px 12px 12px; }
+.g-unread-divider { display: flex; align-items: center; gap: 10px; margin: 14px 0 12px; color: var(--dsw-alias-state-danger-primary, #dc4c5a); font-size: 11px; font-weight: 600; }
+.g-unread-divider::before, .g-unread-divider::after { content: ""; flex: 1 1 auto; height: 1px; background: linear-gradient(90deg, transparent, rgba(220,76,90,.45)); }
+.g-unread-divider::after { background: linear-gradient(90deg, rgba(220,76,90,.45), transparent); }
+.g-composer { position: relative; flex: 0 0 auto; padding: 8px 14px 11px; border-top: 1px solid var(--dsw-alias-border-l1, #e7ecf5); background: var(--dsw-alias-bg-layer-2, #f7f9fd) !important; }
+.g-tools-row { display: flex; align-items: center; gap: 4px; margin-bottom: 7px; }
+.g-ctool { width: 28px; height: 28px; padding: 0 !important; border: 0 !important; border-radius: 7px; background: transparent !important; color: var(--dsw-alias-label-secondary, #5b677b) !important; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; }
+.g-ctool:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(24,45,90,.055)) !important; color: var(--dsw-alias-label-primary, #1b2333) !important; }
+.g-input-wrap { position: relative; }
+.g-input { width: 100%; box-sizing: border-box; min-height: 58px; max-height: 170px; resize: none; padding: 9px 82px 9px 11px !important; border: 1px solid var(--dsw-alias-border-l2, #dbe3f0) !important; border-radius: 12px !important; background: var(--dsw-alias-bg-layer-1, #fff) !important; color: var(--dsw-alias-label-primary, #1b2333) !important; line-height: 1.5; box-shadow: none; }
+.g-input:focus { border-color: var(--dsw-alias-brand-primary, #4d6bfe) !important; box-shadow: 0 0 0 2px var(--dsw-alias-brand-soft, rgba(77,107,254,.1)); outline: none; }
+.g-send { position: absolute; right: 7px; bottom: 7px; border: 0; border-radius: 8px; background: var(--dsw-alias-brand-primary, #4d6bfe) !important; color: #fff !important; padding: 6px 14px !important; font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: 0 2px 6px rgba(29,78,216,.25); }
+.g-send:disabled { opacity: .45; }
+.g-atmenu { position: absolute; left: 0; bottom: 100%; margin-bottom: 6px; width: 260px; max-height: 230px; overflow: auto; background: var(--dsw-alias-bg-layer-1, #fff) !important; border: 1px solid var(--dsw-alias-border-l2, #dbe3f0) !important; border-radius: 10px; box-shadow: 0 12px 30px rgba(15,23,42,.18); display: none; z-index: 8; padding: 5px; }
+.g-atmenu button { display: block; width: 100%; text-align: left; border: 0; background: transparent !important; padding: 6px 8px !important; border-radius: 7px; cursor: pointer; font-size: 12px; color: var(--dsw-alias-label-primary, #1b2333); }
+.g-atmenu button:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(24,45,90,.055)) !important; }
+.g-chip { border: 1px solid var(--dsw-alias-brand-primary, #4d6bfe) !important; background: var(--dsw-alias-brand-soft, rgba(77,107,254,.1)) !important; color: var(--dsw-alias-brand-primary, #4d6bfe) !important; border-radius: 999px; padding: 1px 4px 1px 8px; font-size: 11.5px; display: inline-flex; align-items: center; gap: 4px; }
+.g-right { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--dsw-alias-bg-layer-2, #f7f9fd) !important; border-left: 1px solid var(--dsw-alias-border-l1, #e7ecf5) !important; }
+.g-rail-card { flex: 0 0 auto; margin: 10px 10px 0; padding: 10px 11px; border-radius: 10px; background: var(--dsw-alias-bg-layer-1, #fff); border: 1px solid var(--dsw-alias-border-l1, #e7ecf5); }
+.g-rail-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px; }
+.g-rail-title { font-size: 11.5px; font-weight: 650; color: var(--dsw-alias-label-primary, #1b2333); }
+.g-link-btn { border: 0; background: transparent; color: var(--dsw-alias-brand-primary, #4d6bfe) !important; font-size: 11px; padding: 2px 4px; border-radius: 5px; }
+.g-link-btn:hover { background: var(--dsw-alias-brand-soft, rgba(77,107,254,.1)); }
+.g-notice-preview { color: var(--dsw-alias-label-secondary, #5b677b); font-size: 11.5px; line-height: 1.58; max-height: 78px; overflow: hidden; white-space: pre-wrap; word-break: break-word; }
+.g-notice-meta { margin-top: 5px; color: var(--dsw-alias-label-tertiary, #8c97aa); font-size: 10px; }
+.g-right-head { flex: 0 0 auto; margin: 12px 10px 6px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.g-right-head-title { font-size: 11.5px; font-weight: 650; color: var(--dsw-alias-label-primary, #1b2333); }
+.g-rail-search { flex: 0 0 auto; margin: 0 10px 6px; display: flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px; border-radius: 8px; background: var(--dsw-alias-bg-layer-1, #fff); border: 1px solid var(--dsw-alias-border-l2, #dbe3f0); color: var(--dsw-alias-label-tertiary, #8c97aa); }
+.g-rail-search input { flex: 1 1 auto; min-width: 0; border: 0 !important; background: transparent !important; height: 24px; padding: 0 !important; font-size: 11.5px; box-shadow: none !important; }
+.g-member-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 7px 10px; }
+.g-section-title { margin: 8px 4px 5px; color: var(--dsw-alias-label-tertiary, #8c97aa); font-size: 10.5px; }
+.g-member-row { display: flex; align-items: center; gap: 8px; padding: 6px 6px; border-radius: 8px; cursor: pointer; }
+.g-member-row:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(24,45,90,.055)) !important; }
+.g-member-row .g-avatar { width: 28px; height: 28px; border-radius: 8px; font-size: 11.5px; }
+.g-member-info { flex: 1 1 auto; min-width: 0; }
+.g-member-name { display: flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-member-role { margin-top: 1px; color: var(--dsw-alias-label-tertiary, #8c97aa); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-page-pad { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px 20px 22px; background: var(--dsw-alias-bg-layer-1, #fff) !important; }
+.g-page-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.g-page-title { font-size: 14px; font-weight: 650; color: var(--dsw-alias-label-primary, #1b2333); }
+.g-page-sub { margin-top: 2px; color: var(--dsw-alias-label-tertiary, #8c97aa); font-size: 11px; line-height: 1.5; }
+.g-card { background: var(--dsw-alias-bg-layer-1, #fff); border: 1px solid var(--dsw-alias-border-l1, #e7ecf5); border-radius: 11px; padding: 14px; margin-bottom: 12px; }
+.g-card-title { font-size: 12.5px; font-weight: 650; margin-bottom: 8px; color: var(--dsw-alias-label-primary, #1b2333); }
+.g-anno-view { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l1, #e7ecf5); border-radius: 10px; background: var(--dsw-alias-bg-layer-2, #f7f9fd); font-size: 12.5px; line-height: 1.7; cursor: pointer; }
+.g-anno-view:hover { border-color: var(--dsw-alias-border-l2, #dbe3f0); }
+.g-anno-editor { padding: 12px; border: 1px solid var(--dsw-alias-border-l1, #e7ecf5); border-radius: 10px; background: var(--dsw-alias-bg-layer-2, #f7f9fd); }
+.g-settings-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--dsw-alias-border-l1, #e7ecf5); }
+.g-settings-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.g-settings-label { font-size: 12px; font-weight: 550; color: var(--dsw-alias-label-primary, #1b2333); }
+.g-settings-desc { margin-top: 2px; color: var(--dsw-alias-label-tertiary, #8c97aa); font-size: 10.5px; line-height: 1.5; }
+.g-field { width: 220px; max-width: 55%; height: 30px; padding: 0 9px !important; border-radius: 8px; font-size: 12px; }
+.g-member-page-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 1px solid var(--dsw-alias-border-l1, #e7ecf5); border-radius: 10px; margin-bottom: 6px; background: var(--dsw-alias-bg-layer-1, #fff); }
+.g-member-page-row .g-avatar { width: 32px; height: 32px; border-radius: 9px; font-size: 13px; }
+.g-mini-btn { height: 25px; padding: 0 8px; border: 0; border-radius: 7px; font-size: 11px; background: var(--dsw-alias-bg-secondary, #eef2f8) !important; color: var(--dsw-alias-label-secondary, #5b677b) !important; }
+.g-mini-btn:hover { color: var(--dsw-alias-label-primary, #1b2333) !important; }
+.g-mini-btn.brand { color: var(--dsw-alias-brand-primary, #4d6bfe) !important; background: var(--dsw-alias-brand-soft, rgba(77,107,254,.1)) !important; }
+.g-mini-btn.danger { color: var(--dsw-alias-state-danger-primary, #dc4c5a) !important; background: rgba(220,76,90,.1) !important; }
+.g-member-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 370px; max-width: calc(100% - 32px); max-height: 82%; overflow-y: auto; background: var(--dsw-alias-bg-layer-1, #fff) !important; color: var(--dsw-alias-label-primary, #1b2333) !important; border: 1px solid var(--dsw-alias-border-l2, #dbe3f0); border-radius: 13px; box-shadow: 0 22px 60px rgba(0,0,0,.28); padding: 14px; display: none; z-index: 12; }
+.g-member-card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.g-member-card-head .g-avatar { width: 40px; height: 40px; border-radius: 11px; font-size: 16px; }
+.g-member-card-name { font-size: 13.5px; font-weight: 650; display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.g-member-card-sub { margin-top: 2px; color: var(--dsw-alias-label-tertiary, #8c97aa); font-size: 10.5px; }
+.g-member-card-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; font-size: 11.5px; }
+.g-member-card-label { color: var(--dsw-alias-label-tertiary, #8c97aa); min-width: 76px; }
+.g-member-card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.g-overlay { background: var(--dsw-alias-bg-layer-1, #fff) !important; color: var(--dsw-alias-label-primary, #1b2333); }
+.g-overlay div, .g-overlay span, .g-overlay label { color: var(--dsw-alias-label-primary, #1b2333) !important; }
+.g-overlay .g-title { font-weight: 650; }
+.g-ctx { background: var(--dsw-alias-bg-layer-1, #fff) !important; border-color: var(--dsw-alias-border-l2, #dbe3f0) !important; box-shadow: 0 12px 30px rgba(15,23,42,.22) !important; }
+.g-ctx button { background: transparent !important; color: var(--dsw-alias-label-primary, #1b2333) !important; }
+.g-ctx button:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(24,45,90,.055)) !important; }
+.g-ctx button[style*="not-allowed"] { color: var(--dsw-alias-label-tertiary, #8c97aa) !important; }
+.g-pop { background: var(--dsw-alias-bg-layer-1, #fff) !important; border-color: var(--dsw-alias-border-l2, #dbe3f0) !important; color: var(--dsw-alias-label-primary, #1b2333) !important; }
+.g-pop div { color: var(--dsw-alias-label-primary, #1b2333) !important; }
+`
+
 export function mountGroupsPanel(deps: GroupsPanelDeps): { open: () => void; close: () => void; destroy: () => void } {
   const doc = (globalThis as { document?: Document }).document
   const noop = { open: () => undefined, close: () => undefined, destroy: () => undefined }
   if (!doc?.body) return noop
+  try {
+    const styleEl = doc.createElement('style')
+    styleEl.id = 'dafeiyu-groups-style'
+    styleEl.textContent = GROUPS_CSS
+    ;(doc.head ?? doc.documentElement).appendChild(styleEl)
+  } catch { /* 样式注入失败不影响功能 */ }
 
   /* ── 外壳 ─────────────────────────────────────────────── */
   const panel = doc.createElement('div')
@@ -192,61 +366,95 @@ export function mountGroupsPanel(deps: GroupsPanelDeps): { open: () => void; clo
     }
   }
   const saved = readSize()
+  panel.className = 'g-panel'
   panel.style.cssText =
     'position:fixed;right:24px;bottom:80px;' +
-    'width:' + (saved.w === undefined ? 'min(980px,96vw)' : saved.w + 'px') + ';' +
-    'height:' + (saved.h === undefined ? 'min(700px,84vh)' : saved.h + 'px') + ';' +
-    'min-width:520px;min-height:360px;resize:both;display:none;' +
-    'flex-direction:column;background:#fff;color:#1d3f8f;border:1px solid #c7d9f7;border-radius:14px;' +
-    'box-shadow:0 18px 50px rgba(20,50,120,.24);z-index:2147483003;font-size:13px;overflow:hidden;box-sizing:border-box;'
+    'width:' + (saved.w === undefined ? 'min(1180px,96vw)' : saved.w + 'px') + ';' +
+    'height:' + (saved.h === undefined ? 'min(760px,84vh)' : saved.h + 'px') + ';' +
+    'min-width:820px;min-height:520px;resize:both;display:none;' +
+    'flex-direction:column;z-index:2147483003;overflow:hidden;box-sizing:border-box;'
 
   const bar = doc.createElement('div')
-  bar.style.cssText =
-    'display:flex;align-items:center;justify-content:space-between;padding:9px 14px;background:#f2f7ff;' +
-    'border-bottom:1px solid #dbe6fb;cursor:move;font-weight:600;flex:0 0 auto;'
+  bar.className = 'g-titlebar'
+  const barBrand = doc.createElement('span')
+  barBrand.className = 'g-brand'
+  const barFish = doc.createElement('span')
+  barFish.textContent = '🐟'
   const barTitle = doc.createElement('span')
   barTitle.textContent = '肥鱼拉群'
+  barBrand.append(barFish, barTitle)
   const barRight = doc.createElement('div')
-  barRight.style.cssText = 'display:flex;gap:8px;align-items:center;'
+  barRight.className = 'g-win'
   const dissolveBtn = doc.createElement('button')
   dissolveBtn.type = 'button'
   dissolveBtn.textContent = '解散本群'
-  dissolveBtn.style.cssText = 'border:0;background:transparent;color:#b42318;cursor:pointer;font-size:12px;padding:3px 6px;border-radius:6px;'
+  dissolveBtn.style.cssText = 'border:0;background:transparent;color:var(--dsw-alias-state-danger-primary,#dc4c5a);cursor:pointer;font-size:12px;padding:3px 6px;border-radius:6px;'
   const closeBtn = doc.createElement('button')
   closeBtn.type = 'button'
+  closeBtn.className = 'g-close'
   closeBtn.textContent = '关闭 ✕'
-  // 加大点击热区（原来只有文字那么高，贴边容易点空）；no-drag 双保险
-  closeBtn.style.cssText = 'border:0;background:transparent;color:#1d4ed8;cursor:pointer;font-size:12.5px;padding:3px 8px;border-radius:6px;-webkit-app-region:no-drag;'
   closeBtn.title = '关闭群面板（Esc）'
-  barRight.append(dissolveBtn, closeBtn)
-  bar.append(barTitle, barRight)
+  barRight.append(closeBtn)
+  bar.append(barBrand, barRight)
 
   const body = doc.createElement('div')
   body.style.cssText = 'flex:1 1 auto;display:flex;min-height:0;'
 
   /* 左栏 */
   const left = doc.createElement('div')
-  left.style.cssText = 'flex:0 0 186px;width:186px;min-width:0;overflow:hidden;border-right:1px solid #dbe6fb;display:flex;flex-direction:column;background:#f8fbff;box-sizing:border-box;'
+  left.className = 'g-left'
   const leftHead = doc.createElement('div')
-  leftHead.style.cssText = 'padding:8px 10px;display:flex;gap:6px;'
+  leftHead.className = 'g-left-head'
+  const groupSearchWrap = doc.createElement('div')
+  groupSearchWrap.className = 'g-search'
+  const groupSearchIcon = doc.createElement('span')
+  groupSearchIcon.textContent = '⌕'
+  const groupSearchInput = doc.createElement('input')
+  groupSearchInput.type = 'text'
+  groupSearchInput.placeholder = '搜索群 / 消息'
+  groupSearchInput.setAttribute('data-role', 'group-search')
+  groupSearchInput.addEventListener('input', () => {
+    groupQuery = String(groupSearchInput.value ?? '').trim().toLowerCase()
+    renderGroups()
+  })
+  groupSearchWrap.append(groupSearchIcon, groupSearchInput)
   const newGroupBtn = doc.createElement('button')
-  newGroupBtn.textContent = '+ 创建群'
-  newGroupBtn.style.cssText =
-    'flex:1;border:1px solid #dbe6fb;background:#fff;color:#1d4ed8;border-radius:8px;padding:5px 0;font-size:12.5px;cursor:pointer;'
-  leftHead.append(newGroupBtn)
+  newGroupBtn.type = 'button'
+  newGroupBtn.className = 'g-newgroup'
+  newGroupBtn.textContent = '＋'
+  newGroupBtn.title = '创建群'
+  leftHead.append(groupSearchWrap, newGroupBtn)
   const gList = doc.createElement('div')
-  gList.style.cssText = 'overflow:auto;flex:1;'
-  left.append(leftHead, gList)
+  gList.className = 'g-glist'
+  const leftFoot = doc.createElement('div')
+  leftFoot.className = 'g-left-foot'
+  const leftFootDot = doc.createElement('span')
+  leftFootDot.className = 'g-live-dot'
+  const leftFootText = doc.createElement('span')
+  leftFootText.textContent = '已连接本机 · 自动刷新 3s'
+  leftFoot.append(leftFootDot, leftFootText)
+  left.append(leftHead, gList, leftFoot)
 
   /* 中栏 */
   const mid = doc.createElement('div')
-  mid.style.cssText = 'flex:1 1 0;display:flex;flex-direction:column;min-width:0;overflow:hidden;'
+  mid.className = 'g-main'
   const midHead = doc.createElement('div')
-  midHead.style.cssText = 'padding:8px 14px;border-bottom:1px solid #dbe6fb;display:flex;justify-content:space-between;align-items:center;'
+  midHead.className = 'g-header'
+  const headTop = doc.createElement('div')
+  headTop.className = 'g-head-top'
+  const headTitle = doc.createElement('div')
+  headTitle.className = 'g-head-title'
+  const headAvatar = doc.createElement('span')
+  headAvatar.className = 'g-head-avatar g-avatar a1'
+  headAvatar.textContent = '鱼'
+  const headTitleWrap = doc.createElement('div')
+  headTitleWrap.style.cssText = 'min-width:0;'
+  const headNameRow = doc.createElement('div')
+  headNameRow.className = 'g-gname-row'
   const midName = doc.createElement('span')
   midName.style.fontWeight = '600'
   const midMeta = doc.createElement('span')
-  midMeta.style.cssText = 'font-size:11.5px;color:#5b7bb5;'
+  midMeta.className = 'g-gmeta'
   /*
  * ⑤ 改名入口（2026-11-25）：中栏标题旁一颗 ✎，点了就地变输入框，回车/失焦保存。
  * 不做弹窗：改群名是低频小动作，原地编辑比再开一层窗省事（对标 QQ 的「群名可点」）。
@@ -264,7 +472,9 @@ renameBtn.addEventListener('click', () => {
   box.maxLength = 40
   box.style.cssText = 'font:inherit;padding:2px 6px;border:1px solid #c7d9f7;border-radius:6px;min-width:120px;color:#1d3f8f;'
   midName.style.display = 'none'
-  midHead.insertBefore(box, midName)
+  const rowParent = midName.parentNode as (HTMLElement & { insertBefore?: (node: HTMLElement, ref: HTMLElement) => unknown }) | undefined
+  if (rowParent && typeof rowParent.insertBefore === 'function') rowParent.insertBefore(box, midName)
+  else if (midName.parentNode) midName.parentNode.appendChild(box)
   box.focus()
   box.select()
   let done = false
@@ -296,7 +506,70 @@ const annoBtn = doc.createElement('button')
 annoBtn.textContent = '📢'
 annoBtn.title = '群公告（≤500 字，带在每条群消息尾巴上）'
 annoBtn.style.cssText = 'border:0;background:transparent;color:#1d4ed8;cursor:pointer;font-size:12px;padding:0 2px;'
-midHead.append(midName, renameBtn, annoBtn, midMeta)
+renameBtn.className = 'g-icon-btn'
+annoBtn.style.display = 'none'
+headNameRow.append(midName, renameBtn)
+headTitleWrap.append(headNameRow, midMeta)
+headTitle.append(headAvatar, headTitleWrap)
+const headActions = doc.createElement('div')
+headActions.className = 'g-head-actions'
+const moreBtn = doc.createElement('button')
+moreBtn.type = 'button'
+moreBtn.className = 'g-btn soft g-icon-btn'
+moreBtn.setAttribute('data-role', 'group-more')
+moreBtn.title = '更多操作'
+moreBtn.textContent = '⋯'
+const headMenu = doc.createElement('div')
+headMenu.className = 'g-menu'
+headMenu.style.display = 'none'
+const addMenuItem = (label: string, run: () => void, danger = false): void => {
+  const b = doc.createElement('button')
+  b.type = 'button'
+  if (danger) b.className = 'danger'
+  b.textContent = label
+  b.addEventListener('click', () => { headMenu.style.display = 'none'; run() })
+  headMenu.appendChild(b)
+}
+addMenuItem('刷新群消息', () => { void refresh() })
+addMenuItem('重命名本群', () => { renameBtn.click() })
+addMenuItem('复制群 ID', () => {
+  const g = current()
+  if (!g) return
+  try { void (globalThis as { navigator?: { clipboard?: { writeText?: (text: string) => unknown } } }).navigator?.clipboard?.writeText?.(g.id) } catch { /* ignore */ }
+  hint.textContent = '已复制群 ID：' + g.id
+})
+addMenuItem('解散本群…', () => { dissolveBtn.click() }, true)
+moreBtn.addEventListener('click', (event) => {
+  try { (event as { stopPropagation?: () => void }).stopPropagation?.() } catch { /* ignore */ }
+  headMenu.style.display = headMenu.style.display === 'none' ? 'block' : 'none'
+})
+headActions.append(moreBtn, headMenu)
+const tabsBar = doc.createElement('div')
+tabsBar.className = 'g-tabs'
+const tabDefs: Array<{ id: GroupTab; label: string }> = [
+  { id: 'chat', label: '聊天' },
+  { id: 'announcement', label: '公告' },
+  { id: 'members', label: '成员' },
+  { id: 'settings', label: '设置' },
+]
+const tabButtons = new Map<GroupTab, HTMLElement>()
+for (const def of tabDefs) {
+  const b = doc.createElement('button')
+  b.type = 'button'
+  b.className = 'g-tab'
+  b.setAttribute('data-role', 'group-tab-' + def.id)
+  b.textContent = def.label
+  b.addEventListener('click', () => {
+    activeTab = def.id
+    headMenu.style.display = 'none'
+    atMenu.style.display = 'none'
+    render()
+  })
+  tabButtons.set(def.id, b)
+  tabsBar.appendChild(b)
+}
+midHead.append(headTop, tabsBar)
+headTop.append(headTitle, headActions)
 /*
  * 群公告横幅（2026-11-26 用户口径：对标 QQ 会话的公告区）：
  * 中栏标题**下方**一条通栏横幅——浅色底、左侧 📢、单行截断、右侧「编辑」。
@@ -305,31 +578,46 @@ midHead.append(midName, renameBtn, annoBtn, midMeta)
 const ANNO_PLACEHOLDER = '点击设置群公告'
 const annoBanner = doc.createElement('div')
 annoBanner.setAttribute('data-role', 'group-announcement-banner')
+annoBanner.className = 'g-anno-view'
 annoBanner.style.cssText =
-  'display:flex;align-items:center;gap:6px;height:30px;padding:0 12px;box-sizing:border-box;' +
-  'border-bottom:1px solid #e4ecfb;background:#f3f7ff;font-size:12px;flex:0 0 auto;cursor:pointer;'
+  'display:flex;align-items:flex-start;gap:7px;padding:12px 14px;box-sizing:border-box;' +
+  'border:1px solid var(--dsw-alias-border-l1,#e7ecf5);border-radius:10px;background:var(--dsw-alias-bg-layer-2,#f7f9fd);' +
+  'font-size:12.5px;line-height:1.7;flex:0 0 auto;cursor:pointer;margin-bottom:10px;'
 const annoIcon = doc.createElement('span')
 annoIcon.textContent = '📢'
 annoIcon.style.cssText = 'flex:0 0 auto;'
 const annoText = doc.createElement('span')
 annoText.setAttribute('data-role', 'group-announcement-text')
-annoText.style.cssText = 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#93a9cf;'
+annoText.style.cssText = 'flex:1;min-width:0;overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap;word-break:break-word;color:#93a9cf;'
 const annoEdit = doc.createElement('button')
+annoEdit.type = 'button'
 annoEdit.textContent = '编辑'
 annoEdit.title = '编辑群公告（只有群主能改）'
 annoEdit.style.cssText = 'flex:0 0 auto;border:0;background:transparent;color:#1d4ed8;font-size:11.5px;cursor:pointer;padding:0 2px;'
 annoBanner.append(annoIcon, annoText, annoEdit)
-/* 编辑区：就地展开在横幅**下方**（不是弹窗），保存/取消后收起 */
+/* 编辑区：就地展开在公告卡片下方（不是弹窗），保存/取消后收起 */
 const annoEditor = doc.createElement('div')
 annoEditor.setAttribute('data-role', 'group-announcement-editor')
+annoEditor.className = 'g-anno-editor'
 annoEditor.style.cssText =
-  'display:none;padding:8px 12px;border-bottom:1px solid #e4ecfb;background:#fbfdff;flex:0 0 auto;'
+  'display:none;padding:12px;border:1px solid var(--dsw-alias-border-l1,#e7ecf5);border-radius:10px;background:var(--dsw-alias-bg-layer-2,#f7f9fd);flex:0 0 auto;'
+const announceHead = doc.createElement('div')
+announceHead.className = 'g-page-title-row'
+const announceHeadText = doc.createElement('div')
+const announceTitle = doc.createElement('div')
+announceTitle.className = 'g-page-title'
+announceTitle.textContent = '群公告'
+const announceSub = doc.createElement('div')
+announceSub.className = 'g-page-sub'
+announceSub.textContent = '公告会随每条群消息的尾巴一起投递给成员；显示层由各端自行隐藏尾巴。'
+announceHeadText.append(announceTitle, announceSub)
+announceHead.appendChild(announceHeadText)
 const msgs = doc.createElement('div')
-  msgs.style.cssText = 'flex:1 1 0;min-height:0;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:9px;background:#fbfdff;min-width:0;'
-  const composer = doc.createElement('div')
-  composer.style.cssText = 'position:relative;border-top:1px solid #dbe6fb;padding:8px 12px;background:#fff;flex:0 0 auto;'
-  const chips = doc.createElement('div')
-  chips.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;'
+msgs.className = 'g-chat-scroll'
+const composer = doc.createElement('div')
+composer.className = 'g-composer'
+const chips = doc.createElement('div')
+chips.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;'
   /*
    * ③ 输入区（2026-11-25 对标 QQ）：输入框加大、发送按钮**内嵌**在输入框右下角。
    * 内嵌做法：外面套一个相对定位的壳，按钮绝对定位到右下，textarea 右侧留出按钮宽度
@@ -350,10 +638,11 @@ const msgs = doc.createElement('div')
   ;(fileInput as unknown as { multiple: boolean }).multiple = true
   fileInput.style.cssText = 'display:none;'
   const pickBtn = doc.createElement('button')
-  pickBtn.textContent = '图片'
-  pickBtn.title = '发图（最多 3 张，单张 ≤5MB）'
-  pickBtn.style.cssText =
-    'border:1px solid #c7d9f7;background:#fff;color:#1d4ed8;border-radius:8px;padding:3px 10px;font-size:12px;cursor:pointer;margin-bottom:6px;'
+  pickBtn.type = 'button'
+  pickBtn.className = 'g-ctool'
+  pickBtn.textContent = '🖼'
+  pickBtn.title = '发送图片（最多 3 张，单张 ≤5MB）'
+  pickBtn.setAttribute('aria-label', '发送图片')
   const renderImages = (): void => {
     imgChips.replaceChildren()
     pendingImages.forEach((dataUrl, index) => {
@@ -400,55 +689,91 @@ const msgs = doc.createElement('div')
     ;(fileInput as unknown as { value: string }).value = ''
   })
   const inputWrap = doc.createElement('div')
-  inputWrap.style.cssText = 'position:relative;'
+  inputWrap.className = 'g-input-wrap'
   const input = doc.createElement('textarea')
+  input.className = 'g-input'
   input.placeholder = '说点什么：输入 @ 选择要通知的会话（多选即分工）'
-  input.style.cssText =
-    'width:100%;box-sizing:border-box;min-height:96px;max-height:240px;resize:none;padding:10px 84px 10px 10px;' +
-    'border:1px solid #c7d9f7;border-radius:10px;font:inherit;color:#1d3f8f;line-height:1.5;'
   const atMenu = doc.createElement('div')
-  atMenu.style.cssText =
-    'position:absolute;left:0;bottom:100%;margin-bottom:6px;width:240px;max-height:220px;overflow:auto;background:#fff;' +
-    'border:1px solid #c7d9f7;border-radius:9px;box-shadow:0 10px 24px rgba(20,50,120,.2);display:none;z-index:6;'
-  const sendRow = doc.createElement('div')
-  sendRow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-top:6px;'
+  atMenu.className = 'g-atmenu'
+  atMenu.style.display = 'none'
   const hint = doc.createElement('span')
-  hint.style.cssText = 'font-size:11px;color:#93a9cf;'
+  hint.setAttribute('data-role', 'group-hint')
+  hint.style.cssText = 'display:none;font-size:11px;color:var(--dsw-alias-state-danger-primary,#dc4c5a);margin-top:5px;'
   const HINT = '只有被 @ 的会话会收到这条；其他成员只在记录里看到'
   hint.textContent = HINT
   const sendBtn = doc.createElement('button')
+  sendBtn.type = 'button'
+  sendBtn.className = 'g-send'
   sendBtn.textContent = '发送'
-  sendBtn.style.cssText =
-    'position:absolute;right:8px;bottom:8px;border:0;border-radius:8px;background:#1d4ed8;color:#fff;' +
-    'padding:6px 16px;cursor:pointer;box-shadow:0 2px 6px rgba(29,78,216,.25);'
   inputWrap.append(input, sendBtn, atMenu)
   const toolsRow = doc.createElement('div')
-  toolsRow.style.cssText = 'display:flex;gap:6px;align-items:center;'
+  toolsRow.className = 'g-tools-row'
   toolsRow.append(pickBtn, fileInput)
-  sendRow.append(hint)
-  composer.append(chips, imgChips, toolsRow, inputWrap, sendRow)
-  mid.append(midHead, annoBanner, annoEditor, msgs, composer)
+  composer.append(toolsRow, chips, imgChips, inputWrap, hint)
+  const chatPane = doc.createElement('div')
+  chatPane.className = 'g-pane'
+  chatPane.setAttribute('data-role', 'group-pane-chat')
+  chatPane.append(msgs, composer)
+  const announcePane = doc.createElement('div')
+  announcePane.className = 'g-page-pad'
+  announcePane.setAttribute('data-role', 'group-pane-announcement')
+  announcePane.style.display = 'none'
+  announcePane.append(announceHead, annoBanner, annoEditor)
+  const membersPane = doc.createElement('div')
+  membersPane.className = 'g-page-pad'
+  membersPane.setAttribute('data-role', 'group-pane-members')
+  membersPane.style.display = 'none'
+  const settingsPane = doc.createElement('div')
+  settingsPane.className = 'g-page-pad'
+  settingsPane.setAttribute('data-role', 'group-pane-settings')
+  settingsPane.style.display = 'none'
+  mid.append(midHead, chatPane, announcePane, membersPane, settingsPane)
 
   /* 右栏 */
   const right = doc.createElement('div')
-  right.style.cssText = 'flex:0 0 196px;width:196px;min-width:0;overflow:hidden;border-left:1px solid #dbe6fb;display:flex;flex-direction:column;background:#f8fbff;box-sizing:border-box;'
+  right.className = 'g-right'
+  right.setAttribute('data-role', 'group-right-rail')
+  const railNotice = doc.createElement('div')
+  railNotice.className = 'g-rail-card'
+  const railNoticeHead = doc.createElement('div')
+  railNoticeHead.className = 'g-rail-card-head'
+  const railNoticeTitle = doc.createElement('span')
+  railNoticeTitle.className = 'g-rail-title'
+  railNoticeTitle.textContent = '群通知'
+  const railNoticeEdit = doc.createElement('button')
+  railNoticeEdit.type = 'button'
+  railNoticeEdit.className = 'g-link-btn'
+  railNoticeEdit.textContent = '编辑'
+  railNoticeEdit.addEventListener('click', () => { openAnnouncement() })
+  railNoticeHead.append(railNoticeTitle, railNoticeEdit)
+  const railNoticeText = doc.createElement('div')
+  railNoticeText.className = 'g-notice-preview'
+  const railNoticeMeta = doc.createElement('div')
+  railNoticeMeta.className = 'g-notice-meta'
+  railNotice.append(railNoticeHead, railNoticeText, railNoticeMeta)
   const rightHead = doc.createElement('div')
-  rightHead.style.cssText =
-    'padding:9px 10px;border-bottom:1px solid #dbe6fb;font-weight:600;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;'
+  rightHead.className = 'g-right-head'
   const rightTitle = doc.createElement('span')
+  rightTitle.className = 'g-right-head-title'
   rightTitle.textContent = '群成员'
   const addMemberBtn = doc.createElement('button')
-  addMemberBtn.textContent = '+ 加人'
+  addMemberBtn.type = 'button'
+  addMemberBtn.className = 'g-btn soft'
+  addMemberBtn.textContent = '＋ 加人'
   addMemberBtn.setAttribute('data-role', 'group-add-member')
   addMemberBtn.title = '把会话拉进这个群'
-  addMemberBtn.style.cssText = 'border:1px solid #dbe6fb;background:#fff;color:#1d4ed8;border-radius:7px;padding:1px 8px;font-size:11.5px;cursor:pointer;'
+  headActions.append(addMemberBtn)
+  if (typeof (headActions as unknown as { insertBefore?: (node: HTMLElement, ref: HTMLElement) => unknown }).insertBefore === 'function') {
+    ;(headActions as unknown as { insertBefore: (node: HTMLElement, ref: HTMLElement) => unknown }).insertBefore(addMemberBtn, moreBtn)
+  }
   /*
    * 群主一键「请各位自己设头像」（2026-11-25 需求④）：手动按钮，不自动——它会唤醒全体、耗 token。
    */
   const askAvatarBtn = doc.createElement('button')
+  askAvatarBtn.type = 'button'
+  askAvatarBtn.className = 'g-btn soft'
   askAvatarBtn.textContent = '设头像'
   askAvatarBtn.title = '请全体成员给自己设头像（用小云雀，经济档，每人 60 积分）'
-  askAvatarBtn.style.cssText = 'border:1px solid #dbe6fb;background:#fff;color:#1d4ed8;border-radius:7px;padding:1px 8px;font-size:11.5px;cursor:pointer;'
   askAvatarBtn.addEventListener('click', () => {
     const group = current()
     if (group === undefined) return
@@ -465,17 +790,31 @@ const msgs = doc.createElement('div')
       await refresh()
     })()
   })
-  rightHead.append(rightTitle, askAvatarBtn, addMemberBtn)
+  const railSearchWrap = doc.createElement('div')
+  railSearchWrap.className = 'g-rail-search'
+  const railSearchIcon = doc.createElement('span')
+  railSearchIcon.textContent = '⌕'
+  const railSearchInput = doc.createElement('input')
+  railSearchInput.type = 'text'
+  railSearchInput.placeholder = '搜索成员'
+  railSearchInput.setAttribute('data-role', 'group-member-search')
+  railSearchInput.addEventListener('input', () => {
+    rightQuery = String(railSearchInput.value ?? '').trim().toLowerCase()
+    renderMembers()
+  })
+  railSearchWrap.append(railSearchIcon, railSearchInput)
+  rightHead.append(rightTitle)
   const mList = doc.createElement('div')
-  mList.style.cssText = 'overflow:auto;flex:1;padding:6px;'
-  right.append(rightHead, mList)
+  mList.className = 'g-member-list'
+  right.append(railNotice, rightHead, railSearchWrap, mList)
 
+  body.className = 'g-body'
   body.append(left, mid, right)
 
   /* 创建群 / 加人 二级视图 */
   const overlay = doc.createElement('div')
-  overlay.style.cssText =
-    'position:absolute;inset:0;background:rgba(240,246,255,.98);display:none;flex-direction:column;z-index:7;'
+  overlay.className = 'g-overlay'
+  overlay.style.cssText = 'position:absolute;inset:0;display:none;flex-direction:column;z-index:7;'
   const ovHead = doc.createElement('div')
   ovHead.style.cssText =
     'padding:10px 14px;border-bottom:1px solid #dbe6fb;display:flex;justify-content:space-between;align-items:center;font-weight:600;'
@@ -781,6 +1120,7 @@ const msgs = doc.createElement('div')
 
   /* 身份小窗 */
   const roleBox = doc.createElement('div')
+  roleBox.className = 'g-pop'
   roleBox.style.cssText =
     'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:300px;background:#fff;' +
     'border:1px solid #c7d9f7;border-radius:12px;box-shadow:0 18px 50px rgba(20,50,120,.22);padding:14px;display:none;z-index:8;'
@@ -808,6 +1148,7 @@ const msgs = doc.createElement('div')
    */
   const policyBox = doc.createElement('div')
   policyBox.setAttribute('data-role', 'group-codex-policy-box')
+  policyBox.className = 'g-pop'
   policyBox.style.cssText =
     'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:330px;background:#fff;' +
     'border:1px solid #c7d9f7;border-radius:12px;box-shadow:0 18px 50px rgba(20,50,120,.22);padding:14px;display:none;z-index:9;'
@@ -962,12 +1303,43 @@ const msgs = doc.createElement('div')
 
   /* 右键菜单 */
   const ctxMenu = doc.createElement('div')
+  ctxMenu.className = 'g-ctx'
   ctxMenu.setAttribute('data-role', 'group-ctx-menu')
   ctxMenu.style.cssText =
     'position:fixed;background:#fff;border:1px solid #c7d9f7;border-radius:9px;box-shadow:0 10px 24px rgba(20,50,120,.2);' +
     'padding:4px;display:none;z-index:2147483005;min-width:150px;-webkit-app-region:no-drag;'
 
-  panel.append(bar, body, overlay, roleBox, policyBox)
+  /* 成员卡片 / 解散确认（2026-12-24 新界面）：点成员打开卡片，集中放角色备注、@提及、外部 Agent 策略/看账/中断。 */
+  const memberCard = doc.createElement('div')
+  memberCard.className = 'g-member-card'
+  memberCard.setAttribute('data-role', 'group-member-card')
+  const dissolveConfirm = doc.createElement('div')
+  dissolveConfirm.className = 'g-member-card'
+  dissolveConfirm.setAttribute('data-role', 'group-dissolve-confirm')
+  dissolveConfirm.style.cssText = 'display:none;width:330px;padding:14px;'
+  let dissolveConfirmOk: (() => void) | undefined
+  const dissolveConfirmTitle = doc.createElement('div')
+  dissolveConfirmTitle.style.cssText = 'font-size:13px;font-weight:650;margin-bottom:6px;'
+  dissolveConfirmTitle.textContent = '解散本群'
+  const dissolveConfirmText = doc.createElement('div')
+  dissolveConfirmText.style.cssText = 'font-size:12px;line-height:1.7;color:var(--dsw-alias-label-secondary,#5b677b);margin-bottom:10px;'
+  dissolveConfirmText.textContent = '确定要解散这个群吗？解散后全体成员都会收到通知，聊天记录与成员关系无法恢复。'
+  const dissolveConfirmRow = doc.createElement('div')
+  dissolveConfirmRow.style.cssText = 'display:flex;justify-content:flex-end;gap:7px;'
+  const dissolveCancel = doc.createElement('button')
+  dissolveCancel.type = 'button'
+  dissolveCancel.className = 'g-btn ghost'
+  dissolveCancel.textContent = '取消'
+  dissolveCancel.addEventListener('click', () => { dissolveConfirm.style.display = 'none' })
+  const dissolveOk = doc.createElement('button')
+  dissolveOk.type = 'button'
+  dissolveOk.className = 'g-btn danger'
+  dissolveOk.textContent = '确认解散'
+  dissolveOk.addEventListener('click', () => { dissolveConfirm.style.display = 'none'; dissolveConfirmOk?.() })
+  dissolveConfirmRow.append(dissolveCancel, dissolveOk)
+  dissolveConfirm.append(dissolveConfirmTitle, dissolveConfirmText, dissolveConfirmRow)
+
+  panel.append(bar, body, overlay, roleBox, policyBox, memberCard, dissolveConfirm)
   doc.body.appendChild(panel)
   doc.body.appendChild(ctxMenu)
 
@@ -1044,6 +1416,58 @@ const msgs = doc.createElement('div')
    */
   let agentsMode: 'pending' | 'agents' | 'legacy' = 'pending'
   let agentTabs: AgentTab[] = []
+  type GroupTab = 'chat' | 'announcement' | 'members' | 'settings'
+  interface GroupMetaView { preview?: string; at?: number; unread?: number }
+  const SEEN_KEY = 'dafeiyu.groups.seenAt'
+  const META_KEY = 'dafeiyu.groups.meta'
+  let activeTab: GroupTab = 'chat'
+  let groupQuery = ''
+  let rightQuery = ''
+  let memberPageQuery = ''
+
+  const readStore = <T,>(key: string): Record<string, T> => {
+    try {
+      const raw = (globalThis as { localStorage?: Storage }).localStorage?.getItem(key)
+      if (raw === null || raw === undefined || raw === '') return {}
+      const parsed = JSON.parse(raw) as unknown
+      return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, T>) : {}
+    } catch { return {} }
+  }
+  const writeStore = (key: string, value: Record<string, unknown>): void => {
+    try { (globalThis as { localStorage?: Storage }).localStorage?.setItem(key, JSON.stringify(value)) } catch { /* ignore */ }
+  }
+  const seenMap: Record<string, number> = readStore<number>(SEEN_KEY)
+  const metaMap: Record<string, GroupMetaView> = readStore<GroupMetaView>(META_KEY)
+  const entriesOf = (group: GroupView | undefined): EntryView[] =>
+    group === undefined ? [] : ((group as unknown as { entries?: EntryView[] }).entries ?? [])
+  const fmtFullTime = (at: number): string => {
+    if (typeof at !== 'number' || !Number.isFinite(at) || at <= 0) return ''
+    const d = new Date(at)
+    const p = (n: number): string => String(n).padStart(2, '0')
+    return d.getFullYear() + '/' + p(d.getMonth() + 1) + '/' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds())
+  }
+  const fmtListTime = (at: number | undefined): string => {
+    if (typeof at !== 'number' || !Number.isFinite(at) || at <= 0) return ''
+    const d = new Date(at)
+    const now = new Date()
+    const p = (n: number): string => String(n).padStart(2, '0')
+    if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) return p(d.getHours()) + ':' + p(d.getMinutes())
+    return p(d.getMonth() + 1) + '/' + p(d.getDate())
+  }
+  const unreadEntriesOf = (group: GroupView | undefined): EntryView[] => {
+    if (group === undefined) return []
+    const seen = seenMap[group.id]
+    if (seen === undefined) return []
+    return entriesOf(group).filter((entry) => typeof entry.at === 'number' && entry.at > seen)
+  }
+  const markSeen = (groupId: string): void => {
+    const group = groups.find((row) => row.id === groupId)
+    if (group === undefined) return
+    const entries = entriesOf(group)
+    let max = 0
+    for (const entry of entries) if (typeof entry.at === 'number' && entry.at > max) max = entry.at
+    if (max > 0) { seenMap[groupId] = max; writeStore(SEEN_KEY, seenMap) }
+  }
 
   const current = (): GroupView | undefined => groups.find((group) => group.id === currentId)
   const memberName = (group: GroupView | undefined, id: string): string => {
@@ -1065,23 +1489,89 @@ const msgs = doc.createElement('div')
 
   const renderGroups = (): void => {
     gList.replaceChildren()
+    const currentGroup = current()
+    if (currentGroup !== undefined) {
+      const entries = entriesOf(currentGroup)
+      const latest = entries[entries.length - 1]
+      if (latest !== undefined) {
+        const raw = latest.kind === 'agent' && typeof latest.summary === 'string' && latest.summary !== '' ? latest.summary : (latest.text ?? '')
+        const prefix = latest.kind === 'user' ? '我：' : ''
+        metaMap[currentGroup.id] = {
+          preview: (prefix + raw.replace(/\s+/g, ' ').trim()).slice(0, 70) || '（空消息）',
+          at: latest.at,
+          unread: unreadEntriesOf(currentGroup).length,
+        }
+        writeStore(META_KEY, metaMap)
+      }
+    }
+    const query = groupQuery
+    const list = groups.filter((group) => {
+      if (query === '') return true
+      if (group.name.toLowerCase().indexOf(query) >= 0) return true
+      return entriesOf(group).some((entry) => (entry.text ?? '').toLowerCase().indexOf(query) >= 0)
+    })
     if (groups.length === 0) {
-      gList.appendChild(el('div', 'padding:10px;font-size:12px;color:#93a9cf;', '还没有群，点上面「+ 创建群」。'))
+      gList.appendChild(el('div', 'padding:22px 10px;text-align:center;font-size:12px;color:var(--dsw-alias-label-tertiary,#8c97aa);line-height:1.7;', '还没有群，点上面「＋」创建一个。'))
       return
     }
-    for (const group of groups) {
-      const item = el('div', 'padding:8px 10px;cursor:pointer;border-left:3px solid transparent;' +
-        (group.id === currentId ? 'background:#e8f0ff;border-left-color:#1d4ed8;' : ''))
-      const nameRow = el('div', 'font-size:13px;font-weight:600;display:flex;gap:6px;align-items:center;')
-      nameRow.append(el('span', 'width:7px;height:7px;border-radius:50%;background:#3ecf8e;flex:0 0 auto;'))
-      nameRow.append(el('span', '', group.name + (group.dissolved === true ? '（已解散）' : '')))
-      const sub = el('div', 'font-size:11.5px;color:#5b7bb5;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;',
-        group.members.length + ' 人 · 群主 ' + (group.ownerName ?? '未设'))
-      item.append(nameRow, sub)
+    if (list.length === 0) {
+      gList.appendChild(el('div', 'padding:22px 10px;text-align:center;font-size:12px;color:var(--dsw-alias-label-tertiary,#8c97aa);line-height:1.7;', '没有匹配的群或消息。'))
+      return
+    }
+    for (const group of list) {
+      const active = group.id === currentId
+      const item = doc.createElement('button')
+      item.type = 'button'
+      item.className = 'g-gitem' + (active ? ' on' : '')
+      item.setAttribute('data-role', 'group-item')
+      item.setAttribute('data-group', group.id)
+      const avatar = doc.createElement('span')
+      avatar.className = 'g-avatar ' + (group.id.charCodeAt(0) % 2 === 0 ? 'a0' : 'a1')
+      avatar.textContent = (group.name.trim().slice(0, 1) || '群')
+      const main = doc.createElement('span')
+      main.className = 'g-gmain'
+      const top = doc.createElement('span')
+      top.className = 'g-gtop'
+      const gname = doc.createElement('span')
+      gname.className = 'g-gname'
+      gname.textContent = group.name + (group.dissolved === true ? '（已解散）' : '')
+      const meta = metaMap[group.id]
+      const latestEntry = entriesOf(group)[entriesOf(group).length - 1]
+      const timeAt = active && latestEntry !== undefined ? latestEntry.at : (meta?.at ?? group.updatedAt)
+      const gtime = doc.createElement('span')
+      gtime.className = 'g-gtime'
+      gtime.textContent = fmtListTime(timeAt)
+      top.append(gname, gtime)
+      const preview = doc.createElement('span')
+      preview.className = 'g-gprev'
+      const fromEntries = active && latestEntry !== undefined
+        ? (latestEntry.kind === 'user' ? '我：' : '') + (latestEntry.kind === 'agent' && typeof latestEntry.summary === 'string' && latestEntry.summary !== '' ? latestEntry.summary : (latestEntry.text ?? '')).replace(/\s+/g, ' ')
+        : ''
+      const previewText = fromEntries !== ''
+        ? fromEntries
+        : (meta?.preview !== undefined && meta.preview !== '' ? meta.preview : '点击查看群聊 · ' + group.members.length + ' 人')
+      preview.textContent = previewText
+      main.append(top, preview)
+      const unreadCount = active ? unreadEntriesOf(group).length : (meta?.unread ?? 0)
+      item.append(avatar, main)
+      if (unreadCount > 0) {
+        const badge = doc.createElement('span')
+        badge.className = 'g-unread'
+        badge.textContent = unreadCount > 99 ? '99+' : String(unreadCount)
+        item.appendChild(badge)
+      }
       item.addEventListener('click', () => {
-        currentId = group.id
-        targets = new Set()
+        const changed = currentId !== group.id
+        if (changed) {
+          currentId = group.id
+          targets = new Set()
+          activeTab = 'chat'
+          headMenu.style.display = 'none'
+          atMenu.style.display = 'none'
+        }
+        markSeen(group.id)
         render()
+        if (changed) void refresh().catch(() => undefined)
       })
       gList.appendChild(item)
     }
@@ -1091,36 +1581,62 @@ const msgs = doc.createElement('div')
     const group = current()
     midName.textContent = group?.name ?? '（未选群）'
     midMeta.textContent = group === undefined ? '' : group.members.length + ' 人 · 群主 ' + (group.ownerName ?? '未设')
-    rightTitle.textContent = '群成员'
-    barTitle.textContent = group === undefined ? '肥鱼拉群' : '肥鱼拉群 · ' + group.name
+    rightTitle.textContent = group === undefined ? '群成员' : '群成员 ' + group.members.length
+    barTitle.textContent = group === undefined ? '肥鱼拉群' : '肥鱼拉群 / ' + group.name
+    headAvatar.textContent = group === undefined ? '鱼' : (group.name.trim().slice(0, 1) || '群')
     dissolveBtn.disabled = group === undefined
     addMemberBtn.disabled = group === undefined
     annoBtn.disabled = group === undefined
+    railNoticeEdit.disabled = group === undefined
     /*
-     * 公告横幅（2026-11-26）：没有群时不显示；**空态也要占位**（否则用户找不到入口），
-     * 有公告就把换行压成空格、单行截断（CSS ellipsis 兜底），整段挂在 title 上。
+     * 公告视图（2026-12-24 起在「公告」标签页显示全文；仍保留 annoBanner 的 data-role 供判据使用）。
+     * 空态也占位（「点击设置群公告」），点横幅或「编辑」展开编辑区。
      */
     if (group === undefined) {
       annoBanner.style.display = 'none'
+      railNoticeText.textContent = '选择或创建一个群'
+      railNoticeMeta.textContent = ''
     } else {
       annoBanner.style.display = 'flex'
-      const announcement = (group.announcement ?? '').replace(/\s+/g, ' ').trim()
+      const announcement = (group.announcement ?? '').replace(/\r\n/g, '\n').trim()
       if (announcement === '') {
         annoText.textContent = ANNO_PLACEHOLDER
         annoText.style.color = '#93a9cf'
         annoBanner.title = '点击设置群公告'
+        railNoticeText.textContent = '点击设置群公告'
+        railNoticeText.style.color = 'var(--dsw-alias-label-tertiary,#8c97aa)'
+        railNoticeMeta.textContent = '尚未设置'
       } else {
         annoText.textContent = announcement
         annoText.style.color = '#365a96'
         annoBanner.title = announcement
+        railNoticeText.textContent = announcement
+        railNoticeText.style.color = ''
+        railNoticeMeta.textContent = '群公告 · 点击查看 / 编辑'
       }
     }
+    for (const [id, button] of tabButtons) {
+      button.className = 'g-tab' + (id === activeTab ? ' on' : '')
+      if (id === 'members') button.textContent = '成员' + (group === undefined ? '' : ' ' + group.members.length)
+    }
+    chatPane.style.display = activeTab === 'chat' ? 'flex' : 'none'
+    announcePane.style.display = activeTab === 'announcement' ? 'block' : 'none'
+    membersPane.style.display = activeTab === 'members' ? 'block' : 'none'
+    settingsPane.style.display = activeTab === 'settings' ? 'block' : 'none'
+    right.style.display = activeTab === 'chat' ? '' : 'none'
+    body.className = activeTab === 'chat' ? 'g-body' : 'g-body no-rail'
   }
 
   const roleTag = (group: GroupView, member: MemberView): HTMLElement | undefined => {
-    if (group.owner === member.sessionId) return el('span', 'font-size:10.5px;color:#fff;background:#e2a33a;border-radius:999px;padding:0 6px;', '群主')
+    if (group.owner === member.sessionId) {
+      const node = el('span', '', '群主')
+      node.className = 'g-tag owner'
+      return node
+    }
     if (typeof member.role === 'string' && member.role.trim() !== '') {
-      return el('span', 'font-size:10.5px;color:#fff;background:#7aa2f7;border-radius:999px;padding:0 6px;', member.role.trim())
+      const node = el('span', '', member.role.trim())
+      node.className = member.kind === 'codex' ? 'g-tag ext' : 'g-tag dsh'
+      return node
     }
     return undefined
   }
@@ -1130,28 +1646,97 @@ const msgs = doc.createElement('div')
     msgs.replaceChildren()
     if (group === undefined) return
     const visible = group.dissolved === true ? '（群已解散）' : ''
-    if (visible !== '') msgs.appendChild(el('div', 'color:#8a5a00;background:#fff8e6;padding:6px 10px;border-radius:8px;font-size:12px;', visible))
-    const rows = (group as unknown as { entries?: EntryView[] }).entries ?? []
+    if (visible !== '') {
+      const banner = el('div', 'margin:0 0 10px;padding:5px 10px;border-radius:8px;background:rgba(224,150,26,.12);color:var(--dsw-alias-state-warning-primary,#e0961a);font-size:11.5px;text-align:center;', visible)
+      msgs.appendChild(banner)
+    }
+    const rows = entriesOf(group)
     if (rows.length === 0) {
-      msgs.appendChild(el('div', 'color:#93a9cf;font-size:12px;', '还没有消息。'))
+      msgs.appendChild(el('div', 'padding:24px 0;text-align:center;color:var(--dsw-alias-label-tertiary,#8c97aa);font-size:12px;', '还没有消息。'))
       return
     }
+    const seenAt = seenMap[group.id]
+    const firstUnread = seenAt === undefined
+      ? undefined
+      : rows.find((row) => typeof row.at === 'number' && row.at > seenAt)
+    const firstUnreadAt = firstUnread === undefined ? undefined : firstUnread.at
+    let unreadShown = false
     for (const row of rows) {
-      const isUser = row.kind === 'user'
-      const isSystem = row.kind === 'system'
-      const wrap = el('div', 'max-width:82%;min-width:0;' + (isUser ? 'margin-left:auto;' : ''))
-      const who = el('div', 'font-size:11px;color:#5b7bb5;margin-bottom:2px;display:flex;gap:6px;align-items:center;' + (isUser ? 'justify-content:flex-end;' : ''))
-      const whoName = isSystem ? '系统' : isUser ? '我' : memberName(group, row.from)
-      const member = group.members.find((m) => m.sessionId === row.from)
-      // 200 拍板④：外部成员的消息发送者标签也是玫红（其余人颜色不变）
-      who.append(el('span', nameColor(member), whoName))
-      const tag = member === undefined ? undefined : roleTag(group, member)
-      if (tag !== undefined && !isUser && !isSystem) who.append(tag)
-      for (const target of row.targets ?? []) {
-        who.append(el('span', 'color:#93a9cf;', '→ @' + memberName(group, target)))
+      if (firstUnreadAt !== undefined && !unreadShown && typeof row.at === 'number' && row.at >= firstUnreadAt) {
+        unreadShown = true
+        const dividerEl = el('div', '', '首条未读消息')
+        dividerEl.className = 'g-unread-divider'
+        msgs.appendChild(dividerEl)
       }
-      const bubble = el('div', 'padding:7px 10px;border-radius:10px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;max-width:100%;box-sizing:border-box;' +
-        (isUser ? 'background:#e8f0ff;' : isSystem ? 'background:#fff8e6;color:#8a5a00;font-size:12px;' : 'background:#f3f6fb;'))
+      if (row.kind === 'system') {
+        /* 系统消息（2026-12-24 用户口径，参考 QQ 截图）：居中、灰色、无头像无昵称；时间在上，灰色圆角底块正文在下。 */
+        const sys = doc.createElement('div')
+        sys.className = 'g-sys'
+        sys.setAttribute('data-role', 'group-system-msg')
+        const timeText = fmtFullTime(row.at)
+        if (timeText !== '') {
+          const timeEl = el('div', '', timeText)
+          timeEl.className = 'g-sys-time'
+          sys.appendChild(timeEl)
+        }
+        const pill = doc.createElement('span')
+        pill.className = 'g-sys-pill'
+        pill.setAttribute('data-role', 'group-system-text')
+        pill.textContent = row.text ?? ''
+        const observed = EXT_OBSERVE_HEAD.test(row.text ?? '')
+        if (observed && (row.text ?? '').includes('\n')) {
+          const firstLine = (row.text.split('\n', 1)[0] ?? '').trim()
+          pill.textContent = firstLine + ' …（已折叠）'
+          const toggle = el('div', 'margin-top:4px;font-size:11.5px;color:var(--dsw-alias-brand-primary,#4d6bfe);cursor:pointer;', '展开历史观测')
+          const fullText = el('div', 'display:none;margin-top:6px;padding-top:6px;border-top:1px dashed var(--dsw-alias-border-l2,#dbe3f0);color:var(--dsw-alias-label-secondary,#5b677b);font-size:11px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;', row.text)
+          toggle.addEventListener('click', () => {
+            const open = fullText.style.display !== 'none'
+            fullText.style.display = open ? 'none' : 'block'
+            toggle.textContent = open ? '展开历史观测' : '收起'
+          })
+          pill.append(toggle, fullText)
+        }
+        sys.appendChild(pill)
+        msgs.appendChild(sys)
+        continue
+      }
+      const isUser = row.kind === 'user'
+      const member = group.members.find((m) => m.sessionId === row.from)
+      const whoName = isUser ? '我' : memberName(group, row.from)
+      const rowEl = doc.createElement('div')
+      rowEl.className = 'g-msg-row' + (isUser ? ' me' : '') + (member?.kind === 'codex' ? ' ext' : '')
+      if (!isUser) {
+        const name = member?.name?.trim() || shortId(row.from)
+        const initial = el('div', 'width:32px;height:32px;border-radius:10px;background:var(--dsw-alias-bg-secondary,#eef2f8);color:var(--dsw-alias-label-primary,#1b2333);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex:0 0 auto;margin-top:1px;', name.slice(0, 1))
+        const avatar =
+          typeof member?.avatar === 'string' && member.avatar.startsWith('data:image/')
+            ? el('div', 'width:32px;height:32px;border-radius:10px;background:var(--dsw-alias-bg-secondary,#eef2f8);background-image:url(' + JSON.stringify(member.avatar) + ');background-size:cover;background-position:center;flex:0 0 auto;margin-top:1px;')
+            : initial
+        avatar.className = 'g-avatar ' + (member?.kind === 'codex' ? 'a1' : 'a0')
+        rowEl.appendChild(avatar)
+      }
+      const main = doc.createElement('div')
+      main.className = 'g-msg-main'
+      const who = doc.createElement('div')
+      who.className = 'g-msg-meta'
+      const sender = el('span', 'font-size:11.5px;font-weight:600;' + nameColor(member), whoName)
+      sender.className = 'g-msg-name'
+      who.appendChild(sender)
+      const tag = member === undefined || isUser ? undefined : roleTag(group, member)
+      if (tag !== undefined) who.appendChild(tag)
+      if (!isUser && member?.kind === 'codex') {
+        const extTag = el('span', '', badgeOf(member))
+        extTag.className = 'g-tag ext'
+        who.appendChild(extTag)
+      }
+      for (const target of row.targets ?? []) {
+        who.append(el('span', 'font-size:10.5px;color:var(--dsw-alias-label-tertiary,#8c97aa);', '→ @' + memberName(group, target)))
+      }
+      const timeText = fmtListTime(row.at)
+      if (timeText !== '') who.append(el('span', 'font-size:10.5px;color:var(--dsw-alias-label-tertiary,#8c97aa);', timeText))
+      const bubble = el('div', 'padding:8px 11px;border-radius:4px 12px 12px 12px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;max-width:100%;box-sizing:border-box;' +
+        (isUser ? 'background:var(--dsw-alias-brand-primary,#4d6bfe);color:#fff;border-radius:12px 4px 12px 12px;' : member?.kind === 'codex' ? 'background:rgba(160,75,255,.08);border:1px solid rgba(160,75,255,.12);' : 'background:var(--dsw-alias-bg-secondary,#eef2f8);'))
+      bubble.className = 'g-bubble'
       bubble.textContent = row.kind === 'agent' && typeof row.summary === 'string' && row.summary !== ''
         ? row.summary
         : row.text
@@ -1159,98 +1744,134 @@ const msgs = doc.createElement('div')
        * 201 降噪（面板半）：群记录里**历史**的 Codex 命令/文件大字报默认折叠成首行。
        * 只折叠显示、不改记录：审计全文点「展开」原样看得到；新条目本来就只有一行。
        */
-      const observed = isSystem && EXT_OBSERVE_HEAD.test(row.text ?? '')
-      if (observed && (row.text ?? '').includes('\n')) {
+      const observed = row.kind === 'agent' && EXT_OBSERVE_HEAD.test(row.text ?? '')
+      if (observed && (row.text ?? '').includes('\n') && !(typeof row.summary === 'string' && row.summary !== '')) {
         const firstLine = (row.text.split('\n', 1)[0] ?? '').trim()
         bubble.textContent = firstLine + ' …（已折叠）'
-        const toggle = el('div', 'margin-top:4px;font-size:11.5px;color:#1d4ed8;cursor:pointer;', '展开历史观测')
-        const full = el('div', 'display:none;margin-top:6px;padding-top:6px;border-top:1px dashed #f0dcb8;color:#8a5a00;font-size:12px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;', row.text)
+        const toggle = el('div', 'margin-top:4px;font-size:11.5px;color:var(--dsw-alias-brand-primary,#4d6bfe);cursor:pointer;', '展开历史观测')
+        const fullText = el('div', 'display:none;margin-top:6px;padding-top:6px;border-top:1px dashed var(--dsw-alias-border-l2,#dbe3f0);color:var(--dsw-alias-label-secondary,#5b677b);font-size:11px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;', row.text)
         toggle.addEventListener('click', () => {
-          const open = full.style.display !== 'none'
-          full.style.display = open ? 'none' : 'block'
+          const open = fullText.style.display !== 'none'
+          fullText.style.display = open ? 'none' : 'block'
           toggle.textContent = open ? '展开历史观测' : '收起'
         })
-        bubble.append(toggle, full)
+        bubble.append(toggle, fullText)
       }
-      wrap.append(who, bubble)
       if (row.kind === 'agent' && typeof row.summary === 'string' && row.summary !== '' && row.text !== row.summary) {
-        const toggle = el('div', 'margin-top:4px;font-size:11.5px;color:#1d4ed8;cursor:pointer;', '展开全文')
-        const full = el('div', 'display:none;margin-top:6px;padding-top:6px;border-top:1px dashed #dbe6fb;color:#365a96;font-size:12.5px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;', row.text)
+        const toggle = el('div', 'margin-top:4px;font-size:11.5px;color:var(--dsw-alias-brand-primary,#4d6bfe);cursor:pointer;', '展开全文')
+        const fullText = el('div', 'display:none;margin-top:6px;padding-top:6px;border-top:1px dashed var(--dsw-alias-border-l2,#dbe3f0);color:var(--dsw-alias-label-secondary,#5b677b);font-size:11.5px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;', row.text)
         toggle.addEventListener('click', () => {
-          const open = full.style.display !== 'none'
-          full.style.display = open ? 'none' : 'block'
+          const open = fullText.style.display !== 'none'
+          fullText.style.display = open ? 'none' : 'block'
           toggle.textContent = open ? '展开全文' : '收起'
         })
-        bubble.append(toggle, full)
+        bubble.append(toggle, fullText)
       }
-      wrap.append(bubble)
-      msgs.appendChild(wrap)
+      main.append(who, bubble)
+      rowEl.appendChild(main)
+      msgs.appendChild(rowEl)
     }
     msgs.scrollTop = msgs.scrollHeight
+  }
+
+  const memberAvatarNode = (member: MemberView, cls: string): HTMLElement => {
+    const name = member.name?.trim() || shortId(member.sessionId)
+    const initial = doc.createElement('div')
+    initial.className = 'g-avatar ' + cls
+    initial.textContent = name.slice(0, 1)
+    if (typeof member.avatar === 'string' && member.avatar.startsWith('data:image/')) {
+      initial.style.backgroundImage = 'url(' + JSON.stringify(member.avatar) + ')'
+      initial.style.backgroundSize = 'cover'
+      initial.style.backgroundPosition = 'center'
+      initial.textContent = ''
+    }
+    return initial
   }
 
   const renderMembers = (): void => {
     const group = current()
     mList.replaceChildren()
     if (group === undefined) return
-    for (const member of group.members) {
-      const row = el('div', 'display:flex;gap:8px;align-items:center;padding:6px 7px;border-radius:8px;cursor:pointer;')
-      row.setAttribute('data-role', 'group-member-row')
-      row.setAttribute('data-member', member.sessionId)
-      row.title = '右键：改名 / 身份备注 / 移出本群'
-      row.addEventListener('mouseenter', () => { row.style.background = '#eef4ff' })
-      row.addEventListener('mouseleave', () => { row.style.background = 'transparent' })
-      const name = member.name?.trim() || shortId(member.sessionId)
-      /*
-       * 头像（2026-11-25 需求④）：有 avatar（data URL）就画 <img>，没有就退回首字母圆形块。
-       * 用 background-image 而不是 <img>：假 DOM（判据）不支持 img 加载，样式属性对两边都安全。
-       */
-      const initial = el('div', 'width:26px;height:26px;border-radius:50%;background:#cfe0ff;color:#1d4ed8;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex:0 0 auto;', name.slice(0, 1))
-      const avatar =
-        typeof member.avatar === 'string' && member.avatar.startsWith('data:image/')
-          ? el('div', 'width:26px;height:26px;border-radius:50%;background:#cfe0ff;background-image:url(' + JSON.stringify(member.avatar) + ');background-size:cover;background-position:center;flex:0 0 auto;')
-          : initial
-      const info = el('div', 'min-width:0;flex:1;')
-      // 200 拍板④：外部成员名字玫红（DSH 成员颜色不变）；头像入口对外部成员隐藏（右键菜单里不给）
-      // 204：外部成员徽标追加投递健康度（⛔投递停用 / ⏳桌面占用 / ⏸防烧暂停）
-      // 205/206：徽标统一 ⚡外部 · <模型短名> · <sandbox 短名>（三 agent 同格式，逻辑在 ext-agents.badgeOf）
-      const codexBadge = member.kind === 'codex'
-        ? badgeOf(member) +
-          (member.codex?.effort !== undefined && member.codex.effort !== 'medium' ? ' · ' + member.codex.effort : '') +
-          (member.deliverState === 'delivery-dead' ? ' ⛔投递停用' : member.deliverState === 'blocked-desktop' ? ' ⏳桌面占用' : '') +
-          (member.paused === true ? ' ⏸防烧暂停' : '')
-        : ''
-      const nameRow = el('div', 'font-size:12.5px;' + nameColor(member) + 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;', (group.owner === member.sessionId ? '👑 ' : '') + name + codexBadge)
-      if (member.deliverState !== undefined) {
-        row.title = (member.deliverState === 'delivery-dead' ? '投递已停用：' : '桌面占用，投递已停：') +
-          (member.deliverReason ?? '原因未知') + (member.deliverCount !== undefined && member.deliverCount > 1 ? '（窗口内 ' + member.deliverCount + ' 次）' : '')
+    const query = rightQuery
+    const matchMember = (member: MemberView): boolean => {
+      if (query === '') return true
+      const label = (member.name ?? '') + ' ' + (member.role ?? '') + ' ' + shortId(member.sessionId)
+      return label.toLowerCase().indexOf(query) >= 0
+    }
+    const filtered = group.members.filter(matchMember)
+    const sections: Array<{ title: string; members: MemberView[] }> = [
+      { title: 'DSH 会话', members: filtered.filter((member) => member.kind !== 'codex') },
+      { title: '外部 Agent', members: filtered.filter((member) => member.kind === 'codex') },
+    ]
+    if (filtered.length === 0) {
+      mList.appendChild(el('div', 'padding:18px 8px;text-align:center;font-size:11.5px;color:var(--dsw-alias-label-tertiary,#8c97aa);', '没有匹配的成员'))
+      return
+    }
+    for (const section of sections) {
+      if (section.members.length === 0) continue
+      mList.appendChild(el('div', 'margin:8px 4px 5px;color:var(--dsw-alias-label-tertiary,#8c97aa);font-size:10.5px;', section.title))
+      for (const member of section.members) {
+        const row = doc.createElement('div')
+        row.className = 'g-member-row'
+        row.setAttribute('data-role', 'group-member-row')
+        row.setAttribute('data-member', member.sessionId)
+        row.title = '点击打开成员卡片；右键：改名 / 身份备注 / 移出本群'
+        const name = member.name?.trim() || shortId(member.sessionId)
+        const avatar = memberAvatarNode(member, member.kind === 'codex' ? 'a1' : 'a0')
+        const info = doc.createElement('div')
+        info.className = 'g-member-info'
+        /*
+         * 200 拍板④：外部成员名字玫红（DSH 成员颜色不变）；头像入口对外部成员隐藏（右键菜单里不给）
+         * 204：徽标追加投递健康度；205/206：徽标统一 ⚡外部 · <模型短名> · <sandbox 短名>（badgeOf）。
+         */
+        const codexBadge = member.kind === 'codex'
+          ? badgeOf(member) +
+            (member.codex?.effort !== undefined && member.codex.effort !== 'medium' ? ' · ' + member.codex.effort : '') +
+            (member.deliverState === 'delivery-dead' ? ' ⛔投递停用' : member.deliverState === 'blocked-desktop' ? ' ⏳桌面占用' : '') +
+            (member.paused === true ? ' ⏸防烧暂停' : '')
+          : ''
+        const nameText = (group.owner === member.sessionId ? '👑 ' : '') + name + codexBadge
+        const nameRow = el('div', 'font-size:11.5px;font-weight:550;' + nameColor(member) + 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;', nameText)
+        nameRow.className = 'g-member-name'
+        if (member.deliverState !== undefined) {
+          row.title = (member.deliverState === 'delivery-dead' ? '投递已停用：' : '桌面占用，投递已停：') +
+            (member.deliverReason ?? '原因未知') + (member.deliverCount !== undefined && member.deliverCount > 1 ? '（窗口内 ' + member.deliverCount + ' 次）' : '')
+        }
+        const extLabel = member.kind === 'codex' ? '外部 · ' + agentLabelOf(agentOfMember(member)) : ''
+        const roleText = typeof member.role === 'string' && member.role.trim() !== ''
+          ? member.role.trim()
+          : (extLabel !== '' ? extLabel : '未设身份')
+        const roleRow = el('div', 'font-size:10px;color:var(--dsw-alias-label-tertiary,#8c97aa);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;', roleText)
+        roleRow.className = 'g-member-role'
+        info.append(nameRow, roleRow)
+        row.append(avatar, info)
+        row.addEventListener('click', () => { openMemberCard(member.sessionId) })
+        row.addEventListener('contextmenu', (event) => {
+          event.preventDefault()
+          openCtx((event as { clientX?: number }).clientX ?? 0, (event as { clientY?: number }).clientY ?? 0, member.sessionId)
+        })
+        mList.appendChild(row)
       }
-      const roleRow = el('div', 'font-size:11px;color:#5b7bb5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;',
-        typeof member.role === 'string' && member.role.trim() !== '' ? member.role : '未设身份')
-      info.append(nameRow, roleRow)
-      row.append(avatar, info)
-      row.addEventListener('contextmenu', (event) => {
-        event.preventDefault()
-        openCtx(event.clientX, event.clientY, member.sessionId)
-      })
-      mList.appendChild(row)
     }
   }
+
 
   const renderChips = (): void => {
     chips.replaceChildren()
     const group = current()
     if (group === undefined || targets.size === 0) {
-      chips.appendChild(el('span', 'font-size:11.5px;color:#93a9cf;', '输入 @ 选择要通知的会话'))
+      chips.style.display = 'none'
       return
     }
+    chips.style.display = 'flex'
     for (const id of targets) {
       /*
        * 每个被 @ 的人一颗可撤销的胶囊（2026-11-25 用户：@ 错人现在取消不掉）。
        * 点 × 只从本轮 targets 里摘掉，不动群成员关系；摘空就回到提示态。
        */
       const chipMember = group.members.find((row) => row.sessionId === id)
-      const chip = el('span', 'border:1px solid #1d4ed8;background:#e8f0ff;color:#1d4ed8;border-radius:999px;padding:1px 4px 1px 8px;font-size:11.5px;display:inline-flex;align-items:center;gap:4px;' + nameColor(chipMember), '@' + memberName(group, id))
+      const chip = el('span', 'border:1px solid var(--dsw-alias-brand-primary,#4d6bfe);background:var(--dsw-alias-brand-soft,rgba(77,107,254,.1));color:var(--dsw-alias-brand-primary,#4d6bfe);border-radius:999px;padding:1px 4px 1px 8px;font-size:11.5px;display:inline-flex;align-items:center;gap:4px;' + nameColor(chipMember), '@' + memberName(group, id))
+      chip.className = 'g-chip'
       const off = doc.createElement('button')
       off.textContent = '×'
       off.title = '取消 @ ' + memberName(group, id)
@@ -1265,12 +1886,405 @@ const msgs = doc.createElement('div')
     }
   }
 
+  let memberCardOpenId = ''
+  const closeMemberCard = (): void => {
+    memberCardOpenId = ''
+    memberCard.style.display = 'none'
+  }
+  const openRoleEditorFor = (member: MemberView, prefix: string): void => {
+    roleMode = 'role'
+    roleTarget = member.sessionId
+    roleTitle.textContent = prefix + ' · ' + (member.name ?? shortId(member.sessionId))
+    roleInput.maxLength = 20
+    roleInput.value = member.role ?? ''
+    roleBox.style.display = 'block'
+    roleInput.focus()
+  }
+  const renderMemberCard = (sessionId: string): void => {
+    const group = current()
+    const member = group?.members.find((row) => row.sessionId === sessionId)
+    if (group === undefined || member === undefined) { closeMemberCard(); return }
+    memberCardOpenId = sessionId
+    memberCard.replaceChildren()
+    const displayName = member.name?.trim() || shortId(member.sessionId)
+    const kindLabel = member.kind === 'codex' ? '外部 Agent · ' + agentLabelOf(agentOfMember(member)) : 'DSH 会话'
+    const head = doc.createElement('div')
+    head.className = 'g-member-card-head'
+    head.appendChild(memberAvatarNode(member, member.kind === 'codex' ? 'a1' : 'a0'))
+    const headText = doc.createElement('div')
+    headText.style.cssText = 'flex:1 1 auto;min-width:0;'
+    const nameLine = doc.createElement('div')
+    nameLine.className = 'g-member-card-name'
+    const nameSpan = el('span', nameColor(member), displayName)
+    nameLine.appendChild(nameSpan)
+    if (group.owner === member.sessionId) {
+      const ownerTag = el('span', '', '群主'); ownerTag.className = 'g-tag owner'; nameLine.appendChild(ownerTag)
+    }
+    if (member.kind === 'codex') {
+      const extTag = el('span', '', badgeOf(member)); extTag.className = 'g-tag ext'; nameLine.appendChild(extTag)
+    }
+    const sub = el('div', 'margin-top:2px;color:var(--dsw-alias-label-tertiary,#8c97aa);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;', kindLabel + ' · ' + shortId(member.sessionId))
+    sub.className = 'g-member-card-sub'
+    headText.append(nameLine, sub)
+    const closeCard = doc.createElement('button')
+    closeCard.type = 'button'
+    closeCard.className = 'g-icon-btn'
+    closeCard.textContent = '×'
+    closeCard.title = '关闭成员卡片'
+    closeCard.addEventListener('click', () => { closeMemberCard() })
+    head.append(headText, closeCard)
+    memberCard.appendChild(head)
+
+    const roleRow = doc.createElement('div')
+    roleRow.className = 'g-member-card-row'
+    const roleLabel = el('span', 'color:var(--dsw-alias-label-tertiary,#8c97aa);font-size:11.5px;min-width:64px;', '身份备注')
+    const roleEdit = doc.createElement('input')
+    roleEdit.className = 'g-field'
+    roleEdit.style.cssText = 'flex:1 1 auto;max-width:none;height:28px;min-width:0;'
+    roleEdit.maxLength = 20
+    roleEdit.placeholder = '例如：前端主程 / 视觉设计'
+    roleEdit.value = member.role ?? ''
+    const roleSaveBtn = doc.createElement('button')
+    roleSaveBtn.type = 'button'
+    roleSaveBtn.className = 'g-mini-btn brand'
+    roleSaveBtn.textContent = '保存'
+    roleSaveBtn.addEventListener('click', () => {
+      const next = roleEdit.value.trim()
+      if (next === (member.role ?? '').trim()) { closeMemberCard(); return }
+      void (async () => {
+        const answer = await call(ROLE_ROUTE, { groupId: group.id, sessionId, role: next })
+        hint.textContent = answer.ok === true ? '已保存身份备注' : '保存身份备注失败：' + String(answer.message ?? '未知原因')
+        closeMemberCard()
+        await refresh()
+      })()
+    })
+    roleRow.append(roleLabel, roleEdit, roleSaveBtn)
+    memberCard.appendChild(roleRow)
+
+    const infoRows: Array<[string, string]> = [
+      ['成员类型', kindLabel],
+      ['当前状态', member.codex?.mode === 'queue' ? 'queue · 只递话' : member.kind === 'codex' ? 'live · 直播' : (group.owner === member.sessionId ? '群主' : '成员')],
+    ]
+    if (member.kind === 'codex') {
+      const cfg = member.codex
+      infoRows.push(['模型 / 档位', (cfg?.model ?? (agentOfMember(member) === 'codex' ? 'gpt-6.2-sol' : '缺省')) + (cfg?.effort !== undefined ? ' / ' + cfg.effort : '')])
+      infoRows.push(['沙箱 / 审批', (cfg?.sandbox ?? 'danger-full-access') + ' / ' + (cfg?.approvalPolicy ?? 'never')])
+      if ((cfg?.writableRoots ?? []).length > 0) infoRows.push(['额外可写根', (cfg?.writableRoots ?? []).join(', ')])
+    }
+    if (member.deliverState === 'delivery-dead') infoRows.push(['投递健康', '⛔ 已停用' + (member.deliverReason !== undefined ? '：' + member.deliverReason : '')])
+    else if (member.deliverState === 'blocked-desktop') infoRows.push(['投递健康', '⏳ 桌面占用，已停重试' + (member.deliverReason !== undefined ? '：' + member.deliverReason : '')])
+    else if (member.paused === true) infoRows.push(['投递健康', '⏸ 防烧闸暂停'])
+    for (const [label, value] of infoRows) {
+      const row = doc.createElement('div')
+      row.className = 'g-member-card-row'
+      row.append(el('span', 'color:var(--dsw-alias-label-tertiary,#8c97aa);font-size:11px;min-width:64px;', label), el('span', 'font-size:11.5px;flex:1 1 auto;text-align:right;word-break:break-word;', value))
+      memberCard.appendChild(row)
+    }
+
+    const actions = doc.createElement('div')
+    actions.className = 'g-member-card-actions'
+    const mkAction = (label: string, run: () => void, cls = 'soft'): void => {
+      const b = doc.createElement('button')
+      b.type = 'button'
+      b.className = 'g-btn ' + cls
+      b.textContent = label
+      b.addEventListener('click', run)
+      actions.appendChild(b)
+    }
+    mkAction('@ 提及', () => {
+      targets.add(sessionId)
+      renderChips()
+      closeMemberCard()
+      input.focus()
+    })
+    if (member.kind === 'codex') {
+      mkAction('改策略…', () => { closeMemberCard(); openCodexPolicy(member) })
+      if (agentOfMember(member) === 'codex') {
+        mkAction('看账', () => {
+          closeMemberCard()
+          void openCodexItems(member.codex?.threadId ?? '', displayName)
+        })
+      }
+      if (member.codex?.mode === 'queue' && agentOfMember(member) === 'codex') {
+        mkAction('叫停当前回合（不可用）', () => { hint.textContent = CODEX_QUEUE_LOCKED_TEXT }, 'ghost')
+      } else {
+        mkAction('中断当前回合', () => {
+          closeMemberCard()
+          const extAgent = agentOfMember(member)
+          const extLabel = agentLabelOf(extAgent)
+          void (async () => {
+            const body = interruptBodyOf(group.id, sessionId)
+            const answer = extAgent === 'codex'
+              ? await call(CODEX_INTERRUPT_ROUTE, body)
+              : await call(AGENT_INTERRUPT_ROUTE, body)
+            hint.textContent = answer.ok === true ? '已叫停外部 ' + extLabel + ' 成员' : '叫停失败：' + String(answer.message ?? '未知原因')
+            await refresh()
+          })()
+        }, 'danger')
+      }
+    } else {
+      if (group.owner !== member.sessionId) {
+        mkAction('设为群主', () => {
+          closeMemberCard()
+          void (async () => { await call(OWNER_ROUTE, { groupId: group.id, sessionId }); await refresh() })()
+        })
+      }
+      mkAction('设置身份…', () => { closeMemberCard(); openRoleEditorFor(member, '设置身份') })
+      mkAction('设置头像…', () => { closeMemberCard(); avatarTarget = sessionId; avatarPick.click() })
+    }
+    mkAction('更多操作…', () => {
+      closeMemberCard()
+      const rect = typeof panel.getBoundingClientRect === 'function' ? panel.getBoundingClientRect() : { left: 120, top: 80 }
+      openCtx(rect.left + 60, rect.top + 70, sessionId)
+    }, 'ghost')
+    memberCard.append(actions)
+    memberCard.style.display = 'block'
+  }
+  const openMemberCard = (sessionId: string): void => {
+    if (memberCardOpenId === sessionId && memberCard.style.display === 'block') { closeMemberCard(); return }
+    renderMemberCard(sessionId)
+  }
+
+  let memberPageSearchEl: HTMLInputElement | undefined
+  const renderMembersPane = (): void => {
+    const group = current()
+    membersPane.replaceChildren()
+    memberPageSearchEl = undefined
+    if (group === undefined) return
+    const titleRow = doc.createElement('div')
+    titleRow.className = 'g-page-title-row'
+    const titleText = doc.createElement('div')
+    const pageTitleEl = el('div', '', '群成员'); pageTitleEl.className = 'g-page-title'
+    const pageSubEl = el('div', '', 'DSH 会话与外部 Agent 统一管理；点击成员打开成员卡片，可改身份、@ 提及、改策略与看账。'); pageSubEl.className = 'g-page-sub'
+    titleText.append(pageTitleEl, pageSubEl)
+    const inviteBtn = doc.createElement('button')
+    inviteBtn.type = 'button'
+    inviteBtn.className = 'g-btn primary'
+    inviteBtn.textContent = '＋ 加人'
+    inviteBtn.addEventListener('click', () => { addMemberBtn.click() })
+    titleRow.append(titleText, inviteBtn)
+    membersPane.appendChild(titleRow)
+    const searchWrap = doc.createElement('div')
+    searchWrap.className = 'g-search'
+    searchWrap.style.cssText = 'margin-bottom:12px;max-width:280px;'
+    const searchIcon = doc.createElement('span')
+    searchIcon.textContent = '⌕'
+    const searchInput = doc.createElement('input')
+    searchInput.type = 'text'
+    searchInput.placeholder = '搜索成员昵称 / 角色 / 模型'
+    searchInput.value = memberPageQuery
+    searchInput.addEventListener('input', () => {
+      memberPageQuery = String(searchInput.value ?? '').trim().toLowerCase()
+      const pos = typeof searchInput.selectionStart === 'number' ? searchInput.selectionStart : memberPageQuery.length
+      renderMembersPane()
+      if (memberPageSearchEl !== undefined) {
+        memberPageSearchEl.focus()
+        try { memberPageSearchEl.setSelectionRange(pos, pos) } catch { /* ignore */ }
+      }
+    })
+    memberPageSearchEl = searchInput
+    searchWrap.append(searchIcon, searchInput)
+    membersPane.appendChild(searchWrap)
+    const filtered = group.members.filter((member) => {
+      if (memberPageQuery === '') return true
+      return ((member.name ?? '') + ' ' + (member.role ?? '') + ' ' + shortId(member.sessionId) + ' ' + (member.kind === 'codex' ? agentLabelOf(agentOfMember(member)) : 'dsh')).toLowerCase().indexOf(memberPageQuery) >= 0
+    })
+    const sections: Array<{ title: string; members: MemberView[] }> = [
+      { title: 'DSH 会话', members: filtered.filter((m) => m.kind !== 'codex') },
+      { title: '外部 Agent', members: filtered.filter((m) => m.kind === 'codex') },
+    ]
+    if (filtered.length === 0) {
+      membersPane.appendChild(el('div', 'padding:18px 0;text-align:center;font-size:12px;color:var(--dsw-alias-label-tertiary,#8c97aa);', '没有匹配的成员。'))
+      return
+    }
+    for (const section of sections) {
+      if (section.members.length === 0) continue
+      const title = el('div', 'margin:12px 2px 7px;font-size:11.5px;font-weight:650;color:var(--dsw-alias-label-secondary,#5b677b);', section.title + ' ' + section.members.length)
+      membersPane.appendChild(title)
+      for (const member of section.members) {
+        const row = doc.createElement('div')
+        row.className = 'g-member-page-row'
+        row.appendChild(memberAvatarNode(member, member.kind === 'codex' ? 'a1' : 'a0'))
+        const info = doc.createElement('div')
+        info.style.cssText = 'flex:1 1 auto;min-width:0;'
+        const name = member.name?.trim() || shortId(member.sessionId)
+        const codexBadge = member.kind === 'codex' ? badgeOf(member) : ''
+        const nameRow = el('div', 'font-size:12.5px;font-weight:600;' + nameColor(member) + 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;', (group.owner === member.sessionId ? '👑 ' : '') + name + codexBadge)
+        const sub = el('div', 'margin-top:2px;font-size:11px;color:var(--dsw-alias-label-tertiary,#8c97aa);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;',
+          (member.role?.trim() || (member.kind === 'codex' ? '外部 · ' + agentLabelOf(agentOfMember(member)) : '未设身份')) + (member.kind === 'codex' && member.codex?.model !== undefined ? ' · ' + member.codex.model + (member.codex.effort !== undefined ? ' / ' + member.codex.effort : '') : ''))
+        info.append(nameRow, sub)
+        row.appendChild(info)
+        const acts = doc.createElement('div')
+        acts.style.cssText = 'display:flex;gap:5px;flex:0 0 auto;'
+        const mkMini = (label: string, run: () => void, cls = ''): void => {
+          const b = doc.createElement('button')
+          b.type = 'button'
+          b.className = 'g-mini-btn' + (cls !== '' ? ' ' + cls : '')
+          b.textContent = label
+          b.addEventListener('click', run)
+          acts.appendChild(b)
+        }
+        mkMini('查看', () => { renderMemberCard(member.sessionId) }, 'brand')
+        if (member.kind === 'codex') {
+          mkMini('策略', () => { openCodexPolicy(member) })
+          if (agentOfMember(member) === 'codex') mkMini('看账', () => { void openCodexItems(member.codex?.threadId ?? '', name) })
+        }
+        row.appendChild(acts)
+        membersPane.appendChild(row)
+      }
+    }
+  }
+
+  let settingsNameEl: HTMLInputElement | undefined
+  const renderSettingsPane = (): void => {
+    const group = current()
+    settingsPane.replaceChildren()
+    settingsNameEl = undefined
+    if (group === undefined) return
+    const titleRow = doc.createElement('div')
+    titleRow.className = 'g-page-title-row'
+    const titleText = doc.createElement('div')
+    const title = el('div', '', '群设置'); title.className = 'g-page-title'
+    const sub = el('div', 'margin-top:2px;color:var(--dsw-alias-label-tertiary,#8c97aa);font-size:11px;line-height:1.5;', '低频配置与危险操作集中在这里，避免在聊天主界面误触。')
+    titleText.append(title, sub)
+    titleRow.appendChild(titleText)
+    settingsPane.appendChild(titleRow)
+
+    const profileCard = doc.createElement('div')
+    profileCard.className = 'g-card'
+    profileCard.appendChild(el('div', '', '群资料'))
+    profileCard.firstElementChild?.setAttribute?.('class', 'g-card-title')
+    const nameRow = doc.createElement('div')
+    nameRow.className = 'g-settings-row'
+    const nameText = doc.createElement('div')
+    const nameLabel = el('div', '', '群名称'); nameLabel.className = 'g-settings-label'
+    const nameDesc = el('div', '', '显示在左侧会话列表、标题栏与群消息头部。'); nameDesc.className = 'g-settings-desc'
+    nameText.append(nameLabel, nameDesc)
+    const nameEditWrap = doc.createElement('div')
+    nameEditWrap.style.cssText = 'display:flex;align-items:center;gap:6px;'
+    const nameInput = doc.createElement('input')
+    nameInput.className = 'g-field'
+    nameInput.style.cssText = 'width:200px;max-width:46%;height:30px;'
+    nameInput.maxLength = 40
+    nameInput.value = group.name
+    settingsNameEl = nameInput
+    const saveNameBtn = doc.createElement('button')
+    saveNameBtn.type = 'button'
+    saveNameBtn.className = 'g-mini-btn brand'
+    saveNameBtn.textContent = '保存'
+    saveNameBtn.addEventListener('click', () => {
+      const next = nameInput.value.trim()
+      if (next === '' || next === group.name) { if (next === '') hint.textContent = '群名称不能为空'; return }
+      void (async () => {
+        const answer = await call(RENAME_ROUTE, { groupId: group.id, name: next })
+        hint.textContent = answer.ok === true ? '群名称已更新' : '改名失败：' + String(answer.message ?? '未知原因')
+        await refresh()
+      })()
+    })
+    nameEditWrap.append(nameInput, saveNameBtn)
+    nameRow.append(nameText, nameEditWrap)
+    profileCard.appendChild(nameRow)
+
+    const avatarRow = doc.createElement('div')
+    avatarRow.className = 'g-settings-row'
+    const avatarText = doc.createElement('div')
+    const avatarLabel = el('div', '', '群头像与成员头像'); avatarLabel.className = 'g-settings-label'
+    const avatarDesc = el('div', '', '群头像按群名首字生成；成员头像由各成员设置（小云雀经济档，每人 60 积分）。'); avatarDesc.className = 'g-settings-desc'
+    avatarText.append(avatarLabel, avatarDesc)
+    const avatarRight = doc.createElement('div')
+    avatarRight.style.cssText = 'display:flex;align-items:center;gap:7px;'
+    const groupAvatar = el('span', 'width:32px;height:32px;border-radius:9px;background:var(--dsw-alias-brand-soft,rgba(77,107,254,.1));color:var(--dsw-alias-brand-primary,#4d6bfe);display:inline-flex;align-items:center;justify-content:center;font-weight:700;', group.name.trim().slice(0, 1) || '群')
+    avatarRight.append(groupAvatar, askAvatarBtn)
+    avatarRow.append(avatarText, avatarRight)
+    profileCard.appendChild(avatarRow)
+
+    const ownerRow = doc.createElement('div')
+    ownerRow.className = 'g-settings-row'
+    const ownerLeft = doc.createElement('div')
+    const ownerLabel = el('div', '', '群主'); ownerLabel.className = 'g-settings-label'
+    const ownerDesc = el('div', '', '群主可以把其他成员设为新群主（转移后原群主变为普通成员）。'); ownerDesc.className = 'g-settings-desc'
+    ownerLeft.append(ownerLabel, ownerDesc)
+    ownerRow.append(ownerLeft, el('div', 'display:flex;align-items:center;gap:6px;font-size:12px;', (group.ownerName ?? '未设')))
+    profileCard.appendChild(ownerRow)
+
+    const idRow = doc.createElement('div')
+    idRow.className = 'g-settings-row'
+    const idLeft = doc.createElement('div')
+    const idLabel = el('div', '', '群 ID'); idLabel.className = 'g-settings-label'
+    const idDesc = el('div', '', '排查日志与外部成员配置时使用。'); idDesc.className = 'g-settings-desc'
+    idLeft.append(idLabel, idDesc)
+    idRow.append(idLeft, el('span', 'font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;color:var(--dsw-alias-label-secondary,#5b677b);', group.id))
+    profileCard.appendChild(idRow)
+    settingsPane.appendChild(profileCard)
+
+    const observeCard = doc.createElement('div')
+    observeCard.className = 'g-card'
+    const observeTitle = el('div', '', '外部 Agent 默认观测档位'); observeTitle.className = 'g-card-title'
+    observeCard.appendChild(observeTitle)
+    const observeRow = doc.createElement('div')
+    observeRow.className = 'g-settings-row'
+    const observeLeft = doc.createElement('div')
+    const observeLabel = el('div', '', '群记录降噪'); observeLabel.className = 'g-settings-label'
+    const observeDesc = el('div', '', 'turn：只留发言与回合摘要（推荐）；item：旧版全量命令逐条进群记录。'); observeDesc.className = 'g-settings-desc'
+    observeLeft.append(observeLabel, observeDesc)
+    const level = group.codexObserve === 'item' ? 'item' : 'turn'
+    const observeBtns = doc.createElement('div')
+    observeBtns.style.cssText = 'display:flex;gap:6px;'
+    for (const choice of ['turn', 'item'] as const) {
+      const b = doc.createElement('button')
+      b.type = 'button'
+      b.className = 'g-mini-btn' + (level === choice ? ' brand' : '')
+      b.textContent = choice === 'turn' ? 'turn（降噪）' : 'item（全量）'
+      b.addEventListener('click', () => {
+        if (choice === level) return
+        void (async () => {
+          const answer = await call(CODEX_OBSERVE_ROUTE, { groupId: group.id, level: choice })
+          hint.textContent = answer.ok === true
+            ? '观测档位已切到 ' + choice + (choice === 'item' ? '（命令会逐条进群）' : '（正常命令不再进群）')
+            : '切观测档位失败：' + String(answer.message ?? '未知原因')
+          await refresh()
+        })()
+      })
+      observeBtns.appendChild(b)
+    }
+    observeRow.append(observeLeft, observeBtns)
+    observeCard.appendChild(observeRow)
+    settingsPane.appendChild(observeCard)
+
+    const dangerCard = doc.createElement('div')
+    dangerCard.className = 'g-card'
+    dangerCard.style.borderColor = 'rgba(220,76,90,.28)'
+    dangerCard.style.background = 'rgba(220,76,90,.045)'
+    const dangerTitle = el('div', '', '危险操作'); dangerTitle.className = 'g-card-title'; dangerTitle.style.color = 'var(--dsw-alias-state-danger-primary,#dc4c5a)'
+    dangerCard.appendChild(dangerTitle)
+    const dangerRow = doc.createElement('div')
+    dangerRow.className = 'g-settings-row'
+    dangerRow.style.borderBottom = '0'
+    dangerRow.style.paddingBottom = '0'
+    const dangerLeft = doc.createElement('div')
+    const dangerLabel = el('div', '', '解散本群'); dangerLabel.className = 'g-settings-label'
+    const dangerDesc = el('div', '', '解散后所有成员收到通知，聊天记录与成员关系无法恢复。'); dangerDesc.className = 'g-settings-desc'
+    dangerLeft.append(dangerLabel, dangerDesc)
+    dissolveBtn.className = 'g-btn danger'
+    dangerRow.append(dangerLeft, dissolveBtn)
+    dangerCard.appendChild(dangerRow)
+    settingsPane.appendChild(dangerCard)
+  }
+
   const render = (): void => {
     renderGroups()
     renderHead()
     renderMsgs()
     renderMembers()
     renderChips()
+    renderMembersPane()
+    renderSettingsPane()
+    hint.style.display = hint.textContent === HINT || hint.textContent === '' ? 'none' : 'block'
+    if (memberCardOpenId !== '' && memberCard.style.display === 'block') {
+      const stillThere = current()?.members.some((row) => row.sessionId === memberCardOpenId) === true
+      if (stillThere) renderMemberCard(memberCardOpenId)
+      else closeMemberCard()
+    }
   }
 
   /* ── 数据 ─────────────────────────────────────────────── */
@@ -1457,6 +2471,12 @@ const msgs = doc.createElement('div')
     ctxMenu.style.display = 'block'
   }
   doc.addEventListener('click', hideCtx)
+  doc.addEventListener('click', (event) => {
+    if (headMenu.style.display !== 'block') return
+    const target = event.target as (HTMLElement & { closest?: (selector: string) => unknown }) | null
+    if (target !== null && typeof target.closest === 'function' && (target.closest('[data-role="group-more"]') !== null || target.closest('.g-menu') !== null)) return
+    headMenu.style.display = 'none'
+  })
 
   /*
    * 群公告（2026-11-26 用户口径，对标 QQ）：横幅本身就是入口——点横幅 / 「编辑」/ 标题旁 📢
@@ -1466,6 +2486,8 @@ const msgs = doc.createElement('div')
   const openAnnouncement = (): void => {
     const group = current()
     if (group === undefined) return
+    activeTab = 'announcement'
+    render()
     annoInput.value = group.announcement ?? ''
     annoCount.textContent = annoInput.value.length + ' / 500'
     annoEditor.style.display = 'block'
@@ -1548,29 +2570,45 @@ const msgs = doc.createElement('div')
     const group = current()
     if (group === undefined) return
     atMenu.replaceChildren()
-    const rows: Array<{ label: string; ids: string[]; color?: string }> = [
-      { label: '全体（' + group.members.length + ' 人）', ids: group.members.map((member) => member.sessionId) },
-      ...group.members.map((member) => ({
-        label: (member.name?.trim() || shortId(member.sessionId)) + (member.role === undefined ? '' : '（' + member.role + '）'),
+    const caret = typeof input.selectionStart === 'number' ? input.selectionStart : input.value.length
+    const before = input.value.slice(0, caret)
+    const hit = /@([^@\s]*)$/.exec(before)
+    const query = (hit === null || hit[1] === undefined ? '' : hit[1]).toLowerCase()
+    const rows: Array<{ label: string; ids: string[]; color?: string }> = []
+    if (query === '' || '全体'.indexOf(query) >= 0) {
+      rows.push({ label: '全体（' + group.members.length + ' 人）', ids: group.members.map((member) => member.sessionId) })
+    }
+    for (const member of group.members) {
+      const name = member.name?.trim() || shortId(member.sessionId)
+      const label = name + (member.role === undefined || member.role === '' ? '' : '（' + member.role + '）')
+      if (query !== '' && label.toLowerCase().indexOf(query) < 0 && name.toLowerCase().indexOf(query) < 0) continue
+      rows.push({
+        label,
         ids: [member.sessionId],
         // 200 拍板④：@ 候选里外部成员的名字同样玫红（DSH 成员不动）
         ...(member.kind === 'codex' ? { color: 'color:' + CODEX_NAME_COLOR + ';' } : {}),
-      })),
-    ]
+      })
+    }
+    if (rows.length === 0) {
+      atMenu.appendChild(el('div', 'padding:9px 10px;font-size:12px;color:var(--dsw-alias-label-tertiary,#8c97aa);', '没有匹配的成员'))
+    }
     for (const row of rows) {
-      const item = el('button', 'display:block;width:100%;text-align:left;border:0;background:#fff;padding:6px 10px;cursor:pointer;font-size:12.5px;' + (row.color ?? 'color:#1d3f8f;'), row.label)
-      item.addEventListener('mousedown', (event) => {
-        event.preventDefault()
+      const item = el('button', 'display:block;width:100%;text-align:left;border:0;background:transparent;padding:6px 10px;cursor:pointer;font-size:12.5px;' + (row.color ?? 'color:var(--dsw-alias-label-primary,#1b2333);'), row.label)
+      ;(item as unknown as { type?: string }).type = 'button'
+      item.setAttribute('data-role', 'group-at-candidate')
+      let picked = false
+      const pick = (): void => {
+        if (picked) return
+        picked = true
         for (const id of row.ids) targets.add(id)
         /*
          * ② 只删掉光标前那段「@query」，**光标后面的内容原样保留**（2026-11-25 用户报：选人会把已打的字吃掉）。
-         * 以前是 `value.replace(/@[^@]*$/, '')`：正则锚在字符串末尾，等于把 @ 之后的整句都删了。
          */
-        const caret = input.selectionStart ?? input.value.length
-        const before = input.value.slice(0, caret)
-        const after = input.value.slice(caret)
-        const cleaned = before.replace(/@[^@]*$/, '')
-        input.value = cleaned + after
+        const pos = typeof input.selectionStart === 'number' ? input.selectionStart : input.value.length
+        const head = input.value.slice(0, pos)
+        const tail = input.value.slice(pos)
+        const cleaned = head.replace(/@[^@]*$/, '')
+        input.value = cleaned + tail
         try {
           input.setSelectionRange(cleaned.length, cleaned.length)
         } catch {
@@ -1579,11 +2617,17 @@ const msgs = doc.createElement('div')
         renderChips()
         hideAt()
         input.focus()
+      }
+      item.addEventListener('mousedown', (event) => {
+        ;(event as { preventDefault?: () => void }).preventDefault?.()
+        pick()
       })
+      item.addEventListener('click', () => pick())
       atMenu.appendChild(item)
     }
     atMenu.style.display = 'block'
   }
+
   input.addEventListener('input', () => {
     if (/@[^@]*$/.test(input.value)) showAt()
     else hideAt()
@@ -1611,6 +2655,8 @@ const msgs = doc.createElement('div')
         renderImages()
       }
       hint.textContent = answer.ok === true ? HINT : '发送有问题：' + String(answer.message ?? '未知原因')
+      hint.style.display = answer.ok === true ? 'none' : 'block'
+      if (answer.ok === true) markSeen(group.id)
       await refresh()
       sendBtn.disabled = false
     })()
@@ -1953,15 +2999,26 @@ const msgs = doc.createElement('div')
   dissolveBtn.addEventListener('click', () => {
     const group = current()
     if (group === undefined) return
-    void (async () => {
-      const answer = await call(DISSOLVE_ROUTE, { groupId: group.id })
-      hint.textContent = answer.ok === true ? '群已解散，全体成员都收到通知' : '解散失败：' + String(answer.message ?? '未知原因')
-      await refresh()
-    })()
+    dissolveConfirmText.textContent = '确定要解散「' + group.name + '」吗？解散后全体成员都会收到通知，聊天记录与成员关系无法恢复。'
+    dissolveConfirmOk = () => {
+      void (async () => {
+        const answer = await call(DISSOLVE_ROUTE, { groupId: group.id })
+        hint.textContent = answer.ok === true ? '群已解散，全体成员都收到通知' : '解散失败：' + String(answer.message ?? '未知原因')
+        await refresh()
+      })()
+    }
+    dissolveConfirm.style.display = 'block'
   })
 
   /** 统一的收起动作：隐藏面板 + 清掉轮询/去重定时器（原 closeBtn 漏清 strays，隐藏后定时器还在跑）。 */
   const hidePanel = (): void => {
+    markSeen(currentId)
+    closeMemberCard()
+    dissolveConfirm.style.display = 'none'
+    roleBox.style.display = 'none'
+    policyBox.style.display = 'none'
+    headMenu.style.display = 'none'
+    hideAt()
     opened = false
     panel.style.display = 'none'
     if (pollTimer !== undefined) {
@@ -1976,6 +3033,9 @@ const msgs = doc.createElement('div')
   // Esc 兜底：焦点不在输入框、且没有二级层/小窗打开时，按 Esc 收起面板
   const onPanelKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape' || !opened) return
+    if (memberCard.style.display === 'block') { closeMemberCard(); return }
+    if (dissolveConfirm.style.display === 'block') { dissolveConfirm.style.display = 'none'; return }
+    if (headMenu.style.display === 'block') { headMenu.style.display = 'none'; return }
     if (overlay.style.display === 'flex' || roleBox.style.display === 'block' || policyBox.style.display === 'block') return
     const target = event.target as HTMLElement | null
     const tag = target && typeof target.tagName === 'string' ? target.tagName.toUpperCase() : ''
