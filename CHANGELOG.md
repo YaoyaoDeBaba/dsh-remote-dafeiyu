@@ -1,3 +1,11 @@
+## 0.9.0-dafeiyu.245 —— 群面板恢复蓝白主题 + 对齐方案稿布局（2026-12-25）
+
+- 真机现象：DSH 重启加载 .243 后，群面板整体变成黑白灰「祭奠风」，与方案稿的蓝白配色相差很大，窄窗口下三栏也显得比预览更挤。
+- 根因：GROUPS_CSS 和内联样式直接使用宿主 `--dsw-alias-*` 令牌；DSH 默认主题的 brand/bg 是黑白灰单色（预览稿里这些令牌被单独覆盖成了蓝白），真实宿主里一概失效。
+- 修复：群面板（含右键菜单 .g-ctx）改用独立作用域的蓝白 palette（--g-brand #4d6bfe / 深色 #7b93ff、--g-bg-2 #f7f9fd、蓝白气泡/淡紫外部气泡/5 色浅色头像），用 `light-dark()` 跟随 DSH 当前浅/深色；CSS 与内联样式里不再引用任何 `var(--dsw-alias-*)`。
+- 布局：三栏改为 `clamp(184px,19vw,224px) minmax(0,1fr) clamp(206px,21vw,248px)`，窄窗口优先保中栏宽度；消息主体 flex:1、滚动条/选中底/按钮配色对齐方案稿。
+- 测试：新增 `tests/groups-theme.test.ts`（4 条）：无宿主单色令牌引用、palette 蓝白值与 light-dark 完整、发送按钮/选中态/气泡/头像用蓝白令牌、三栏 clamp 布局与 5 色头像块。另用宿主单色令牌 + 面板 CSS 做无头渲染核对：浅色下发送按钮 rgb(77,107,254)、侧栏 #f7f9fd、气泡 #f6f0ff，深色下按钮 rgb(123,147,255)、面板 #1a1e2b。
+
 ## 0.9.0-dafeiyu.244 —— 修复手机端发图被内核拒绝：commands.prompt 补 source（2026-12-25）
 
 - 真机现象：同一张图片桌面端可发，手机端报「图片附件被内核拒绝：prompt rejected: Error: session event "agent/inbox/spliced" carries non-JSON-serializable data；识图兜底也没成：HTTP 429 token-plan quota exhausted」。
