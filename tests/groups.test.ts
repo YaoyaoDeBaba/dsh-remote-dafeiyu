@@ -26,7 +26,7 @@ function makeDeps(over: { failFor?: string[] } = {}) {
   return { dir, sent, groups }
 }
 
-test('建群：发起方自动入群，成员去重，名字必填；上限 20 人', () => {
+test('建群：发起方自动入群，成员去重，名字必填；上限 25 人', () => {
   const { dir, groups } = makeDeps()
   try {
     const created = groups.create({ name: '前后端联调', me: 'session-front', members: ['session-back', 'session-back'] })
@@ -37,10 +37,10 @@ test('建群：发起方自动入群，成员去重，名字必填；上限 20 �
       '自己在前、重复的去重',
     )
     assert.equal(groups.create({ name: '  ' }).ok, false, '没有名字要拒')
-    assert.equal(MAX_MEMBERS, 20, '群员上限 20')
+    assert.equal(MAX_MEMBERS, 25, '群员上限 25')
     const full = groups.create({ name: 'x', me: 'a', members: Array.from({ length: MAX_MEMBERS - 1 }, (_, i) => 's' + i) })
-    assert.equal(full.ok, true, '20 人正好可以建')
-    assert.equal(full.group!.members.length, 20)
+    assert.equal(full.ok, true, '25 人正好可以建')
+    assert.equal(full.group!.members.length, 25)
     assert.equal(groups.create({ name: 'x', me: 'a', members: Array.from({ length: MAX_MEMBERS }, (_, i) => 's' + i) }).ok, false, '超员要拒')
   } finally {
     rmSync(dir, { recursive: true, force: true })

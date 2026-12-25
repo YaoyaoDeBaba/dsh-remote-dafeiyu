@@ -16,7 +16,7 @@
  *
  * 1. 先落盘再投递：送失败还能 read 补发，不会凭空消失；
  * 2. 送不到不许静默：逐条带回 failed（谁没收到、为什么）；
- * 3. 只投给成员；上限 20 人、单条 4000 字；
+ * 3. 只投给成员；上限 25 人、单条 4000 字；
  * 4. 投递正文带**当时的名单**与「怎么回复」——这就是成员「实时知道群里有谁」的唯一来源；
  * 5. 机制层**不再有互吹闸**（2026-11-26 用户口径：闸会误杀正常协作，删机制、只留纪律）——
  *    剩下的是 `ECHO_DISCIPLINE` 那套文案：照旧拼进投递正文与常驻 system 段；
@@ -60,7 +60,7 @@ export interface GroupMember {
      * 外部成员种类（2026-12-10，206）：缺省/不写 = 'codex'（桌面 app-server，行为与 205 一字不变）；
      * 'minimax'/'qoder'/'codebuddy' = CLI 进程成员（复用同一份成员配置，投递走 src/cliagent）。
      */
-    agent?: 'minimax' | 'qoder' | 'codebuddy' | 'grok'
+    agent?: 'minimax' | 'qoder' | 'codebuddy' | 'grok' | 'kimiwork'
     /** codex 线程 id；CLI 成员用成员自己的 sessionId（threadId 字段保留以兼容类型）。 */
     threadId: string
     /** CLI 会话续接键（minimax --session / qoder --resume）；首回合后由 CLI service 写回。 */
@@ -161,35 +161,36 @@ export interface GroupRecord {
  * 外部成员种类（2026-12-10，206 冻结契约 #1；207 加 codebuddy）：沿用 kind:'codex' 作为「外部成员」语义，
  * 新增 codex.agent 区分 codex / minimax / qoder / codebuddy；**老记录没有 agent 键 ⇒ 'codex'**。
  */
-export type ExternalAgentId = 'codex' | 'minimax' | 'qoder' | 'codebuddy' | 'grok'
-export const EXTERNAL_AGENT_IDS: ExternalAgentId[] = ['codex', 'minimax', 'qoder', 'codebuddy', 'grok']
+export type ExternalAgentId = 'codex' | 'minimax' | 'qoder' | 'codebuddy' | 'grok' | 'kimiwork'
+export const EXTERNAL_AGENT_IDS: ExternalAgentId[] = ['codex', 'minimax', 'qoder', 'codebuddy', 'grok', 'kimiwork']
 export const EXTERNAL_AGENT_LABELS: Record<ExternalAgentId, string> = {
   codex: 'Codex',
   minimax: 'MiniMax',
   qoder: 'Qoder',
   codebuddy: 'CodeBuddy',
   grok: 'Grok',
+  kimiwork: 'KimiWork',
 }
 /**
  * CLI 成员（每回合一个进程）的 agent 集合（207）：groups/bridge/panel 都按它分流。
  * 与 cliagent/types 的 CLI_AGENT_IDS 是同一组值（判据 tests/ext-agents-codebuddy-207 钉 parity），
  * 两边各自声明是因为依赖方向只能 agent → groups（groups 不许 import CLI 域）。
  */
-export const CLI_EXTERNAL_AGENT_IDS: ExternalAgentId[] = ['minimax', 'qoder', 'codebuddy', 'grok']
+export const CLI_EXTERNAL_AGENT_IDS: ExternalAgentId[] = ['minimax', 'qoder', 'codebuddy', 'grok', 'kimiwork']
 export function isCliExternalAgent(agent: ExternalAgentId): boolean {
   return agent !== 'codex'
 }
 
 /** 成员属于哪个外部 agent（DSH 会话成员返回 'codex'，调用方先判 kind）。 */
 export function externalAgentOf(
-  member: { kind?: 'codex'; codex?: { agent?: 'minimax' | 'qoder' | 'codebuddy' | 'grok' } } | undefined | null,
+  member: { kind?: 'codex'; codex?: { agent?: 'minimax' | 'qoder' | 'codebuddy' | 'grok' | 'kimiwork' } } | undefined | null,
 ): ExternalAgentId {
   const agent = member?.codex?.agent
-  return agent === 'minimax' || agent === 'qoder' || agent === 'codebuddy' || agent === 'grok' ? agent : 'codex'
+  return agent === 'minimax' || agent === 'qoder' || agent === 'codebuddy' || agent === 'grok' || agent === 'kimiwork' ? agent : 'codex'
 }
 
-/** 外部成员显示名（Codex / MiniMax / Qoder / CodeBuddy）。 */
-export function externalAgentLabel(member: { kind?: 'codex'; codex?: { agent?: 'minimax' | 'qoder' | 'codebuddy' | 'grok' } } | undefined | null): string {
+/** 外部成员显示名（Codex / MiniMax / Qoder / CodeBuddy / Grok / KimiWork）。 */
+export function externalAgentLabel(member: { kind?: 'codex'; codex?: { agent?: 'minimax' | 'qoder' | 'codebuddy' | 'grok' | 'kimiwork' } } | undefined | null): string {
   return EXTERNAL_AGENT_LABELS[externalAgentOf(member)]
 }
 
@@ -318,7 +319,7 @@ export interface DeliveryResult {
   skipped?: string
 }
 
-export const MAX_MEMBERS = 20
+export const MAX_MEMBERS = 25
 export const MAX_MESSAGE_CHARS = 4_000
 /** 群公告上限（2026-11-26）：超了按 500 截断，不报错——省得用户被字数卡住。 */
 export const MAX_ANNOUNCEMENT_CHARS = 500
@@ -391,7 +392,9 @@ export const QODER_ROSTER_TAG = '〔外部qoder〕'
 export const CODEBUDDY_ROSTER_TAG = '〔外部codebuddy〕'
 /** 216：Grok（xAI 官方 CLI）的名单标记（前四条一字不动）。 */
 export const GROK_ROSTER_TAG = '〔外部grok〕'
-export function externalRosterTag(member: { kind?: 'codex'; codex?: { agent?: 'minimax' | 'qoder' | 'codebuddy' | 'grok' } }): string {
+/** 2026-12-25：Kimi Work（Daimon CLI）的名单标记（前五条一字不动）。 */
+export const KIMIWORK_ROSTER_TAG = '〔外部kimiwork〕'
+export function externalRosterTag(member: { kind?: 'codex'; codex?: { agent?: 'minimax' | 'qoder' | 'codebuddy' | 'grok' | 'kimiwork' } }): string {
   const agent = externalAgentOf(member)
   return agent === 'minimax'
     ? MINIMAX_ROSTER_TAG
@@ -401,7 +404,9 @@ export function externalRosterTag(member: { kind?: 'codex'; codex?: { agent?: 'm
         ? CODEBUDDY_ROSTER_TAG
         : agent === 'grok'
           ? GROK_ROSTER_TAG
-          : CODEX_ROSTER_TAG
+          : agent === 'kimiwork'
+            ? KIMIWORK_ROSTER_TAG
+            : CODEX_ROSTER_TAG
 }
 
 /**
@@ -807,7 +812,7 @@ export function codexJoinNotice(group: GroupRecord, titleOf?: (sessionId: string
  */
 export function cliAgentJoinNotice(
   group: GroupRecord,
-  agent: 'minimax' | 'qoder' | 'codebuddy' | 'grok',
+  agent: 'minimax' | 'qoder' | 'codebuddy' | 'grok' | 'kimiwork',
   titleOf?: (sessionId: string) => string | undefined,
   cwd?: string,
   sessionKey?: string,
@@ -1656,7 +1661,7 @@ export function createGroups(deps: GroupsDeps) {
      */
     async inviteCliAgent(input: {
       id: string
-      agent: 'minimax' | 'qoder' | 'codebuddy' | 'grok'
+      agent: 'minimax' | 'qoder' | 'codebuddy' | 'grok' | 'kimiwork'
       /** 成员 id（调用方生成；threadId 字段同样落成它，类型兼容 codex 成员）。 */
       sessionId?: string
       sessionKey?: string
@@ -1681,10 +1686,11 @@ export function createGroups(deps: GroupsDeps) {
       const group = alive.group
       const cwd = String(input.cwd ?? '').trim()
       if (cwd === '') return { ok: false, message: '外部成员需要 cwd（工作目录，执行边界）。' }
-      const agent: 'minimax' | 'qoder' | 'codebuddy' | 'grok' =
+      const agent: 'minimax' | 'qoder' | 'codebuddy' | 'grok' | 'kimiwork' =
         input.agent === 'qoder' ? 'qoder'
           : input.agent === 'codebuddy' ? 'codebuddy'
             : input.agent === 'grok' ? 'grok'
+              : input.agent === 'kimiwork' ? 'kimiwork'
               : 'minimax'
       const sessionId = String(input.sessionId ?? '').trim() || agent + '-' + Math.random().toString(36).slice(2, 10)
       if (group.members.some((member) => member.sessionId === sessionId)) {

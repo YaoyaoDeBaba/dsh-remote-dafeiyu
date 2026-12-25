@@ -380,7 +380,7 @@ test('工具：group_invite_agent 的 agent 枚举含 codebuddy 并能透传；�
     const invite = tools.find((row) => row.name === 'group_invite_agent')!
     const params = invite.parameters as { properties: { agent: { enum: string[] } } }
     // 216 追加 grok 到枚举尾部（前四个位置不动）。
-    assert.deepEqual(params.properties.agent.enum, ['codex', 'minimax', 'qoder', 'codebuddy', 'grok'])
+    assert.deepEqual(params.properties.agent.enum, ['codex', 'minimax', 'qoder', 'codebuddy', 'grok', 'kimiwork'])
     const executed = await (invite.execute as (args: unknown) => Promise<string>)({ groupId: 'g1', agent: 'codebuddy', cwd: 'D:/proj' })
     assert.equal(JSON.parse(executed).ok, true)
     assert.equal(invited[0]?.agent, 'codebuddy', 'codebuddy 原样透传给桥')
@@ -467,7 +467,7 @@ test('分页模型：tabsOf 四 tab 固定顺序；auth=required ⇒ 「需登�
     { agent: 'codex', label: 'Codex', available: true, version: '0.9.1', transport: 'app-server' },
     { agent: 'codebuddy', label: 'CodeBuddy', available: true, version: '2.190.0', transport: 'cli', defaultModel: '', models: [{ id: 'default-model' }], efforts: [], auth: 'required', installHint: '终端跑 codebuddy 后 /login' },
   ]) as Array<Record<string, any>>
-  assert.deepEqual(Array.from(tabs, (row) => row.agent), ['codex', 'minimax', 'qoder', 'codebuddy', 'grok'], '五个 tab 顺序固定（216 加 Grok）')
+  assert.deepEqual(Array.from(tabs, (row) => row.agent), ['codex', 'minimax', 'qoder', 'codebuddy', 'grok', 'kimiwork'], '六个 tab 顺序固定（216 加 Grok，2026-12-25 加 KimiWork）')
   const cb = tabs[3]!
   assert.equal(cb.label, 'CodeBuddy')
   assert.equal(cb.stateText, '需登录', 'tab 小字：需登录')

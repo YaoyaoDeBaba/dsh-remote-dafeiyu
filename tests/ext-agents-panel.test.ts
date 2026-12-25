@@ -64,7 +64,7 @@ test('五 tab 数据源（207 加 CodeBuddy，216 加 Grok）：normalizeAgents 
     { agent: 'minimax', label: 'MiniMax', available: false, installHint: 'npm i -g minimax-cli' },
   ]) as Array<Record<string, any>>
   // 207 把 tab 从三个扩成四个（CodeBuddy 排第四）；216 再补 Grok 排最后；前面的顺序与判定一字不动。
-  assert.deepEqual(Array.from(tabs, (row) => row.agent), ['codex', 'minimax', 'qoder', 'codebuddy', 'grok'], 'tab 顺序固定五 agent')
+  assert.deepEqual(Array.from(tabs, (row) => row.agent), ['codex', 'minimax', 'qoder', 'codebuddy', 'grok', 'kimiwork'], 'tab 顺序固定六 agent')
   const codex = tabs[0]!
   const mini = tabs[1]!
   const qoder = tabs[2]!
@@ -85,6 +85,9 @@ test('五 tab 数据源（207 加 CodeBuddy，216 加 Grok）：normalizeAgents 
   const grok = tabs[4]!
   assert.equal(grok.label, 'Grok', '216：第五个 tab 是 Grok')
   assert.equal(grok.available, false, '服务端没登记 grok 也要补成跳过态')
+  const kimiwork = tabs[5]!
+  assert.equal(kimiwork.label, 'KimiWork', '2026-12-25：第六个 tab 是 KimiWork')
+  assert.equal(kimiwork.available, false, '服务端没登记 kimiwork 也要补成跳过态')
 })
 
 test('模型/档位下拉：models 归一（displayName 带 id）、efforts 透传、空则老口径兜底', async () => {
@@ -106,7 +109,7 @@ test('GET /groups/agents 404 / 连不上 ⇒ missing（面板回落旧单页）�
   assert.equal(oldHost.missing, true, '旧宿主回 ok:true 但不带 agents 数组 = 没有清单 → 回落')
   const empty = ext.readAgentsAnswer({ ok: true, agents: [] }, 200)
   assert.equal(empty.missing, false, '路由在（ok:true 带 agents 数组）→ 不回落')
-  assert.equal(empty.agents.length, 5, '五个 agent 都补成跳过态（207 加 CodeBuddy，216 加 Grok）')
+  assert.equal(empty.agents.length, 6, '六个 agent 都补成跳过态（207 加 CodeBuddy，216 加 Grok，2026-12-25 加 KimiWork）')
 })
 
 test('invite 请求体字段：空值不带、resumeKey 只在给的时候带、cwd 去空白', async () => {

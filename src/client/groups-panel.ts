@@ -1594,7 +1594,7 @@ chips.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;'
     const group = current()
     midName.textContent = group?.name ?? '（未选群）'
     midMeta.textContent = group === undefined ? '' : group.members.length + ' 人 · 群主 ' + (group.ownerName ?? '未设')
-    rightTitle.textContent = group === undefined ? '群成员' : '群成员 ' + group.members.length
+    rightTitle.textContent = group === undefined ? '群成员' : '群成员（' + group.members.length + '/25）'
     barTitle.textContent = group === undefined ? '肥鱼拉群' : '肥鱼拉群 / ' + group.name
     headAvatar.textContent = group === undefined ? '鱼' : (group.name.trim().slice(0, 1) || '群')
     dissolveBtn.disabled = group === undefined

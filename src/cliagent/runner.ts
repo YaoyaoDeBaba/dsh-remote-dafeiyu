@@ -93,6 +93,7 @@ export function resolveExecutable(
     .filter((one) => one !== '')
   const exts = platform === 'win32' ? ['.exe', '.cmd', '.bat', '.ps1', ''] : ['']
   for (const name of names) {
+    if ((path.isAbsolute(name) || /[\\/]/.test(name)) && existsSync(name)) return name
     const hasExt = path.extname(name) !== ''
     for (const dir of dirs) {
       for (const ext of hasExt ? [''] : exts) {
@@ -170,11 +171,14 @@ export class ProcessCliRunner implements CliRunner {
   async probe(adapter: CliAdapter): Promise<CliProbeResult> {
     const exe = this.resolve(adapter)
     if (exe === undefined) return { available: false, version: '', exe: '' }
-    const outcome = await this.exec(exe, ['--version'], { timeoutMs: this.versionTimeoutMs })
-    const version = outcome.stdout
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .find((line) => line !== '') ?? ''
+    const argv = adapter.probeArgv ?? ['--version']
+    const outcome = await this.exec(exe, argv, {
+      timeoutMs: this.versionTimeoutMs,
+      ...(adapter.execEnv === undefined ? {} : { env: adapter.execEnv(this.env) }),
+    })
+    const version = adapter.versionOf !== undefined
+      ? adapter.versionOf(outcome.stdout)
+      : (outcome.stdout.split(/\r?\n/).map((line) => line.trim()).find((line) => line !== '') ?? '')
     return { available: outcome.code === 0 && version !== '', version, exe }
   }
 
@@ -192,7 +196,7 @@ export class ProcessCliRunner implements CliRunner {
     }
     const invocation = adapter.buildInvocation(input)
     // 216：adapter 可定制子进程环境（Grok 补 HOME/USERPROFILE）；不给就沿用运行器自己的 env。
-    const childEnv = adapter.execEnv === undefined ? this.env : adapter.execEnv(this.env)
+    const childEnv = adapter.execEnv === undefined ? this.env : adapter.execEnv(this.env, input, invocation)
     let stdout = ''
     let stderr = ''
     let timedOut = false
@@ -305,7 +309,7 @@ export class ProcessCliRunner implements CliRunner {
         clearTimeout(timer)
         if (settled || timedOut) return
         const exitCode = typeof code === 'number' ? code : null
-        const parsed = adapter.parseResult(stdout)
+        const parsed = adapter.parseResult(stdout, { input, invocation })
         const diagnostic = tail((stderr || '') + '\n' + tail(stdout))
         if (exitCode !== 0) {
           const failure = classifyCliFailure(diagnostic, exitCode, adapter.loginHint)
@@ -490,7 +494,8 @@ export class ProcessCliRunner implements CliRunner {
         /* 同上 */
       }
       child.stdout?.on('data', (chunk: unknown) => {
-        stdout = (stdout + String(Buffer.isBuffer(chunk) ? chunk.toString('utf8') : chunk)).slice(-20_000)
+        /* 探针/status 输出（kimiwork status --json 30KB+）版本号在开头：保留头部 20KB，别只留尾巴。 */
+        stdout = (stdout + String(Buffer.isBuffer(chunk) ? chunk.toString('utf8') : chunk)).slice(0, 20_000)
       })
       child.stderr?.on('data', (chunk: unknown) => {
         stderr = (stderr + String(Buffer.isBuffer(chunk) ? chunk.toString('utf8') : chunk)).slice(-20_000)

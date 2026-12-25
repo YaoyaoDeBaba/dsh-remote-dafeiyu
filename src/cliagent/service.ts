@@ -80,7 +80,7 @@ export interface CliDeliverOptions {
 
 export interface CliInviteInput {
   groupId: string
-  agent: 'minimax' | 'qoder' | 'codebuddy' | 'grok'
+  agent: 'minimax' | 'qoder' | 'codebuddy' | 'grok' | 'kimiwork'
   cwd: string
   name?: string
   label?: string
@@ -199,7 +199,7 @@ export class CliAgentsService {
   }
 
   /** 这个成员属于哪个外部 agent（给 bridge 分流用；DSH 成员返回 undefined）。 */
-  agentOfMember(groupId: string, memberId: string): 'codex' | 'minimax' | 'qoder' | 'codebuddy' | 'grok' | undefined {
+  agentOfMember(groupId: string, memberId: string): 'codex' | 'minimax' | 'qoder' | 'codebuddy' | 'grok' | 'kimiwork' | undefined {
     const found = this.findMember(groupId, memberId)
     return found === undefined ? undefined : externalAgentOf(found.member)
   }

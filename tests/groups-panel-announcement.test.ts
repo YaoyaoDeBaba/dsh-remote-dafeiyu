@@ -457,6 +457,7 @@ test('⑫ 新界面：四标签切换、右栏在非聊天页收起、点成员�
   assert.equal(byRole('group-pane-chat')!.style.display, 'none', '聊天页收起')
   assert.equal(byRole('group-right-rail')!.style.display, 'none', '非聊天页右栏收起')
   assert.ok(byRole('group-add-member') !== undefined, '加人按钮保留（移到了群标题栏）')
+  assert.ok(descendants(byRole('group-right-rail')!).some((node) => node.textContent === '群成员（2/25）'), '右侧栏成员标题显示当前人数/25')
   const row = created.find((node) => node.getAttribute('data-role') === 'group-member-row' && node.getAttribute('data-member') === 'session-peer')
   assert.ok(row !== undefined)
   row!.click()

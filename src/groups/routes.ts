@@ -555,8 +555,8 @@ export function groupsHandlers(deps: GroupsRouteDeps): Array<{ path: string; han
       handler: writeRoute(async (body) => {
         if (deps.agents === undefined) return { ok: false, message: '外部成员统一桥没起来（旧版本）。' }
         const agent = String(body.agent ?? '').trim()
-        if (agent !== 'codex' && agent !== 'minimax' && agent !== 'qoder' && agent !== 'codebuddy' && agent !== 'grok') {
-          return { ok: false, message: 'agent 只认 codex / minimax / qoder / codebuddy / grok。' }
+        if (agent !== 'codex' && agent !== 'minimax' && agent !== 'qoder' && agent !== 'codebuddy' && agent !== 'grok' && agent !== 'kimiwork') {
+          return { ok: false, message: 'agent 只认 codex / minimax / qoder / codebuddy / grok / kimiwork。' }
         }
         return deps.agents.inviteAgent({
           groupId: String(body.groupId ?? ''),

@@ -26,8 +26,8 @@ const ANCHORS: Record<string, string[]> = {
   group_rename: ['群主'],
   // 成本与边界
   group_set_avatar: ['data URL', '12KB', '经济档', 'xyq_balance', '60', '28 日'],
-  group_create: ['20'],
-  group_invite: ['20'],
+  group_create: ['25'],
+  group_invite: ['25'],
   group_read: ['20', '100'],
   group_remove: ['不再可用'],
   group_dissolve: ['不再可用'],

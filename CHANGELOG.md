@@ -1,3 +1,14 @@
+## 0.9.0-dafeiyu.243 —— 群成员上限 25 + 接通 KimiWork 外部成员（2026-12-25）
+
+- 群成员上限从 20 扩到 **25**（`MAX_MEMBERS = 25`，建群/邀请/CLI 拉人共用）；右侧栏「群成员（当前人数/25）」显示在成员搜索框上方。
+- 新增外部 Agent **KimiWork**（`codex.agent:'kimiwork'`，CLI transport）：
+  - `src/kimiwork/` 适配器：走本机 Kimi Work 自带 Daimon CLI（`D:/KimiData/daimon-bundle/bin/kimi-daimon.cmd`）的非交互 prompt 模式；`--prompt-file` 保多行正文；首回合生成成员会话键、后续 `--continue` 续接；过滤 Daimon 带时间戳日志取纯文本回答；可用性探针走 `status --json`（读 `release.version`，不触发 turn/不烧额度）。
+  - 与桌面端 Kimi Work 隔离：按成员会话键在 `~/.dsh/storages/kimiwork/daimon-share` 下派生独立 share/config（从桌面端 config 动态克隆凭据），避免抢桌面端 `runner.lock`/`state-root.lock`；支持 `KIMIWORK_DAIMON_BIN / NODE_BIN / BASE_CONFIG / SHARE_DIR` 覆盖路径。
+  - 注册进 CLI_AGENT_IDS / EXTERNAL_AGENT_IDS / 名单标记 `〔外部kimiwork〕` / 观测标签 KimiWork / 群面板六 tab（Codex / MiniMax / Qoder / CodeBuddy / Grok / KimiWork）与 `group_invite_agent` 工具枚举、邀请/策略/叫停/名单/描述。
+  - CLI runner 增强：探针支持 `probeArgv` / `versionOf` / execEnv；`resolveExecutable` 支持绝对路径；探针 stdout 保留头部 20KB（解决 status --json 30KB+ 被截断导致版本解析失败）；`CliInvocation.sessionKey` + `parseResult` context 把首回合生成的会话键写回成员记录。
+- 真实握手已跑通（临时群 + 真实 Kimi Work 回合，隔离 share）：拉 KimiWork 成员入群首回合 completed 7.6s；本地发「请回复 OK」→ KimiWork 回 `OK`（4.1s）；本地回发 `OK` → KimiWork 再回 `OK`（4.1s）；随后清理临时群目录与 share。
+- 测试：更新六 agent tab/枚举/上限 25 期望；新增 `tests/kimiwork.test.ts`（注册表/适配器元数据/隔离 config 派生/prompt-file 多行/generation sessionKey/--continue/日志解析/版本探针）；全量 1502 tests 通过。
+
 ## 0.9.0-dafeiyu.242 —— 群头像指令改为仅即梦 · 设头像按钮移到右栏 +加人 前（2026-12-25）
 
 - 「设头像」指令重写：只使用即梦（`generate_image` 传 `channel:"jimeng"`），**不消耗小云雀额度**；**仅群主**生成 3~6 张群头像候选（128×128、≤12KB）并下载到本地、发候选和本地路径；通知全体成员挑选（**允许重复**选同一张），选定后用群面板「设置头像…」或 `group_set_avatar({ groupId, avatar, spentCredits: 0 })` 设置并回群报备。

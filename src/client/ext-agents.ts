@@ -17,7 +17,7 @@
  */
 
 /** 五个外部 agent 的固定顺序（tab 顺序、缺省补位都按它）。 */
-export const EXT_AGENT_ORDER = ['codex', 'minimax', 'qoder', 'codebuddy', 'grok'] as const
+export const EXT_AGENT_ORDER = ['codex', 'minimax', 'qoder', 'codebuddy', 'grok', 'kimiwork'] as const
 export type ExtAgent = (typeof EXT_AGENT_ORDER)[number]
 
 export const AGENTS_ROUTE = '/api/dsh-remote-dafeiyu/groups/agents'
@@ -32,6 +32,7 @@ export const AGENT_LABELS: Record<ExtAgent, string> = {
   qoder: 'Qoder',
   codebuddy: 'CodeBuddy',
   grok: 'Grok',
+  kimiwork: 'KimiWork',
 }
 
 /** 观测行的统一句式；label 由 AGENT_LABELS 取（Codex / MiniMax / Qoder）。 */
@@ -47,10 +48,10 @@ export const SANDBOX_LABELS: Record<string, string> = {
 }
 
 /** 未给 model 时的短名（成员记录里老数据可能没有 model）。 */
-const DEFAULT_MODEL_SHORT: Record<ExtAgent, string> = { codex: 'sol', minimax: 'minimax', qoder: 'qoder', codebuddy: 'default', grok: 'grok' }
+const DEFAULT_MODEL_SHORT: Record<ExtAgent, string> = { codex: 'sol', minimax: 'minimax', qoder: 'qoder', codebuddy: 'default', grok: 'grok', kimiwork: 'kimiwork' }
 
 export function asAgent(value: unknown): ExtAgent | undefined {
-  return value === 'codex' || value === 'minimax' || value === 'qoder' || value === 'codebuddy' || value === 'grok'
+  return value === 'codex' || value === 'minimax' || value === 'qoder' || value === 'codebuddy' || value === 'grok' || value === 'kimiwork'
     ? value
     : undefined
 }
@@ -317,4 +318,4 @@ export function interruptBodyOf(groupId: string, memberId: string): Record<strin
 }
 
 /** 历史观测折叠用的正则（201 降噪）：五 agent 的 label 都认。 */
-export const EXT_OBSERVE_HEAD = /^【(?:Codex|MiniMax|Qoder|CodeBuddy|Grok) 观测·(?:命令|文件)/
+export const EXT_OBSERVE_HEAD = /^【(?:Codex|MiniMax|Qoder|CodeBuddy|Grok|KimiWork) 观测·(?:命令|文件)/

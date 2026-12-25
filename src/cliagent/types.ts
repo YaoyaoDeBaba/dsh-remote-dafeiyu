@@ -9,8 +9,8 @@
  */
 
 /** CLI 外部成员种类（codex 不在这里：它走 app-server，有自己的 transport）。 */
-export type CliAgentId = 'minimax' | 'qoder' | 'codebuddy' | 'grok'
-export const CLI_AGENT_IDS: CliAgentId[] = ['minimax', 'qoder', 'codebuddy', 'grok']
+export type CliAgentId = 'minimax' | 'qoder' | 'codebuddy' | 'grok' | 'kimiwork'
+export const CLI_AGENT_IDS: CliAgentId[] = ['minimax', 'qoder', 'codebuddy', 'grok', 'kimiwork']
 
 /**
  * 登录态（207）：AgentInfo.auth 的取值。
@@ -43,6 +43,11 @@ export interface CliInvocation {
   argv: string[]
   /** 写进 stdin 的正文（通常就是 prompt）。 */
   input: string
+  /**
+   * 本次回合采用的 CLI 会话键（kimiwork 等需要首回合生成、再由 parseResult 写回成员记录的 CLI 用）。
+   * 已有适配器不填，行为不变。
+   */
+  sessionKey?: string
   /**
    * 可选：跑完要删掉的临时文件（219+，Grok 的多行 prompt 走 --prompt-file）。
    * 为什么需要：Windows 上 runner 用 shell:true 拼命令行，**多行文本在第一个换行处被 cmd 截断**，
@@ -93,6 +98,10 @@ export interface CliAdapter {
    * 不给 ⇒ AgentInfo.auth='unknown'（例如 minimax/qoder 没有可靠的免 turn 探针）。
    */
   authProbeArgv?: string[]
+  /** 可选：可用性/版本探针的 argv（缺省 ['--version']）。kimiwork 用 status --json，不烧额度。 */
+  probeArgv?: string[]
+  /** 可选：从探针 stdout 里取版本号（缺省取第一条非空行）。 */
+  versionOf?: (stdout: string) => string
   transport: 'cli'
   capabilities: { policy: boolean; interrupt: boolean; observe: boolean }
   buildInvocation(input: CliInvocationInput): CliInvocation
@@ -100,9 +109,12 @@ export interface CliAdapter {
    * 可选：给这个 CLI 定制子进程环境（216，Grok）。不给就用 runner 自己的 env。
    * 用它的只有"登录态/状态目录依赖 HOME"这一类 CLI；其余 adapter 一字不动。
    */
-  execEnv?(base: NodeJS.ProcessEnv): NodeJS.ProcessEnv
-  /** 解析 stdout 末行 JSON；拿不到合法 JSON 返回 undefined（交给失败分类）。 */
-  parseResult(stdout: string): CliParseResult | undefined
+  execEnv?(base: NodeJS.ProcessEnv, input?: CliInvocationInput, invocation?: CliInvocation): NodeJS.ProcessEnv
+  /**
+   * 解析 stdout；拿不到合法结果返回 undefined（交给失败分类）。
+   * 第二个参数（可选）给需要会话键/调用参数的适配器用（kimiwork 写回 sessionId）；老适配器忽略即可。
+   */
+  parseResult(stdout: string, context?: { input?: CliInvocationInput; invocation?: CliInvocation }): CliParseResult | undefined
 }
 
 /** --version 探测结果（缓存 5 分钟在 service 层）。 */
