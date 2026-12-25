@@ -772,8 +772,10 @@ chips.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;'
   const askAvatarBtn = doc.createElement('button')
   askAvatarBtn.type = 'button'
   askAvatarBtn.className = 'g-btn soft'
+  askAvatarBtn.setAttribute('data-role', 'group-ask-avatar')
   askAvatarBtn.textContent = '设头像'
-  askAvatarBtn.title = '请全体成员给自己设头像（用小云雀，经济档，每人 60 积分）'
+  askAvatarBtn.title = '群主用即梦生成并下载候选头像，通知全员选择（允许重复）后设置；不消耗小云雀额度'
+  askAvatarBtn.style.cssText = 'height:25px;padding:0 8px;font-size:11px;'
   askAvatarBtn.addEventListener('click', () => {
     const group = current()
     if (group === undefined) return
@@ -781,12 +783,12 @@ chips.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;'
       const answer = await call(POST_ROUTE, {
         groupId: group.id,
         text:
-          '请各位给自己设一个群头像（用户要求）：用小云雀生成，**只走经济档**，生成前先 xyq_balance，余额不足就停手回报；' +
-          '你的预算是 60 积分（插件侧记账，转生重置）；生成后调 group_set_avatar({ groupId, avatar, spentCredits })' +
-          '（不填 sessionId 就是给自己设），图必须 ≤12KB（128×128）。设完回群里报：花了多少、剩余预算。',
+          '【更换群头像 · 仅即梦】本次群头像只使用即梦生成：generate_image 必须传 channel:"jimeng"；不要用即梦以外的通道，不要调用小云雀，不消耗小云雀额度。\n' +
+          '仅群主执行生成与下载：用即梦生成 3~6 张群头像候选（128×128、≤12KB），下载到本地，并把候选图片/编号和本地路径发到群里，通知全体成员挑选。\n' +
+          '全体成员：收到群主通知后再选，不要自行生成；选择允许重复（多人可以选同一张）。选定后设置头像：群主/成员可把选中候选转为 data URL 后调用 group_set_avatar({ groupId, avatar, spentCredits: 0 })（不填 sessionId 给自己设，传 sessionId 可给指定成员设），或用群面板「设置头像…」选择本地候选文件。设完回群报「选了第几张、已设置」。',
         targets: group.members.map((member) => member.sessionId),
       })
-      hint.textContent = answer.ok === true ? '已通知全体成员去设头像' : '通知失败：' + String(answer.message ?? '未知原因')
+      hint.textContent = answer.ok === true ? '已通知群主生成即梦候选，全体成员等待挑选' : '通知失败：' + String(answer.message ?? '未知原因')
       await refresh()
     })()
   })
@@ -803,7 +805,18 @@ chips.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;'
     renderMembers()
   })
   railSearchWrap.append(railSearchIcon, railSearchInput)
-  rightHead.append(rightTitle)
+  const railHeadActions = doc.createElement('div')
+  railHeadActions.style.cssText = 'display:flex;align-items:center;gap:5px;flex:0 0 auto;'
+  const railAddMemberBtn = doc.createElement('button')
+  railAddMemberBtn.type = 'button'
+  railAddMemberBtn.className = 'g-btn soft'
+  railAddMemberBtn.style.cssText = 'height:25px;padding:0 8px;font-size:11px;'
+  railAddMemberBtn.textContent = '＋ 加人'
+  railAddMemberBtn.title = '把会话拉进这个群'
+  railAddMemberBtn.setAttribute('data-role', 'group-add-member-rail')
+  railAddMemberBtn.addEventListener('click', () => { addMemberBtn.click() })
+  railHeadActions.append(askAvatarBtn, railAddMemberBtn)
+  rightHead.append(rightTitle, railHeadActions)
   const mList = doc.createElement('div')
   mList.className = 'g-member-list'
   right.append(railNotice, rightHead, railSearchWrap, mList)
@@ -2189,12 +2202,12 @@ chips.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;'
     avatarRow.className = 'g-settings-row'
     const avatarText = doc.createElement('div')
     const avatarLabel = el('div', '', '群头像与成员头像'); avatarLabel.className = 'g-settings-label'
-    const avatarDesc = el('div', '', '群头像按群名首字生成；成员头像由各成员设置（小云雀经济档，每人 60 积分）。'); avatarDesc.className = 'g-settings-desc'
+    const avatarDesc = el('div', '', '群头像按群名首字生成；更换头像由群主用即梦生成候选并下载，全员选择（允许重复）后设置，不消耗小云雀额度。'); avatarDesc.className = 'g-settings-desc'
     avatarText.append(avatarLabel, avatarDesc)
     const avatarRight = doc.createElement('div')
     avatarRight.style.cssText = 'display:flex;align-items:center;gap:7px;'
     const groupAvatar = el('span', 'width:32px;height:32px;border-radius:9px;background:var(--dsw-alias-brand-soft,rgba(77,107,254,.1));color:var(--dsw-alias-brand-primary,#4d6bfe);display:inline-flex;align-items:center;justify-content:center;font-weight:700;', group.name.trim().slice(0, 1) || '群')
-    avatarRight.append(groupAvatar, askAvatarBtn)
+    avatarRight.append(groupAvatar)
     avatarRow.append(avatarText, avatarRight)
     profileCard.appendChild(avatarRow)
 

@@ -193,6 +193,8 @@ interface Harness {
   groups: GroupRow[]
   /** GET messages 时回什么。 */
   messages: Array<{ at: number; kind: string; from: string; text: string; summary?: string; targets?: string[] }>
+  /** 所有请求的 path + body（判据验指令内容）。 */
+  posts: Array<{ path: string; body: Record<string, unknown> }>
   /** POST 公告时回什么（默认成功；失败那条判据覆盖它）。 */
   announcementReply: Record<string, unknown>
 }
@@ -206,6 +208,7 @@ function makeHarness(): Harness {
     announcementPosts: [],
     groups: [],
     messages: [],
+    posts: [],
     announcementReply: { ok: true, announcement: '' },
   }
   harness.sandbox = {
@@ -236,6 +239,7 @@ function makeHarness(): Harness {
         body = {}
       }
       const reply = (value: unknown): unknown => ({ status: 200, json: async () => value })
+      harness.posts.push({ path, body })
       if (path.startsWith(ANNOUNCEMENT_ROUTE)) {
         harness.announcementPosts.push(body)
         // 成功时把公告记到群记录上（模拟服务端落盘），面板刷新后才看得到
@@ -526,6 +530,31 @@ test('⑮ 本地已读游标：上次已读后有新消息时显示未读数与�
   item.click()
   await flush(4)
   assert.equal(created.some((node) => attached(node) && node.className === 'g-unread' && node.textContent === '2'), false, '点开群后清未读')
+})
+
+test('⑯ 设头像：按钮在右侧栏 +加人 前面；指令改为仅即梦、仅群主生成并下载、全员选择（允许重复）后设置', async () => {
+  const harness = makeHarness()
+  harness.groups = [{ ...GROUP }]
+  await mountOpen(harness)
+  const ask = byRole('group-ask-avatar')
+  const railAdd = byRole('group-add-member-rail')
+  assert.ok(ask !== undefined, '右侧栏要有设头像按钮')
+  assert.ok(railAdd !== undefined, '右侧栏要有 +加人 按钮')
+  assert.equal(ask!.parentNode, railAdd!.parentNode, '两个按钮在同一动作区')
+  const buttons = descendants(ask!.parentNode!).filter((node) => node.tagName === 'button')
+  assert.ok(buttons.indexOf(ask!) < buttons.indexOf(railAdd!), '设头像要排在 +加人 前面')
+  ask!.click()
+  await flush(6)
+  const post = harness.posts.find((row) => row.path === '/api/dsh-remote-dafeiyu/groups/post')
+  assert.ok(post !== undefined, '点设头像要 POST /groups/post')
+  const text = String(post!.body.text ?? '')
+  assert.ok(text.includes('即梦') && text.includes('channel:"jimeng"'), '只准用即梦通道（channel:"jimeng"）')
+  assert.ok(text.includes('不消耗小云雀额度'), '写明不消耗小云雀额度')
+  assert.equal(text.includes('只走经济档') || text.includes('先 xyq_balance'), false, '旧的小云雀经济档话术要删掉')
+  assert.ok(text.includes('仅群主') && text.includes('下载到本地'), '仅群主生成并下载到本地')
+  assert.ok(text.includes('允许重复'), '成员选择允许重复')
+  assert.ok(text.includes('group_set_avatar') && text.includes('spentCredits: 0'), '选择后设置头像')
+  assert.deepEqual(post!.body.targets, ['session-me', 'session-peer'], '通知全员')
 })
 
 test('关闭修复：面板标 no-drag（不被 Windows 顶栏拖动带吞点击），点「关闭 ✕」真的收起并清定时器，Esc 也能关', async () => {
