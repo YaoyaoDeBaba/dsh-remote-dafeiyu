@@ -1,3 +1,11 @@
+## 0.9.0-dafeiyu.244 —— 修复手机端发图被内核拒绝：commands.prompt 补 source（2026-12-25）
+
+- 真机现象：同一张图片桌面端可发，手机端报「图片附件被内核拒绝：prompt rejected: Error: session event "agent/inbox/spliced" carries non-JSON-serializable data；识图兜底也没成：HTTP 429 token-plan quota exhausted」。
+- 根因：`carrier-services.submitWithImages` 直接调内部 `sessionController.commands.prompt(request)` 时少传第二个参数 `source`；当前 DSH 内核的 `SessionCommandController.prompt(request, source)` 会把 undefined 写进 user 消息，`agent/inbox/spliced` 快照拒绝非 JSON 值。（公开入口 `sessionController.prompt(request, signal)` 会自动构造 source，所以桌面端正常；纯文本走 buildUserMessage 不走这条。）
+- 修复：调用 `commands.prompt` 时补上与公开入口同形的纯 JSON `source = { kind:'user', rpcId: requestId }`；`requestId` 仍用于幂等去重。
+- 识图 429 是独立兜底额度问题（token-plan 1 个月额度耗尽，重置 01-03 16:00 UTC），不是发图失败根因；修复后原图走正常附件通路，不再依赖识图兜底。
+- 测试：`carrier-services.test.ts` 假内核改为同样拒绝缺 source 的 `commands.prompt` 并断言 `source === { kind:'user', rpcId: request.requestId }`；carrier-services 113 条全过，全量测试见下。
+
 ## 0.9.0-dafeiyu.243 —— 群成员上限 25 + 接通 KimiWork 外部成员（2026-12-25）
 
 - 群成员上限从 20 扩到 **25**（`MAX_MEMBERS = 25`，建群/邀请/CLI 拉人共用）；右侧栏「群成员（当前人数/25）」显示在成员搜索框上方。

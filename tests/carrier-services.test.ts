@@ -43,6 +43,8 @@ interface Calls {
   cancel: unknown[][]
   /** 带图提示交 `sessionController.commands.prompt` 的入参（逐字记下来）。 */
   prompt: Array<Record<string, unknown>>
+  /** commands.prompt 的第二个参数 source（内核要求：缺失会让 inbox/spliced 事件带 undefined 被拒）。 */
+  promptSources: unknown[]
   /** 带图提示交 `attachments.admitPromptContent` 的入参。 */
   admit: unknown[][]
   /**
@@ -103,6 +105,7 @@ function fixture(
     steer: [],
     cancel: [],
     prompt: [],
+    promptSources: [],
     admit: [],
     archive: [],
   }
@@ -166,8 +169,12 @@ function fixture(
     if (overrides.promptFace) {
       out.sessionController = {
         commands: {
-          prompt: (request: Record<string, unknown>) => {
+          prompt: (request: Record<string, unknown>, source?: unknown) => {
             calls.prompt.push(request)
+            calls.promptSources.push(source)
+            // 真实内核 createUserMessage({content, source}) 会把 undefined source 写进消息；
+            // inbox/spliced 快照拒绝非 JSON 值。夹具同样拒绝缺 source 的调用，防回归。
+            if (source === undefined) return Promise.reject(new Error('prompt rejected: Error: session event "agent/inbox/spliced" carries non-JSON-serializable data'))
             return Promise.resolve({ accepted: true })
           },
         },
@@ -1857,6 +1864,12 @@ test('图片走内核入口：优先 sessionController.commands.prompt，块是 
   assert.equal(f.calls.followup.length, 0, '命令入口已经投递过了，再 followup 一次就是把这张图发两遍')
 
   const request = f.calls.prompt[0]!
+  assert.deepEqual(
+    f.calls.promptSources[0],
+    { kind: 'user', rpcId: request.requestId },
+    'commands.prompt 必须带公开入口同形的 source（纯 JSON）——少了它 agent/inbox/spliced 会因 source:undefined 被内核拒绝',
+  )
+  assert.equal(typeof f.calls.promptSources[0], 'object')
   assert.equal(request.sessionId, 'ses_live', 'sessionId 逐字传')
   assert.equal(request.mode, 'queue', 'mode 必须是 queue（有 followup 时），steer 会插进当前步')
   assert.equal(typeof request.requestId, 'string', 'requestId 必填：内核靠它做幂等去重')

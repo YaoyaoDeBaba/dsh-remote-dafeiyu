@@ -1971,10 +1971,20 @@ export function createServicesKernel(services: ServicesBundle, options: Services
     const prompt = fn(commands, 'prompt')
     if (prompt) {
       try {
+        const requestId = nextPromptRequestId(sessionId)
+        const request = { requestId, sessionId, mode, content }
+        /*
+         * 2026-12-25 真机：DSH 当前内核的 SessionCommandController.prompt(request, source)
+         * 需要第二个参数 source；公开入口 sessionController.prompt(request, signal) 会自己构造
+         * { kind:'user', rpcId: request.requestId, ... }。这里直接调内部 commands.prompt 时少传了
+         * source ⇒ createUserMessage({ content, source: undefined }) 在消息对象里留下一个值为
+         * undefined 的 source 字段 ⇒ agent/inbox/spliced 事件被 snapshotJsonValue 判成
+         * "carries non-JSON-serializable data" ⇒ 图片被内核拒绝。
+         * 补上与公开入口同形的 source（纯 JSON：kind + rpcId），prompt receipt 幂等仍按 requestId 对账。
+         */
+        const source = { kind: 'user', rpcId: requestId }
         await withTimeout(
-          Promise.resolve(
-            prompt.call(commands, { requestId: nextPromptRequestId(sessionId), sessionId, mode, content }),
-          ),
+          Promise.resolve(prompt.call(commands, request, source)),
           PROMPT_TIMEOUT_DEFAULT,
         )
         log('prompt with images accepted by sessionController.commands.prompt', {

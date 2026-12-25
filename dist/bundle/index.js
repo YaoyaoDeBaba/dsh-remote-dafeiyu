@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.243" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.244" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -32593,10 +32593,11 @@ function createServicesKernel(services, options) {
     const prompt = fn(commands, "prompt");
     if (prompt) {
       try {
+        const requestId = nextPromptRequestId(sessionId);
+        const request = { requestId, sessionId, mode, content };
+        const source = { kind: "user", rpcId: requestId };
         await withTimeout(
-          Promise.resolve(
-            prompt.call(commands, { requestId: nextPromptRequestId(sessionId), sessionId, mode, content })
-          ),
+          Promise.resolve(prompt.call(commands, request, source)),
           PROMPT_TIMEOUT_DEFAULT
         );
         log("prompt with images accepted by sessionController.commands.prompt", {
