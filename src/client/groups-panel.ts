@@ -9,6 +9,7 @@
  * 所以挂载走 `globalThis.__dafeiyuGroupsPanel ??=`，open() 也要幂等。
  */
 import { makeDraggable } from './draggable.js'
+import { effectiveColumnWidths, resizedColumn, type ColumnWidths } from './groups-columns.js'
 import { resolveHostUrl } from './host-url.js'
 import {
   AGENT_INTERRUPT_ROUTE,
@@ -229,7 +230,16 @@ const GROUPS_CSS = `
 .g-win button { width: 28px; height: 26px; border: 0 !important; border-radius: 7px; background: transparent !important; color: var(--g-text-2, #5b677b) !important; font-size: 16px; line-height: 1; padding: 0 !important; }
 .g-win button:hover { background: var(--g-hover, rgba(24,45,90,.055)) !important; color: var(--g-text, #1b2333) !important; }
 .g-close { color: var(--g-brand, #4d6bfe) !important; font-size: 12.5px !important; font-weight: 600; width: auto !important; padding: 3px 8px !important; border-radius: 6px; }
-.g-body { flex: 1 1 auto; min-height: 0; display: grid !important; grid-template-columns: clamp(184px, 19vw, 224px) minmax(0, 1fr) clamp(206px, 21vw, 248px) !important; background: var(--g-bg-1, #fff) !important; }
+.g-body { position: relative !important; flex: 1 1 auto; min-height: 0; display: grid !important; grid-template-columns: var(--g-left-col, clamp(184px, 19vw, 224px)) minmax(0, 1fr) var(--g-right-col, clamp(206px, 21vw, 248px)) !important; background: var(--g-bg-1, #fff) !important; }
+.g-body.no-rail { grid-template-columns: var(--g-left-col, clamp(184px, 19vw, 224px)) minmax(0, 1fr) !important; }
+.g-col-resizer { position: absolute; top: 0; bottom: 0; width: 10px; margin-left: -5px; z-index: 6; cursor: col-resize; touch-action: none; background: transparent; -webkit-app-region: no-drag; outline: none; }
+.g-col-resizer::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; transform: translateX(-50%); background: var(--g-line-1, #e7ecf5); transition: background .15s, width .15s; }
+.g-col-resizer::after { content: ""; position: absolute; left: 50%; top: 50%; width: 3px; height: 24px; transform: translate(-50%, -50%); border-radius: 4px; background: var(--g-brand, #4d6bfe); opacity: .35; box-shadow: 0 0 0 0 var(--g-brand-soft); transition: opacity .15s, height .15s, box-shadow .15s; }
+.g-col-resizer:hover::before, .g-col-resizer:focus-visible::before, .g-col-resizer.dragging::before { width: 2px; background: var(--g-brand, #4d6bfe); }
+.g-col-resizer:hover::after, .g-col-resizer:focus-visible::after, .g-col-resizer.dragging::after { opacity: 1; height: 40px; box-shadow: 0 0 0 3px var(--g-brand-soft); }
+.g-col-resizer.dragging { z-index: 9; }
+.g-body.no-rail .g-col-resizer-right { display: none !important; }
+.g-panel.g-col-dragging, .g-panel.g-col-dragging * { cursor: col-resize !important; user-select: none !important; }
 .g-left { min-width: 0; display: flex; flex-direction: column; background: var(--g-bg-2, #f7f9fd) !important; border-right: 1px solid var(--g-line-1, #e7ecf5) !important; }
 .g-left-head { display: flex; gap: 7px; padding: 10px 10px 8px; flex: 0 0 auto; align-items: center; }
 .g-search { flex: 1 1 auto; display: flex; align-items: center; gap: 5px; min-width: 0; height: 32px; padding: 0 8px; border-radius: 9px;
@@ -869,6 +879,184 @@ chips.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;'
 
   body.className = 'g-body'
   body.append(left, mid, right)
+
+  /* ── 三栏列宽拉伸（2026-12-25 用户）：拖分隔线调整左侧栏 / 主区域宽度；双击恢复默认；宽度记 localStorage ── */
+  const COLS_KEY = 'dafeiyu.groups.colWidths'
+  const leftHandle = doc.createElement('div')
+  leftHandle.className = 'g-col-resizer g-col-resizer-left'
+  leftHandle.setAttribute('data-role', 'group-resize-left')
+  leftHandle.setAttribute('role', 'separator')
+  leftHandle.setAttribute('aria-orientation', 'vertical')
+  leftHandle.setAttribute('aria-label', '调整左侧栏宽度')
+  leftHandle.title = '拖动调整左侧栏宽度；双击恢复默认'
+  const rightHandle = doc.createElement('div')
+  rightHandle.className = 'g-col-resizer g-col-resizer-right'
+  rightHandle.setAttribute('data-role', 'group-resize-right')
+  rightHandle.setAttribute('role', 'separator')
+  rightHandle.setAttribute('aria-orientation', 'vertical')
+  rightHandle.setAttribute('aria-label', '调整右侧栏宽度')
+  rightHandle.title = '拖动调整右侧栏宽度；双击恢复默认'
+  body.append(leftHandle, rightHandle)
+
+  const readCols = (): { left: number | null; right: number | null } => {
+    try {
+      const raw = (globalThis as { localStorage?: Storage }).localStorage?.getItem(COLS_KEY)
+      if (raw === null || raw === undefined) return { left: null, right: null }
+      const parsed = JSON.parse(raw) as { left?: unknown; right?: unknown }
+      const num = (v: unknown): number | null =>
+        typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v) : null
+      return { left: num(parsed.left), right: num(parsed.right) }
+    } catch {
+      return { left: null, right: null }
+    }
+  }
+  const savedCols = readCols()
+  let colLeft: number | null = savedCols.left
+  let colRight: number | null = savedCols.right
+  let draggingCol: 'left' | 'right' | null = null
+  let dragStartX = 0
+  let dragBodyW = 0
+  let dragStartCols: ColumnWidths = { left: 0, right: 0 }
+
+  const readViewportW = (): number => {
+    const docEl = doc.documentElement as unknown as { clientWidth?: number } | null
+    const w = Number((globalThis as { innerWidth?: number }).innerWidth) || Number(docEl?.clientWidth) || 1180
+    return Number.isFinite(w) && w > 0 ? w : 1180
+  }
+  const readBodyW = (): number => {
+    const bw = Number(body.clientWidth) || 0
+    if (bw > 0) return bw
+    const pw = Number(panel.clientWidth) || 0
+    if (pw > 0) return pw
+    try {
+      const rect = panel.getBoundingClientRect?.()
+      if (rect !== undefined && Number.isFinite(rect.width) && rect.width > 0) return rect.width
+    } catch {
+      /* 假 DOM 没有布局 */
+    }
+    return 0
+  }
+  const railVisible = (): boolean => !String(body.className || '').split(/\s+/).includes('no-rail')
+  const currentCols = (): ColumnWidths =>
+    effectiveColumnWidths({ left: colLeft, right: colRight }, readViewportW(), readBodyW(), railVisible())
+  const setBodyVar = (name: string, value: string): void => {
+    try {
+      const style = body.style as unknown as { setProperty?: (n: string, v: string) => void; [key: string]: unknown }
+      if (typeof style.setProperty === 'function') style.setProperty(name, value)
+      else style[name] = value
+    } catch {
+      /* 样式写不进去不影响功能 */
+    }
+  }
+  const applyCols = (): void => {
+    const cols = currentCols()
+    setBodyVar('--g-left-col', cols.left + 'px')
+    setBodyVar('--g-right-col', cols.right + 'px')
+    const bw = readBodyW()
+    if (bw > 0) {
+      leftHandle.style.left = cols.left + 'px'
+      rightHandle.style.left = Math.max(0, bw - cols.right) + 'px'
+    }
+    leftHandle.title = '拖动调整左侧栏宽度（当前 ' + cols.left + 'px，双击恢复默认）'
+    rightHandle.title = '拖动调整右侧栏宽度（当前 ' + cols.right + 'px，双击恢复默认）'
+  }
+  const saveCols = (): void => {
+    try {
+      const storage = (globalThis as { localStorage?: Storage }).localStorage
+      if (!storage) return
+      const payload: { left?: number; right?: number } = {}
+      if (colLeft !== null) payload.left = Math.round(colLeft)
+      if (colRight !== null) payload.right = Math.round(colRight)
+      if (payload.left === undefined && payload.right === undefined) storage.removeItem(COLS_KEY)
+      else storage.setItem(COLS_KEY, JSON.stringify(payload))
+    } catch {
+      /* 存不进去就用当前值 */
+    }
+  }
+  const addClass = (node: HTMLElement, name: string): void => {
+    const parts = String(node.className || '').split(/\s+/).filter(Boolean)
+    if (!parts.includes(name)) parts.push(name)
+    node.className = parts.join(' ')
+  }
+  const removeClass = (node: HTMLElement, name: string): void => {
+    node.className = String(node.className || '').split(/\s+/).filter((part) => part !== '' && part !== name).join(' ')
+  }
+  const eventHost = globalThis as unknown as {
+    addEventListener?: (type: string, listener: (event: Event) => void) => void
+    removeEventListener?: (type: string, listener: (event: Event) => void) => void
+  }
+  const onColDragMove = (event: Event): void => {
+    if (draggingCol === null) return
+    const clientX = Number((event as unknown as { clientX?: unknown }).clientX)
+    if (!Number.isFinite(clientX)) return
+    const next = resizedColumn(draggingCol, dragStartCols, dragBodyW, clientX - dragStartX)
+    if (draggingCol === 'left') colLeft = next
+    else colRight = next
+    applyCols()
+  }
+  const onColDragEnd = (): void => {
+    if (draggingCol === null) return
+    const handle = draggingCol === 'left' ? leftHandle : rightHandle
+    draggingCol = null
+    removeClass(handle, 'dragging')
+    removeClass(panel, 'g-col-dragging')
+    try {
+      eventHost.removeEventListener?.('pointermove', onColDragMove)
+      eventHost.removeEventListener?.('pointerup', onColDragEnd)
+      eventHost.removeEventListener?.('pointercancel', onColDragEnd)
+    } catch {
+      /* ignore */
+    }
+    saveCols()
+    applyCols()
+  }
+  const startColDrag = (which: 'left' | 'right', event: Event): void => {
+    const pe = event as unknown as { button?: number; clientX?: number; pointerId?: number; preventDefault?: () => void }
+    if (typeof pe.button === 'number' && pe.button !== 0) return
+    const bw = readBodyW()
+    if (bw <= 0) return
+    const start = currentCols()
+    draggingCol = which
+    dragStartX = Number(pe.clientX) || 0
+    dragBodyW = bw
+    dragStartCols = { left: start.left, right: railVisible() ? start.right : 0 }
+    const handle = which === 'left' ? leftHandle : rightHandle
+    addClass(handle, 'dragging')
+    addClass(panel, 'g-col-dragging')
+    try {
+      ;(handle as unknown as { setPointerCapture?: (id?: number) => void }).setPointerCapture?.(pe.pointerId)
+    } catch {
+      /* ignore */
+    }
+    try {
+      pe.preventDefault?.()
+    } catch {
+      /* ignore */
+    }
+    try {
+      eventHost.addEventListener?.('pointermove', onColDragMove)
+      eventHost.addEventListener?.('pointerup', onColDragEnd)
+      eventHost.addEventListener?.('pointercancel', onColDragEnd)
+    } catch {
+      /* fake DOM */
+    }
+  }
+  leftHandle.addEventListener('pointerdown', (event) => startColDrag('left', event))
+  rightHandle.addEventListener('pointerdown', (event) => startColDrag('right', event))
+  leftHandle.addEventListener('dblclick', () => { colLeft = null; saveCols(); applyCols() })
+  rightHandle.addEventListener('dblclick', () => { colRight = null; saveCols(); applyCols() })
+  let panelResizeObserver: { observe: (el: unknown) => void; disconnect: () => void } | undefined
+  try {
+    const RO = (globalThis as unknown as {
+      ResizeObserver?: new (callback: () => void) => { observe: (el: unknown) => void; disconnect: () => void }
+    }).ResizeObserver
+    if (typeof RO === 'function') {
+      panelResizeObserver = new RO(() => { applyCols() })
+      panelResizeObserver.observe(panel)
+    }
+  } catch {
+    /* ResizeObserver 可选 */
+  }
 
   /* 创建群 / 加人 二级视图 */
   const overlay = doc.createElement('div')
@@ -1686,6 +1874,7 @@ chips.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;'
     settingsPane.style.display = activeTab === 'settings' ? 'block' : 'none'
     right.style.display = activeTab === 'chat' ? '' : 'none'
     body.className = activeTab === 'chat' ? 'g-body' : 'g-body no-rail'
+    applyCols()
   }
 
   const roleTag = (group: GroupView, member: MemberView): HTMLElement | undefined => {
@@ -3118,6 +3307,7 @@ chips.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;'
       if (opened) return
       opened = true
       panel.style.display = 'flex'
+      applyCols()
       void refresh().finally(schedule)
     },
     close(): void {
@@ -3125,6 +3315,8 @@ chips.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;'
     },
     destroy(): void {
       hidePanel()
+      try { onColDragEnd() } catch { /* ignore */ }
+      try { panelResizeObserver?.disconnect() } catch { /* ignore */ }
       try {
         doc.removeEventListener('keydown', onPanelKeyDown as unknown as EventListener)
       } catch {

@@ -33,7 +33,20 @@ test('关键按钮/标签/气泡使用群面板自己的蓝白令牌，不退回
 })
 
 test('三栏随窗口宽度收敛，布局对齐方案稿而不是硬挤窄中栏', () => {
-  assert.match(source, /\.g-body \{[^}]*display: grid !important; grid-template-columns: clamp\(184px, 19vw, 224px\) minmax\(0, 1fr\) clamp\(206px, 21vw, 248px\) !important/, '三栏必须是真 grid：左 184~224 / 中弹性 / 右 206~248，窄窗口优先保中栏')
+  assert.match(source, /\.g-body \{[^}]*display: grid !important; grid-template-columns: var\(--g-left-col, clamp\(184px, 19vw, 224px\)\) minmax\(0, 1fr\) var\(--g-right-col, clamp\(206px, 21vw, 248px\)\) !important/, '三栏必须是真 grid：左用 --g-left-col（默认 clamp 184~224）/ 中弹性 / 右用 --g-right-col（默认 clamp 206~248）')
+  assert.match(source, /\.g-body\.no-rail \{[^}]*grid-template-columns: var\(--g-left-col, clamp\(184px, 19vw, 224px\)\) minmax\(0, 1fr\) !important/, '非聊天页收起右栏后必须切成两栏，否则第三列留空洞')
   assert.equal(/body\.style\.cssText\s*=\s*'[^']*display\s*:\s*flex/.test(source), false, 'body 内联不能再写 display:flex，否则会顶掉 .g-body 的 grid 列宽，右侧栏按内容撑开、主区被挤窄')
   assert.match(source, /\.g-avatar\.a2 \{ background: var\(--g-avatar-c/, '头像 5 色块要全部存在')
+})
+
+test('三栏列宽可拖拽：左右分隔线 + 双击复位 + localStorage 持久化', () => {
+  assert.match(source, /\.g-col-resizer \{[^}]*cursor: col-resize/, '分隔线要显示 col-resize 光标')
+  assert.match(source, /data-role', 'group-resize-left'/, '左分隔线要接到 DOM')
+  assert.match(source, /data-role', 'group-resize-right'/, '右分隔线要接到 DOM')
+  assert.match(source, /COLS_KEY = 'dafeiyu\.groups\.colWidths'/, '列宽要独立存 localStorage')
+  assert.match(source, /leftHandle\.addEventListener\('pointerdown'[^\n]*startColDrag\('left'/, '左分隔线拖拽接线')
+  assert.match(source, /rightHandle\.addEventListener\('pointerdown'[^\n]*startColDrag\('right'/, '右分隔线拖拽接线')
+  assert.match(source, /leftHandle\.addEventListener\('dblclick',[^\n]*colLeft = null/, '双击左分隔线恢复默认')
+  assert.match(source, /rightHandle\.addEventListener\('dblclick',[^\n]*colRight = null/, '双击右分隔线恢复默认')
+  assert.match(source, /import \{ effectiveColumnWidths, resizedColumn, type ColumnWidths \} from '\.\/groups-columns\.js'/, '使用纯函数列宽计算模块（有单测）')
 })
