@@ -229,7 +229,7 @@ const GROUPS_CSS = `
 .g-win button { width: 28px; height: 26px; border: 0 !important; border-radius: 7px; background: transparent !important; color: var(--g-text-2, #5b677b) !important; font-size: 16px; line-height: 1; padding: 0 !important; }
 .g-win button:hover { background: var(--g-hover, rgba(24,45,90,.055)) !important; color: var(--g-text, #1b2333) !important; }
 .g-close { color: var(--g-brand, #4d6bfe) !important; font-size: 12.5px !important; font-weight: 600; width: auto !important; padding: 3px 8px !important; border-radius: 6px; }
-.g-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: clamp(184px, 19vw, 224px) minmax(0, 1fr) clamp(206px, 21vw, 248px) !important; background: var(--g-bg-1, #fff) !important; }
+.g-body { flex: 1 1 auto; min-height: 0; display: grid !important; grid-template-columns: clamp(184px, 19vw, 224px) minmax(0, 1fr) clamp(206px, 21vw, 248px) !important; background: var(--g-bg-1, #fff) !important; }
 .g-left { min-width: 0; display: flex; flex-direction: column; background: var(--g-bg-2, #f7f9fd) !important; border-right: 1px solid var(--g-line-1, #e7ecf5) !important; }
 .g-left-head { display: flex; gap: 7px; padding: 10px 10px 8px; flex: 0 0 auto; align-items: center; }
 .g-search { flex: 1 1 auto; display: flex; align-items: center; gap: 5px; min-width: 0; height: 32px; padding: 0 8px; border-radius: 9px;
@@ -442,7 +442,9 @@ export function mountGroupsPanel(deps: GroupsPanelDeps): { open: () => void; clo
   bar.append(barBrand, barRight)
 
   const body = doc.createElement('div')
-  body.style.cssText = 'flex:1 1 auto;display:flex;min-height:0;'
+  // 必须让 .g-body 的 display:grid 生效；这里若写 display:flex，会顶掉 CSS 的三栏列宽，
+  // 三个子项按内容自动伸缩：聊天区被挤成窄栏，右侧成员栏反而变宽（2026-12-25 真机布局事故）。
+  body.style.cssText = 'flex:1 1 auto;min-height:0;'
 
   /* 左栏 */
   const left = doc.createElement('div')

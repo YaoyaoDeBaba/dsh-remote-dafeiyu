@@ -1,3 +1,10 @@
+## 0.9.0-dafeiyu.246 —— 修复群面板三栏退化成 flex：主区不再被挤窄、右栏不再被撑宽（2026-12-25）
+
+- 真机现象：.245 之后主区域被挤成窄栏，右侧成员栏被拉宽成主区域。
+- 根因：`groups-panel.ts` 里 `body.style.cssText = 'flex:1 1 auto;display:flex;min-height:0;'` 是内联样式，优先级压过 `.g-body { display:grid }`（即使 grid-template-columns 带 !important 也只在 grid 容器里生效）；三栏实际按 flex 子项内容宽度分配，主栏被挤窄、右栏被长成员名撑宽。.241 起其实就埋着这个冲突，.245 的 clamp 列宽没生效。
+- 修复：`.g-body` 改为 `display: grid !important`；JS 内联移除 `display:flex`，只保留 `flex:1 1 auto;min-height:0`。三栏真正按 `clamp(184px,19vw,224px) / minmax(0,1fr) / clamp(206px,21vw,248px)` 分配。
+- 测试：`tests/groups-theme.test.ts` 加回归断言：`.g-body` 必须带 `display: grid !important` 且 body 内联不能出现 display:flex；无头渲染 1006px 视口核对：左 191 / 中 602 / 右 211（旧行为下中栏被挤扁）。全量 1506 tests / 1489 passed。
+
 ## 0.9.0-dafeiyu.245 —— 群面板恢复蓝白主题 + 对齐方案稿布局（2026-12-25）
 
 - 真机现象：DSH 重启加载 .243 后，群面板整体变成黑白灰「祭奠风」，与方案稿的蓝白配色相差很大，窄窗口下三栏也显得比预览更挤。
