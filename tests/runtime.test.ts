@@ -4245,6 +4245,7 @@ test('cmd.file_image：分块回执带 kind=image，错误路径给人话而不�
   // 这条钉的是**接线**：协议认了这条命令（协议仓有判据）、载体实现了它（file-image.test.ts 有判据），
   // 但中间那一段 switch 如果没接上，手机看到的是"点了没反应"——最难查的那一类。
   const { runtime, transport } = fixture()
+  transport.peers.add('c_img_0001') // 手机在线：回执能发出去（repliesSent 才应为 2）
   runtime.start()
   await settle()
 
@@ -4283,6 +4284,18 @@ test('cmd.file_image：分块回执带 kind=image，错误路径给人话而不�
     assert.ok(badReply)
     assert.equal(badReply.ok, false)
     assert.match(String((badReply as { message?: string }).message), /找不到/, '失败要说是哪个文件找不到，不是一句“失败了”')
+
+    // 2026-12-28：手机报「取图 主机没响应（超时）」时的排障读数必须真的在记
+    const img = runtime.imageFetch
+    assert.equal(img.requests, 2, '两次 cmd.file_image 都要计入 requests（它回答“请求到没到主机”）')
+    assert.equal(img.ok, 1)
+    assert.equal(img.failed, 1)
+    assert.equal(img.repliesSent, 2, '两次回执都发成功（fake transport 返回 true）')
+    assert.equal(img.repliesDropped, 0)
+    assert.equal(img.last?.file, 'nope.png', 'last 只留文件名，不把完整路径写进 status')
+    assert.equal(img.last?.ok, false)
+    assert.equal(img.last?.replySent, true)
+    assert.ok((img.last?.elapsedMs ?? -1) >= 0)
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }

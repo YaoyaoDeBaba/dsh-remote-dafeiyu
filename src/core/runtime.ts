@@ -461,13 +461,13 @@ export class HostRuntime {
       )
       return
     }
-    const reply = (ok: boolean, extras: { message?: string; data?: Record<string, unknown> } = {}): void => {
+    const reply = (ok: boolean, extras: { message?: string; data?: Record<string, unknown> } = {}): boolean => {
       const frame = resultOf(cmd.cmdId, ok, extras)
       this.settledReplies.set(cmd.cmdId, frame)
       // 顺序要紧：先登记这条，再问台账淘汰了谁 —— 反过来的话，
       // 这一次 admit 造成的容量淘汰（把**别人**挤出去）会漏掉。
       this.forgetEvicted()
-      this.replyTo(conversationId, frame)
+      return this.replyTo(conversationId, frame)
     }
     try {
       switch (cmd.t) {
@@ -855,12 +855,44 @@ export class HostRuntime {
           //
           // `data.kind = 'image'` 是手机侧分流的判据（和 model / catalog / title 并列），
           // 少了它手机只能把这一坨 base64 当普通回执丢掉。
-          const outcome = await readImageChunk(cmd.path, cmd.offset)
+          //
+          // 2026-12-28：手机报「取图 主机没响应（超时）」但日志里什么都没有。补三件事：
+          //   ① 计时/计数进 status.json diagnostics.imageFetch（手机请求到没到、回执发没发、耗时多少一眼可见）；
+          //   ② 8 秒超时后明确回执（文件在慢盘/网络盘上 stat 卡住时，不能让手机干等 20 秒）；
+          //   ③ 回执结果记入 repliesSent / repliesDropped，配合 relay.reply 的 no-client 兜底定位丢帧。
+          const startedAt = this.clock.now()
+          this.imageFetchCount.requests += 1
+          let timer: ReturnType<typeof setTimeout> | undefined
+          const outcome = await Promise.race([
+            readImageChunk(cmd.path, cmd.offset),
+            new Promise<{ ok: false; message: string }>((resolve) => {
+              timer = setTimeout(() => {
+                this.imageFetchCount.timeouts += 1
+                resolve({ ok: false, message: '读图超时（主机文件可能位于慢盘或网络盘），请稍后重试' })
+              }, 8000)
+            }),
+          ])
+          if (timer !== undefined) clearTimeout(timer)
+          const elapsedMs = Math.max(0, this.clock.now() - startedAt)
+          const file = String(cmd.path ?? '').split(/[\\/]/).pop()?.slice(0, 100) ?? ''
           if (!outcome.ok) {
-            reply(false, { message: outcome.message })
+            this.imageFetchCount.failed += 1
+            this.lastImageFetch = { at: Math.round(startedAt), file, elapsedMs, ok: false, message: outcome.message }
+            const sent = reply(false, { message: outcome.message }) !== false
+            if (sent) this.imageFetchCount.repliesSent += 1
+            else this.imageFetchCount.repliesDropped += 1
+            this.lastImageFetch.replySent = sent
             return
           }
-          reply(true, { data: { kind: 'image', ...outcome.chunk } })
+          this.imageFetchCount.ok += 1
+          this.lastImageFetch = {
+            at: Math.round(startedAt), file, elapsedMs, ok: true,
+            bytes: outcome.chunk.size, offset: outcome.chunk.offset, next: outcome.chunk.next,
+          }
+          const sent = reply(true, { data: { kind: 'image', ...outcome.chunk } }) !== false
+          if (sent) this.imageFetchCount.repliesSent += 1
+          else this.imageFetchCount.repliesDropped += 1
+          this.lastImageFetch.replySent = sent
           return
         }
       }
@@ -920,6 +952,26 @@ export class HostRuntime {
   private readonly outboundCount: Record<string, number> = {}
   get stats(): Record<string, number> {
     return { ...this.outboundCount }
+  }
+
+  /**
+   * 看图（cmd.file_image）的排障读数：手机报「主机没响应（超时）」时，
+   * 先看 requests 有没有涨（请求到没到主机）、repliesDropped 有没有涨（回执是不是被丢了）、
+   * last 里的 elapsedMs / replySent / message 直接说明这一次的结果。
+   */
+  private readonly imageFetchCount = { requests: 0, ok: 0, failed: 0, timeouts: 0, repliesSent: 0, repliesDropped: 0 }
+  private lastImageFetch: {
+    at: number; file: string; elapsedMs: number; ok: boolean; message?: string
+    bytes?: number; offset?: number; next?: number; replySent?: boolean
+  } | undefined
+  get imageFetch(): {
+    requests: number; ok: number; failed: number; timeouts: number; repliesSent: number; repliesDropped: number
+    last: {
+      at: number; file: string; elapsedMs: number; ok: boolean; message?: string
+      bytes?: number; offset?: number; next?: number; replySent?: boolean
+    } | undefined
+  } {
+    return { ...this.imageFetchCount, last: this.lastImageFetch }
   }
 
   /**
@@ -998,8 +1050,10 @@ export class HostRuntime {
     this.countOutbound(payload, this.transport.broadcast(payload, opts) > 0)
   }
 
-  private replyTo(conversationId: string, payload: EvPayload): void {
-    this.countOutbound(payload, this.transport.reply(conversationId, payload))
+  private replyTo(conversationId: string, payload: EvPayload): boolean {
+    const sent = this.transport.reply(conversationId, payload)
+    this.countOutbound(payload, sent)
+    return sent
   }
 
   /**

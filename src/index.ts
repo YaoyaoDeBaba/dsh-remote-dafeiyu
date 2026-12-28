@@ -668,7 +668,15 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
 
   const transport: RuntimeTransport = {
     reply(conversationId: string, payload: EvPayload): boolean {
-      return relay ? relay.send(conversationId, payload) : false
+      if (!relay) return false
+      if (relay.hasClient(conversationId)) return relay.send(conversationId, payload)
+      // 本端成员表可能暂时为空（手机刚重连、peer-joined 与首条命令有竞态；或 peer-left 后手机仍在发）。
+      // 指令已经解出来了，回执不能因为本地 clientIds 为空就静默丢掉——手机那条 cmdId 还挂在 20 秒超时上。
+      // 会话还在就照发一帧；中继按真实在线的 client 投递，没人收则丢，不改变任何安全边界。
+      if (relay.conversationIds().includes(conversationId)) {
+        return relay.send(conversationId, payload, { includeNoClient: true })
+      }
+      return false
     },
     broadcast(payload: EvPayload, opts?: { includeNoClient?: boolean }): number {
       return relay ? relay.broadcast(payload, opts) : 0
@@ -1126,6 +1134,7 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
          * 长得一模一样，这四个数一次分开，别再靠猜。读法见 `runtime.ts` 的 `pendingAsks`。
          */
         pendingAsks: runtime?.pendingAsks ?? null,
+        imageFetch: runtime?.imageFetch ?? null,
         /**
          * 「本次会话内始终允许」命中过几次。
          *

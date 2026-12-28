@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.248" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.249" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -28791,7 +28791,7 @@ var HostRuntime = class {
       const frame = result(cmd.cmdId, ok, extras);
       this.settledReplies.set(cmd.cmdId, frame);
       this.forgetEvicted();
-      this.replyTo(conversationId, frame);
+      return this.replyTo(conversationId, frame);
     };
     try {
       switch (cmd.t) {
@@ -29083,12 +29083,44 @@ var HostRuntime = class {
           return;
         }
         case "cmd.file_image": {
-          const outcome = await readImageChunk(cmd.path, cmd.offset);
+          const startedAt = this.clock.now();
+          this.imageFetchCount.requests += 1;
+          let timer;
+          const outcome = await Promise.race([
+            readImageChunk(cmd.path, cmd.offset),
+            new Promise((resolve) => {
+              timer = setTimeout(() => {
+                this.imageFetchCount.timeouts += 1;
+                resolve({ ok: false, message: "\u8BFB\u56FE\u8D85\u65F6\uFF08\u4E3B\u673A\u6587\u4EF6\u53EF\u80FD\u4F4D\u4E8E\u6162\u76D8\u6216\u7F51\u7EDC\u76D8\uFF09\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5" });
+              }, 8e3);
+            })
+          ]);
+          if (timer !== void 0) clearTimeout(timer);
+          const elapsedMs = Math.max(0, this.clock.now() - startedAt);
+          const file2 = String(cmd.path ?? "").split(/[\\/]/).pop()?.slice(0, 100) ?? "";
           if (!outcome.ok) {
-            reply(false, { message: outcome.message });
+            this.imageFetchCount.failed += 1;
+            this.lastImageFetch = { at: Math.round(startedAt), file: file2, elapsedMs, ok: false, message: outcome.message };
+            const sent2 = reply(false, { message: outcome.message }) !== false;
+            if (sent2) this.imageFetchCount.repliesSent += 1;
+            else this.imageFetchCount.repliesDropped += 1;
+            this.lastImageFetch.replySent = sent2;
             return;
           }
-          reply(true, { data: { kind: "image", ...outcome.chunk } });
+          this.imageFetchCount.ok += 1;
+          this.lastImageFetch = {
+            at: Math.round(startedAt),
+            file: file2,
+            elapsedMs,
+            ok: true,
+            bytes: outcome.chunk.size,
+            offset: outcome.chunk.offset,
+            next: outcome.chunk.next
+          };
+          const sent = reply(true, { data: { kind: "image", ...outcome.chunk } }) !== false;
+          if (sent) this.imageFetchCount.repliesSent += 1;
+          else this.imageFetchCount.repliesDropped += 1;
+          this.lastImageFetch.replySent = sent;
           return;
         }
       }
@@ -29142,6 +29174,16 @@ var HostRuntime = class {
   outboundCount = {};
   get stats() {
     return { ...this.outboundCount };
+  }
+  /**
+   * 看图（cmd.file_image）的排障读数：手机报「主机没响应（超时）」时，
+   * 先看 requests 有没有涨（请求到没到主机）、repliesDropped 有没有涨（回执是不是被丢了）、
+   * last 里的 elapsedMs / replySent / message 直接说明这一次的结果。
+   */
+  imageFetchCount = { requests: 0, ok: 0, failed: 0, timeouts: 0, repliesSent: 0, repliesDropped: 0 };
+  lastImageFetch;
+  get imageFetch() {
+    return { ...this.imageFetchCount, last: this.lastImageFetch };
   }
   /**
    * **续传诊断**（进 status.json 的 `diagnostics.resume`，V3-PLAN §7 阶段 F4）。
@@ -29199,7 +29241,9 @@ var HostRuntime = class {
     this.countOutbound(payload, this.transport.broadcast(payload, opts) > 0);
   }
   replyTo(conversationId, payload) {
-    this.countOutbound(payload, this.transport.reply(conversationId, payload));
+    const sent = this.transport.reply(conversationId, payload);
+    this.countOutbound(payload, sent);
+    return sent;
   }
   /**
    * 本端**此刻**的限额与自身信息（规范 §13.2，附录 D·GAP-5 的收口）。
@@ -57966,7 +58010,12 @@ function applyInner(ctx, injected, clock) {
   let lastRelayGeneration = 0;
   const transport = {
     reply(conversationId, payload) {
-      return relay ? relay.send(conversationId, payload) : false;
+      if (!relay) return false;
+      if (relay.hasClient(conversationId)) return relay.send(conversationId, payload);
+      if (relay.conversationIds().includes(conversationId)) {
+        return relay.send(conversationId, payload, { includeNoClient: true });
+      }
+      return false;
     },
     broadcast(payload, opts) {
       return relay ? relay.broadcast(payload, opts) : 0;
@@ -58281,6 +58330,7 @@ function applyInner(ctx, injected, clock) {
          * 长得一模一样，这四个数一次分开，别再靠猜。读法见 `runtime.ts` 的 `pendingAsks`。
          */
         pendingAsks: runtime?.pendingAsks ?? null,
+        imageFetch: runtime?.imageFetch ?? null,
         /**
          * 「本次会话内始终允许」命中过几次。
          *

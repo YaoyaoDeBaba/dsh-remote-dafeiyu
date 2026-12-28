@@ -1,3 +1,12 @@
+## 0.9.0-dafeiyu.249 —— 取图超时排障/兜底 + EE 预设适配 DSH 0.4（2026-12-28）
+
+- 手机取图（cmd.file_image）：
+  - 排障：`status.json → diagnostics.imageFetch` 新增 requests / ok / failed / timeouts / repliesSent / repliesDropped + last{at,file,elapsedMs,ok,message,bytes,offset,next,replySent}；下次手机再报「主机没响应（超时）」，能直接分清是请求没到主机、主机读图慢/失败，还是回执没发出去。
+  - 读图加 8 秒超时：文件在慢盘/网络盘上 stat/open 卡住时明确回执，不再让手机干等 20 秒。
+  - 回执兜底：`transport.reply` 在本端 clientIds 暂时为空但会话还在时，仍经 relay 发一帧（includeNoClient），避免手机刚重连 / peer-joined 与首条命令竞态时回执被静默丢掉。
+- EE 预设：DSH 0.4 的内置 ptc 清单已变（新增 progress-updates / tool-subagent-control / tool-subagent / tool-subagent-fork；移除 delegation）；用 Refresh-EE.ps1 重新生成仓库 `cordis.patch.yml` 与 profile 的 EE 段（22 个插件，仍省略 jobs/schedule/goal/document 5 族），并备份旧 profile patch 到 `~/.dsh/dsh-recovery/preset-20261228-201134-ee-backup.yml`。
+- 测试：runtime.test.ts 的 cmd.file_image 用例补断言 diagnostics.imageFetch（requests/ok/failed/repliesSent/last）；全量 1515 tests / 1498 passed / 0 failed / 17 skipped。EE 预设 --check 恢复通过。
+
 ## 0.9.0-dafeiyu.248 —— 兼容 DSH 0.4 工作区 v3：新建会话 cwd 兜底改读 environments.mainDirectory（2026-12-28）
 
 - 背景：DSH 0.4.0-rc.1 把 workspace 存储域升到 v3，移除了 `Workspace.path`；主目录改由 `workspace.defaultEnvironmentId` 指向的环境给出，要问 `workspaceRegistry.environments.mainDirectory(id)`。
