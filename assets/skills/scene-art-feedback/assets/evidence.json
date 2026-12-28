@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "before": "",
+  "after": "",
+  "geometry": {
+    "surface": {
+      "before": "",
+      "after": "",
+      "samples": 0
+    },
+    "collision": {
+      "before": "",
+      "after": ""
+    },
+    "terrain": {
+      "before": "",
+      "after": ""
+    }
+  },
+  "errors": [],
+  "effectSites": [],
+  "occlusion": {
+    "tested": 0,
+    "wrongWay": 0
+  },
+  "performance": {
+    "platform": "",
+    "frames": 0,
+    "fps": 0,
+    "p95": 0,
+    "calls": 0
+  },
+  "files": []
+}

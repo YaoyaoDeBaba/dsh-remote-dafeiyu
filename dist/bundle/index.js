@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.249" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.250" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -52151,11 +52151,11 @@ var TOOLBOX_GROUPS = Object.freeze([
   {
     id: "scene",
     label: "\u6E38\u620F\u5173\u5361\u573A\u666F\u5236\u4F5C",
-    description: "mainline-scene-design \u6280\u80FD\u4E0E\u811A\u672C\uFF08\u5173\u5361/\u5730\u5F62/\u6C34\u7CFB/\u5237\u602A\u7B49\uFF09",
+    description: "mainline-scene-design / scene-art-feedback \u6280\u80FD\u4E0E\u811A\u672C\uFF08\u5173\u5361/\u5730\u5F62/\u6C34\u7CFB/\u573A\u666F\u7F8E\u672F\u56DE\u6539\uFF09",
     icon: "\u{1F5FA}\uFE0F",
     gate: "skill",
     tools: [],
-    skills: ["mainline-scene-design"]
+    skills: ["mainline-scene-design", "scene-art-feedback"]
   },
   {
     id: "vision",

@@ -86,11 +86,11 @@ export const TOOLBOX_GROUPS: readonly ToolboxGroup[] = Object.freeze([
   {
     id: 'scene',
     label: '游戏关卡场景制作',
-    description: 'mainline-scene-design 技能与脚本（关卡/地形/水系/刷怪等）',
+    description: 'mainline-scene-design / scene-art-feedback 技能与脚本（关卡/地形/水系/场景美术回改）',
     icon: '🗺️',
     gate: 'skill',
     tools: [],
-    skills: ['mainline-scene-design'],
+    skills: ['mainline-scene-design', 'scene-art-feedback'],
   },
   {
     id: 'vision',

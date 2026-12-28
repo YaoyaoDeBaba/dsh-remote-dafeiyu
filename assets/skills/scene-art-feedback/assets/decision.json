@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "approval": "pending",
+  "selection": [],
+  "actions": [
+    {
+      "refs": [],
+      "target": "",
+      "observation": "",
+      "change": "",
+      "avoid": "",
+      "test": ""
+    }
+  ],
+  "rollback": "",
+  "unverified": []
+}

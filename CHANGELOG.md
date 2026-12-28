@@ -1,3 +1,10 @@
+## 0.9.0-dafeiyu.250 —— 吸收关卡场景美术回改工具 scene-art-feedback（T-0184，2026-12-28）
+
+- 来源：T-0184 关卡环境 2 期交付 `T0184-SceneArt-Core-v1.0.0.zip`（完整版 `T0184-SceneArt-v1.0.0.zip`，源目录 `E:/2-3本地服/_work/env-T0184-R5/工具升级-T0184`）。按交付建议只吸收 `scene-art-feedback/`（14 个文件）进内置 skill；完整版 `example/`（原帧、概念图、对照页、自测）留在交付包，不进默认插件安装。
+- 吸收内容：`assets/skills/scene-art-feedback/` = SKILL.md + agents/openai.yaml + scripts（workflow / capture-r5 / maps / paving / probes）+ references（workflow / xyq / transfer）+ assets（brief / decision / evidence / review.html），与核心包逐字节一致；随 `installPackagedSkills` 自动铺到 `~/.dsh/skills/scene-art-feedback`。
+- 关联：`mainline-scene-design/SKILL.md` 增加场景美术回改专项的配套引用；toolbox「游戏关卡场景制作」组同时管理 `mainline-scene-design` 与 `scene-art-feedback`（关闭该组两本技能一起做 shadow，测试同步更新）。
+- 验证：核心包 `verify.mjs`：`scene-art-feedback 1.0.0 core 16 files verified / Core PASS`；完整包 `full 69 files verified / PASS`；用安装后的 skill 对完整包 `example/` 跑 `workflow.mjs plan`（6 jobs / dryRun）与 `check`（evidence-checked，选图 G/H/I）均成功；已手动铺开并确认 DSH skill 目录与 catalog 已出现 `scene-art-feedback`。全量 1516 tests / 1499 passed / 0 failed / 17 skipped。
+
 ## 0.9.0-dafeiyu.249 —— 取图超时排障/兜底 + EE 预设适配 DSH 0.4（2026-12-28）
 
 - 手机取图（cmd.file_image）：

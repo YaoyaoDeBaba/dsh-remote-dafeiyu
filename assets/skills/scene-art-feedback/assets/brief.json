@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "scene": "血河 · R5",
+  "baseline": "round3",
+  "prompt": "次世代二次元3D风格",
+  "models": [
+    "Seedream 5.5"
+  ],
+  "camera": {
+    "pitch": 30,
+    "fovY": 40,
+    "distance": 30,
+    "width": 1440,
+    "height": 810,
+    "near": 0.01,
+    "far": 400
+  },
+  "points": [
+    {
+      "at": 0,
+      "title": "出生点",
+      "focus": [
+        -37,
+        0.6611332570273116,
+        40
+      ]
+    },
+    {
+      "at": 4,
+      "title": "瀑前",
+      "focus": [
+        24,
+        0.2918911552404171,
+        33
+      ]
+    },
+    {
+      "at": 9,
+      "title": "汇流瀑",
+      "focus": [
+        10,
+        4,
+        10
+      ]
+    }
+  ],
+  "zoom": [
+    100,
+    145
+  ]
+}

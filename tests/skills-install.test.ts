@@ -59,6 +59,29 @@ test('随包安装：packageRoot 认得出包根，installPackagedSkills 真的�
   }
 })
 
+test('随包安装：scene-art-feedback 连同脚本/参考/模板一起铺开', () => {
+  const home = mkdtempSync(path.join(tmpdir(), 'drc-scene-art-skill-'))
+  try {
+    const result = installPackagedSkills({ dshHome: home, log: () => {} })
+    assert.ok(result.ok, result.reason ?? '')
+    assert.ok(result.installed.includes('scene-art-feedback'), '新 skill 必须被安装：' + result.installed.join(','))
+    const root = path.join(home, 'skills', 'scene-art-feedback')
+    for (const rel of [
+      'SKILL.md',
+      'agents/openai.yaml',
+      'scripts/workflow.mjs',
+      'scripts/paving.mjs',
+      'scripts/maps.mjs',
+      'references/workflow.md',
+      'assets/review.html',
+    ]) {
+      assert.ok(existsSync(path.join(root, rel)), '缺失 ' + rel)
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
 
 test('整批安装：assets/skills 下的每个 SKILL.md 都会铺开，没有 SKILL.md 的目录跳过', () => {
   // 2026-11-13 起这个插件会有多个 skill（工具指南 + 开发规范…），安装器必须认目录而不是认名字。
@@ -123,7 +146,7 @@ test('随包的真实 skills 目录里，每份 SKILL.md 的 name 都等于目�
 test('mainline-scene-design：T-0169 整目录 20 件随包收录，安装保留结构且逐件指纹一致', () => {
   const skillDir = path.join(packageRoot(), 'assets', 'skills', 'mainline-scene-design')
   const expected = new Map<string, string>([
-    ['SKILL.md', '9253788F'],
+    ['SKILL.md', '0DAF3E6F'], // 2026-12-28：补 scene-art-feedback 交叉引用（其余 19 件仍与 T-0169 一致）
     ['agents/openai.yaml', 'FA25FE73'],
     ['assets/brief.md', '2DEDDE82'],
     ['assets/handoff.md', '88ED82FF'],
@@ -156,7 +179,7 @@ test('mainline-scene-design：T-0169 整目录 20 件随包收录，安装保留
   const sha8 = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 8).toUpperCase()
   const files = walk(skillDir).sort()
   assert.deepEqual(files, [...expected.keys()].sort(), '收录文件集合必须与 T-0169 20 件一致')
-  assert.equal(files.reduce((n, rel) => n + statSync(path.join(skillDir, rel)).size, 0), 122171)
+  assert.equal(files.reduce((n, rel) => n + statSync(path.join(skillDir, rel)).size, 0), 122558)
   for (const [rel, want] of expected) {
     assert.equal(sha8(path.join(skillDir, rel)), want, `${rel} 的 SHA8 与 T-0169 收录表不一致`)
   }
@@ -166,7 +189,7 @@ test('mainline-scene-design：T-0169 整目录 20 件随包收录，安装保留
     assert.ok(result.ok, result.reason ?? 'installPackagedSkills 失败')
     assert.ok(result.installed.includes('mainline-scene-design'), '随包安装应铺出 mainline-scene-design')
     const installed = path.join(home, 'skills', 'mainline-scene-design')
-    assert.equal(sha8(path.join(installed, 'SKILL.md')), '9253788F')
+    assert.equal(sha8(path.join(installed, 'SKILL.md')), '0DAF3E6F')
     assert.ok(existsSync(path.join(installed, 'scripts', 'scene.mjs')))
     assert.ok(existsSync(path.join(installed, 'references', 'files.json')))
     assert.ok(existsSync(path.join(installed, 'assets', 'report.html')))

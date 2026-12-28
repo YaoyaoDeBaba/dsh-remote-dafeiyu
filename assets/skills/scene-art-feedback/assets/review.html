@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>场景回改对照</title>
+<style>
+:root{color-scheme:dark;--bg:#11131a;--line:#303442;--faint:#a7afc2;--txt:#f1f1f4;--accent:#ffb48e;--cool:#abe4da}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(155deg,#1d1e29 0%,var(--bg) 36%);color:var(--txt);font:15px/1.65 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif}
+main{width:min(1660px,94vw);margin:auto;padding:27px 0 36px}
+header,nav,.head,.tools,.row,.tags,.legend,.stats,.extra{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(22px,2.2vw,36px);font-weight:650;letter-spacing:.035em;line-height:1.35}
+h2{font-size:17px;letter-spacing:.025em;font-weight:600}
+.eyebrow{color:var(--accent);letter-spacing:.17em;font-size:11px;font-weight:600;margin-bottom:5px}
+#status{color:var(--cool);font-size:13px}
+nav{padding:20px 0 15px;border-bottom:1px solid var(--line);margin-bottom:15px}
+.tools,.tags,.extra{justify-content:flex-start;gap:7px}
+button,a{font:inherit;text-decoration:none;color:var(--faint);cursor:pointer}
+button{border:1px solid var(--line);padding:6px 14px;background:#191c25;border-radius:6px;font-size:14px}
+button[aria-pressed=true]{background:#ffe2cf;color:#2b1b17;border-color:transparent;font-weight:650}
+button:hover:not([aria-pressed=true]),a:hover{color:#fff;border-color:#a9b0bc}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--cool);outline-offset:3px}
+.figures,.notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+figure{min-width:0}
+.head{min-height:40px;margin-bottom:10px;gap:8px}
+.tags button{font-size:13px;padding:5px 11px}
+.frame{position:relative;background:#080a0e;border-radius:5px;overflow:hidden;isolation:isolate;aspect-ratio:16/9}
+.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none}
+#old{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#bar{position:absolute;inset:0 auto 0 var(--split);transform:translateX(-1px);width:2px;background:#fff2dd;box-shadow:0 0 8px #0007}
+#bar:after{content:"‹  ›";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:37px;height:37px;border-radius:50%;background:#ffe2cf;color:#231713;line-height:33px;text-align:center;font-size:21px;font-weight:700;box-shadow:0 1px 9px #06080f66}
+#split{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+#split:focus-visible{opacity:.12}
+.caption{position:absolute;bottom:12px;padding:3px 9px;background:#10121adf;color:white;font-size:12px;border:1px solid #ffffff29;border-radius:4px;pointer-events:none}
+#oldLabel{left:10px}#newLabel{right:10px}
+.legend{margin:10px 0 0;color:var(--faint);font-size:12px;gap:4px}
+a{color:var(--accent);border-bottom:1px solid #ffb48e4d}
+#empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--faint)}
+.notes{margin-top:24px;padding:20px 0;border-block:1px solid var(--line)}
+article h2{color:var(--accent);margin-bottom:7px}
+article p{font-size:14px;color:#d6d9e3}
+aside,.muted{color:var(--faint);font-size:13px}
+aside{margin-top:7px}
+.stats{justify-content:flex-start;gap:10px 34px;margin:18px 0 12px}
+.stat{display:grid;gap:2px}
+strong{font:500 20px/1.35 ui-monospace,Consolas,monospace;color:#e7ecf4}
+small{font-size:12px;color:var(--faint)}
+.extra{gap:20px;font-size:14px;margin:16px 0}
+details{border-top:1px solid var(--line);padding:14px 0}
+summary{color:#dddfea;cursor:pointer}
+details p{margin:9px 0;overflow-wrap:anywhere}
+code{font:13px/1.8 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+@media(max-width:980px){.figures,.notes{grid-template-columns:minmax(0,1fr);gap:17px}main{width:92vw;padding-top:19px}.legend{font-size:12px}.head{margin-bottom:6px}.frame{border-radius:3px}}
+@media(max-width:520px){nav{gap:10px;padding-top:14px}button,.tags button{padding:5px 8px;font-size:13px}h2{font-size:15px}.tags,.tools{gap:5px}.notes{margin-top:16px}.stats{gap:8px 20px}.stat{width:43%}strong{font-size:17px}.head{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<main>
+<header><div><div class="eyebrow">SCENE ART　/　机位对照</div><h1 id="title"></h1></div><div><p id="status"></p><p id="brief" class="muted"></p></div></header>
+<nav aria-label="视点"><div class="tools" id="points"></div><div class="tools" id="scales"></div></nav>
+<section class="figures">
+<figure><div class="head"><h2>实时场景</h2><div class="tags" id="modes"></div></div>
+<div id="wipe" class="frame" style="--split:50%">
+<img id="main" alt="实时场景原帧"><img id="old" alt="回改前原帧" hidden>
+<div id="bar" hidden></div><span class="caption" id="oldLabel" hidden></span><span class="caption" id="newLabel" hidden></span>
+<input id="split" type="range" min="0" max="100" value="50" aria-label="左右拖动比较两个 3D 版本" hidden>
+</div>
+<figcaption class="legend"><span id="shotInfo"></span><div id="links" class="tags"></div></figcaption>
+</figure>
+<figure><div class="head"><h2 id="refTitle">氛围参考</h2><div class="tags" id="refs"></div></div>
+<div class="frame" id="concept"><a id="conceptLink" target="_blank" rel="noopener"><img id="ref" alt="生成的氛围参考，保留原幅" hidden></a><p id="empty">尚未关联参考图</p></div>
+<figcaption class="legend"><span id="refInfo"></span><span>参考仅取 100% 源帧，构图可偏移</span></figcaption></figure>
+</section>
+<section id="notes" class="notes"></section>
+<section id="proof" hidden>
+<div class="stats" id="stats"></div><p class="muted" id="perf"></p><div class="extra" id="more"></div>
+</section>
+<details><summary>来源、版本与验收边界</summary><div id="detail" class="muted"></div></details>
+<noscript>请使用支持本地脚本的浏览器打开本文件。原帧与参考原件也可从同目录直接查看。</noscript>
+</main>
+<script>
+'use strict';
+const data=/*SCENE_REPORT*/null;
+const el=id=>document.getElementById(id),str=(id,v)=>el(id).textContent=v;
+const {brief,builds,decision:dec,evidence:ev,rows}=data;
+const add=(parent,tag,text)=>{const e=document.createElement(tag);e.textContent=text;parent.append(e);return e};
+const link=(parent,text,url)=>{const a=add(parent,'a',text);a.href=url;a.target='_blank';a.rel='noopener';};
+const frameName=(s,label)=>s==='round3'?'第三轮':s||label;
+const oldName=frameName(builds.before,'原版'),newName=frameName(builds.after,'回改后');
+let point=0,z=100,model='',mode=builds.after?'wipe':'before';
+const selected=r=>dec?.selection.includes(r.id);
+document.title=brief.scene+' · 场景回改对照';
+str('title',brief.scene+'　/　'+(builds.after?'实景回改':'氛围选图'));
+str('status',({pending:'等待选图',selected:'已选图',candidate:'实景待核验','evidence-checked':'离线记录已校验',rejected:'本轮未采用'})[data.state]);
+str('brief',brief.prompt+'　·　俯角 '+brief.camera.pitch+'°　/　FOV '+brief.camera.fovY+'°');
+function buttons(id,items,active,fn){
+  const host=el(id);host.replaceChildren();
+  for(const [k,title] of items){
+    const btn=add(host,'button',title);
+    btn.type='button';btn.setAttribute('aria-pressed',String(k===active));
+    btn.onclick=()=>{fn(k);show();el(id).querySelector('[aria-pressed="true"]')?.focus({preventScroll:true})};
+  }
+}
+function show(){
+  const p=rows[point],f=p.frames.find(v=>v.zoom===z);
+  buttons('points',rows.map((r,i)=>[i,String(i+1).padStart(2,'0')+'　'+r.title]),point,v=>point=v);
+  buttons('scales',p.frames.map(v=>[v.zoom,v.zoom+'%']),z,v=>z=v);
+  const opts=[['before',oldName]];
+  if(f.control)opts.unshift(['control',builds.control]);
+  if(f.after)opts.push(['wipe','分割对照'],['after',newName]);
+  buttons('modes',opts,mode,v=>mode=v);
+  const split=mode==='wipe',real=split?f.after:f[mode];
+  el('main').src=real.src;
+  el('old').src=f.before.src;
+  ['old','bar','split','oldLabel','newLabel'].forEach(k=>el(k).hidden=!split);
+  str('oldLabel',oldName);str('newLabel',newName);
+  str('shotInfo',p.title+'　·　'+z+'%　·　'+(split?'拖动分界线':'SHA8 '+real.sha256.slice(0,8)));
+  el('links').replaceChildren();
+  if(split)link(el('links'),'原版 ↗',f.before.src);
+  link(el('links'),split?'新版 ↗':'原帧 ↗',real.src);
+  const refs=p.refs.slice().sort((a,b)=>Number(!!selected(b))-Number(!!selected(a))||a.id.localeCompare(b.id));
+  const r=refs.find(q=>q.model===model)||refs[0];
+  buttons('refs',refs.map(t=>[t.id,t.id+' · '+t.model]),r?.id,id=>{model=refs.find(q=>q.id===id).model;preferred=id});
+  const current=refs.find(q=>q.id===preferred)||r;
+  if(current!==r)for(const [j,button] of [...el('refs').children].entries())button.setAttribute('aria-pressed',String(refs[j]===current));
+  el('ref').hidden=!current;el('empty').hidden=!!current;
+  if(current){
+    el('ref').src=current.src;el('conceptLink').href=current.src;
+    str('refTitle',selected(current)?'选定参考':'氛围参考');
+    str('refInfo',current.id+'　·　'+current.width+' × '+current.height+'　·　原图 ↗');
+  }else{str('refTitle','氛围参考');str('refInfo','');el('conceptLink').removeAttribute('href');}
+  const notes=el('notes');notes.replaceChildren();
+  const related=dec?.actions.filter(a=>p.refs.some(t=>a.refs.includes(t.id)))||[];
+  if(!related.length)add(notes,'p',dec?'该机位用作对照，暂无回改项。':'先核对图中哪些变化值得保留，再把选图和边界写入评审记录。');
+  for(const a of related){
+    const article=add(notes,'article','');
+    add(article,'h2',a.refs.join(' / ')+'　'+a.target);add(article,'p',a.observation+' '+a.change);
+    add(article,'aside',a.avoid+' '+a.test);
+  }
+  const info=el('detail');info.replaceChildren();
+  add(info,'p','机位 '+p.at+'　·　地表锚点 ['+p.focus.map(n=>n.toFixed(3)).join(', ')+']　·　退距 '+brief.camera.distance+' m　·　原幅 '+brief.camera.width+' × '+brief.camera.height);
+  for(const [k,t] of opts)if(f[k])add(info,'p',t+'　'+f[k].sha256);
+  for(const q of p.refs)add(info,'p',q.id+'　'+q.model+'　·　'+q.settings+'　·　源帧 '+q.sourceSHA256.slice(0,8)+' → '+q.sha256.slice(0,8));
+  if(dec){add(info,'p',dec.basis||'选定 '+dec.selection.join(' / '));add(info,'p',dec.rollback);add(info,'p','尚未验证　'+dec.unverified.join('、'));}
+  if(ev){
+    for(const q of ev.credits||[])add(info,'p',q.model+'　'+q.count+' 张，记录 '+q.delta+' 积分。'+q.basis+'，不作报价。');
+    for(const q of ev.files)add(info,'p',q.path+'　'+(q.before?.slice(0,8)||'新增')+' → '+q.after.slice(0,8));
+  }
+}
+let preferred='';
+el('split').oninput=e=>el('wipe').style.setProperty('--split',e.target.value+'%');
+if(ev){
+  el('proof').hidden=false;
+  const pf=ev.performance;
+  for(const [v,k] of [[ev.geometry.surface.samples.toLocaleString('zh-CN'),'地表一致样点'],[ev.effectSites.length,'动态观察点'],[ev.occlusion.tested,'深度检查机位'],[pf.fps+' FPS','桌面短测'],[pf.p95+' ms','帧间隔 p95'],[pf.calls,'绘制调用']]){
+    const box=add(el('stats'),'div','');box.className='stat';add(box,'strong',v);add(box,'small',k);
+  }
+  str('perf',pf.platform+'　·　'+(ev.notes||''));
+  for(const q of ev.extra||[])if(/^evidence\/[\w-]+\.png$/.test(q.file))link(el('more'),q.label+' ↗',q.file);
+}
+show();
+</script>
+</body>
+</html>
+

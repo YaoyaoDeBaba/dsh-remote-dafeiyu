@@ -79,8 +79,10 @@ test('目录：6 组 / 42 个已注册工具成员；OpenBone 在骨骼组；Tri
   assert.deepEqual(skillsForDisabledGroups(['scene', 'sprite', 'blender-bob']), [
     'dafeiyu-sprite',
     'mainline-scene-design',
+    'scene-art-feedback',
   ])
   assert.equal(groupForSkill('mainline-scene-design')?.id, 'scene')
+  assert.equal(groupForSkill('scene-art-feedback')?.id, 'scene')
   assert.deepEqual(normalizeDisabled(['bogus', 'sprite', 'sprite', 3]), ['sprite'])
 })
 
@@ -286,7 +288,7 @@ test('宿主：关闭组 → restrict 遮罩 / 技能影子 / 提示词；重新
     const listeners = new Map<string, Array<(...args: unknown[]) => unknown>>()
     const globalSkills = {
       async get(name: string) {
-        if (['mainline-scene-design', 'dafeiyu-sprite', 'dafeiyu-vision', 'dafeiyu-websearch'].includes(name)) {
+        if (['mainline-scene-design', 'scene-art-feedback', 'dafeiyu-sprite', 'dafeiyu-vision', 'dafeiyu-websearch'].includes(name)) {
           return {
             name,
             description: 'desc-' + name,
@@ -334,8 +336,8 @@ test('宿主：关闭组 → restrict 遮罩 / 技能影子 / 提示词；重新
     // A 初始：skeletal 的 8 个工具 deny；mainline-scene-design 技能影子；提示词含两组
     assert.equal(agentA.calls.restrict.length, 1)
     assert.deepEqual([...agentA.calls.restrict[0]!.deny].sort(), toolsForDisabledGroups(['skeletal']).sort())
-    assert.equal(agentA.calls.shadows.length, 1)
-    assert.equal(agentA.calls.shadows[0]!.name, 'mainline-scene-design')
+    assert.equal(agentA.calls.shadows.length, 2)
+    assert.deepEqual(agentA.calls.shadows.map((shadow) => shadow.name), ['mainline-scene-design', 'scene-art-feedback'])
     assert.deepEqual(agentA.calls.shadows[0]!.invocation, { modelInvocable: false, userInvocable: true })
     assert.equal(agentA.calls.prompts.length, 1)
     const promptText = String((agentA.calls.prompts[0]!.text as () => string)())
@@ -387,7 +389,7 @@ test('宿主：关闭组 → restrict 遮罩 / 技能影子 / 提示词；重新
     )
     assert.equal(res3.status, 200)
     await flush()
-    assert.equal(agentA.calls.shadowDisposed, 1)
+    assert.equal(agentA.calls.shadowDisposed, 2)
 
     // tools/result：只统计真实定义到的调用；按组计数进 state
     const resultListeners = listeners.get('tools/result') ?? []

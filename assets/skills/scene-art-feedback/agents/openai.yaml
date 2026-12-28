@@ -1,0 +1,4 @@
+interface:
+  display_name: "场景美术回改"
+  short_description: "用游戏机位生成氛围参考，把评审选中的效果落回实时场景并同机位核验"
+  default_prompt: "请用 $scene-art-feedback 对指定的游戏机位做同源氛围提案和三维回改验收。"
