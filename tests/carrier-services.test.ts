@@ -3000,6 +3000,79 @@ test('新建会话的 cwd：前三级全落空时问 DSH 的工作区账（否�
   )
 })
 
+test('新建会话的 cwd：DSH 0.4 工作区 v3 没有 Workspace.path，改读 environments.mainDirectory(defaultEnvironmentId)', async () => {
+  const f = fixture()
+  const asked: unknown[] = []
+  const calls: string[] = []
+  const services = f.bundle({ live: true })
+  services.sessionQuery = {
+    listSessions: () => Promise.resolve([{ header: { id: 'ses_ungrouped', createdAt: 1_700_000_000_000 } }]),
+  }
+  services.workspaceRegistry = {
+    ...(services.workspaceRegistry as object),
+    // 0.4 的 Workspace 形状：没有 path，只有 defaultEnvironmentId
+    list: () => [{ id: 'w-v3', title: 'v3-project', defaultEnvironmentId: 'env-main' }],
+    environments: {
+      mainDirectory: (id: string) => {
+        calls.push('mainDirectory:' + id)
+        return platformPath('v3-project')
+      },
+    },
+    create: (path: string) => {
+      calls.push('create:' + path)
+      return Promise.resolve({ attachSession: (id: string) => { calls.push('attach:' + id); return Promise.resolve() } })
+    },
+  }
+  services.sessionController = {
+    commands: {
+      create: (request: unknown) => {
+        asked.push(request)
+        return Promise.resolve({ sessionId: 'session-v3' })
+      },
+    },
+  }
+  const made = await f.kernel(services).newSession!()
+  assert.equal(made.ok, true)
+  assert.deepEqual(
+    asked,
+    [{ cwd: platformPath('v3-project') }],
+    '0.4 必须从 defaultEnvironmentId 问 environments.mainDirectory；读已经移除的 Workspace.path 会拿空 cwd',
+  )
+  assert.deepEqual(
+    calls,
+    ['mainDirectory:env-main', 'create:' + platformPath('v3-project'), 'attach:session-v3'],
+    '拿到主目录后照常 create(cwd) + attachSession',
+  )
+})
+
+test('工作区 v3 兜底逐项容错：mainDirectory 抛错时回落 entry.path，坏项跳过找下一项', async () => {
+  const f = fixture()
+  const asked: unknown[] = []
+  const services = f.bundle({ live: true })
+  services.sessionQuery = {
+    listSessions: () => Promise.resolve([{ header: { id: 'ses_ungrouped', createdAt: 1_700_000_000_000 } }]),
+  }
+  services.workspaceRegistry = {
+    ...(services.workspaceRegistry as object),
+    list: () => [
+      { id: 'w-broken', title: 'broken', defaultEnvironmentId: 'env-broken' },
+      { id: 'w-legacy', path: platformPath('legacy-project'), title: 'legacy' },
+    ],
+    environments: { mainDirectory: () => { throw new Error('environments table unavailable') } },
+  }
+  services.sessionController = {
+    commands: {
+      create: (request: unknown) => {
+        asked.push(request)
+        return Promise.resolve({ sessionId: 'session-legacy' })
+      },
+    },
+  }
+  const made = await f.kernel(services).newSession!()
+  assert.equal(made.ok, true)
+  assert.deepEqual(asked, [{ cwd: platformPath('legacy-project') }], 'v3 环境查不到时回落旧 entry.path，不能让整次兜底失败')
+})
+
 test('反向：registry 没有 list（或它是空的）⇒ 退回今天的行为，且不许因此让新建失败', async () => {
   const f = fixture()
   const asked: unknown[] = []

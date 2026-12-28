@@ -1632,8 +1632,9 @@ export function createServicesKernel(services: ServicesBundle, options: Services
          * ## 为什么问 registry 是对的
          *
          * `workspaceRegistry` 是 DSH 自己的工作区账（侧栏那些项目），
-         * `list()` 给的是 `{ id, path, title, createdAt }[]`，**path 是 `fs.realpath` 过的
-         * 规范路径**（DSH 自己保证）——正好是本函数要的东西。它不是猜，是问。
+         * 0.3：`list()` 给 `{ id, path, title, createdAt }[]`，path 是 realpath 规范路径；
+         * 0.4：`Workspace.path` 移除，列表项是 `{ id, title, defaultEnvironmentId, ... }`，目录要问
+         * `registry.environments.mainDirectory(defaultEnvironmentId)`。两种形状都认，它不是猜，是问。
          *
          * 取 `[0]`：那是**用户在侧栏里排在最前**的那个工作区（顺序由 DSH 维护，
          * `insertBefore` / pin 都作用在它上面），比"最近创建"更贴近"此刻在做的项目"。
@@ -1647,9 +1648,24 @@ export function createServicesKernel(services: ServicesBundle, options: Services
         try {
           const listWorkspaces = fn(services.workspaceRegistry, 'list')
           const all = listWorkspaces ? (listWorkspaces.call(services.workspaceRegistry) as unknown) : undefined
+          const environments = (services.workspaceRegistry as LooseObject | undefined)?.environments as LooseObject | undefined
+          const mainDirectory = fn(environments, 'mainDirectory')
           if (Array.isArray(all)) {
             for (const entry of all) {
-              const candidate = String((entry as LooseObject | undefined)?.path ?? '').trim()
+              const workspace = entry as LooseObject | undefined
+              let candidate = ''
+              // DSH 0.4（workspace 存储 v3）：Workspace.path 已移除，主目录挂在
+              // defaultEnvironmentId 指向的环境上，必须问 registry.environments.mainDirectory(id)；
+              // 0.3 及更早仍直接给 entry.path。先新后旧，任何一步失败只回落下一档。
+              const envId = workspace?.defaultEnvironmentId
+              if (typeof envId === 'string' && envId !== '' && mainDirectory) {
+                try {
+                  candidate = String(mainDirectory.call(environments, envId) ?? '').trim()
+                } catch {
+                  candidate = ''
+                }
+              }
+              if (candidate === '') candidate = String(workspace?.path ?? '').trim()
               if (candidate && !badWorkspace(candidate)) {
                 cwd = candidate
                 cwdFrom = 'workspace-registry'

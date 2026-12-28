@@ -27671,7 +27671,7 @@ function saveFileAttachments(options) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.247" : "dev";
+var PLUGIN_VERSION = true ? "0.9.0-dafeiyu.248" : "dev";
 
 // src/core/capabilities.ts
 function imageAttachmentsSupported(probe) {
@@ -32451,9 +32451,21 @@ function createServicesKernel(services, options) {
         try {
           const listWorkspaces = fn(services.workspaceRegistry, "list");
           const all = listWorkspaces ? listWorkspaces.call(services.workspaceRegistry) : void 0;
+          const environments = services.workspaceRegistry?.environments;
+          const mainDirectory = fn(environments, "mainDirectory");
           if (Array.isArray(all)) {
             for (const entry of all) {
-              const candidate = String(entry?.path ?? "").trim();
+              const workspace = entry;
+              let candidate = "";
+              const envId = workspace?.defaultEnvironmentId;
+              if (typeof envId === "string" && envId !== "" && mainDirectory) {
+                try {
+                  candidate = String(mainDirectory.call(environments, envId) ?? "").trim();
+                } catch {
+                  candidate = "";
+                }
+              }
+              if (candidate === "") candidate = String(workspace?.path ?? "").trim();
               if (candidate && !badWorkspace(candidate)) {
                 cwd = candidate;
                 cwdFrom = "workspace-registry";

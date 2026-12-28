@@ -1,3 +1,10 @@
+## 0.9.0-dafeiyu.248 —— 兼容 DSH 0.4 工作区 v3：新建会话 cwd 兜底改读 environments.mainDirectory（2026-12-28）
+
+- 背景：DSH 0.4.0-rc.1 把 workspace 存储域升到 v3，移除了 `Workspace.path`；主目录改由 `workspace.defaultEnvironmentId` 指向的环境给出，要问 `workspaceRegistry.environments.mainDirectory(id)`。
+- 修复：`carrier-services.ts` 的「手机新建会话第 4 档 cwd 兜底」原来直接读 `workspaceRegistry.list()[i].path`，在 0.4 下会拿空 → 回落到宿主默认目录/未分组。现在优先用 `defaultEnvironmentId` + `environments.mainDirectory`，没有/抛错时回落旧 `entry.path`，逐项跳过坏项；旧版 0.3 行为不变。
+- 测试：`carrier-services.test.ts` 新增 2 条：v3 形状（无 path、有 defaultEnvironmentId → mainDirectory → create(cwd)+attachSession）与 mainDirectory 抛错时回落旧 path；carrier-services 115 条全过，全量 1515 tests / 1498 passed。
+- 备注：本次只补兼容，不包含升级 DSH 0.4 本身；升级前请备份 `workspace.json` / `schedule.json`（v3 文件旧版无法读取）。
+
 ## 0.9.0-dafeiyu.247 —— 群面板支持左右侧栏 / 主区域列宽拉伸（2026-12-25）
 
 - 需求：加入支持侧栏、主区域宽度的拉伸功能。
