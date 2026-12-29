@@ -7,6 +7,20 @@ description: 从固定游戏机位提取可复拍的 3D 源帧，组织小云雀
 
 先判定用户授权到哪一步。只要方案或工具时停在离线准备，只要选图时停在参考对照，已有获选图且获准回改时直接从对应原版快照开始。沿用现有授权和指定空间。交付工具不包含安装、替用户发消息、付费生成、修改主干或发布的授权。
 
+## DSH 插件工具入口（scene_art_*）
+
+在 DSH 会话里可直接调用三个工具，不必手敲 Node 脚本；它们只读写你指定的独立工作目录：
+
+|入口|工具与动作|边界|
+|---|---|---|
+|阅读说明|scene_art_guide({topic: "overview" / "workflow" / "xyq" / "transfer"})|返回本技能或对应 references 正文，不访问网络。|
+|取游戏原帧|scene_art_capture({action: "before" / "control" / "after", dir, build, snapshot?})|R5 专用适配器：只读本机 8986 展示页并写入 dir/<action>/（新建目录，不覆盖）。after 需先完成选图并获准；需要 Node 侧 Playwright 与 Edge/Chromium。正式项目可另写同格式宿主适配器，工具不改游戏。|
+|做氛围对照|scene_art_workflow({action: "plan" / "attach" / "review", ...})|plan 只列任务清单（dryRun，不提交、不扣费）；attach 只登记已按授权下载的 PNG 原件（需 job/ref/png）；review 生成独立离线 HTML，不覆盖已有文件。线上生成仍走已授权的小云雀流程（references/xyq.md）。|
+|登记回改|先 scene_art_workflow({action: "draft", dir})，再人工编辑 decision.json|draft 只生成 pending 草稿；选图与批准由人判断，工具不自动批准、不改工程。|
+|实现并复核|scene_art_workflow({action: "check", dir})，review 出最终对照页|check 核对前后帧、选图和 evidence.json，只返回状态摘要；不代替实机采集、审美验收或发布。maps.mjs / paving.mjs 仍是按宿主权限接入的计算参考，不由本工具自动写场景。|
+
+工具失败统一返回 {ok:false, action, errorKind, exitCode, message}；先按 message 修正输入或素材。成功 plan/attach/check 返回的 data 即脚本原本的 JSON。所有写入限定在传入的独立工作目录，禁止把工作目录设在已封存的 run 或游戏主干里。
+
 ## 1. 冻结基线
 
 - 确认实际加载的版本和游戏相机，核对源码、资源、变更范围与可恢复快照。基线、对照、候选、参考各自分开。没有明确授权时只写独立工作目录。

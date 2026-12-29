@@ -1,6 +1,6 @@
 /**
  * 工具面板（toolbox）判据：
- * - 目录：6 组、共 42 个已注册工具成员名，OpenBone 并入骨骼动画，Tripo/小云雀不进面板；
+ * - 目录：6 组、共 45 个已注册工具成员名，OpenBone 并入骨骼动画，scene_art_* 进场景组，Tripo/小云雀不进面板；
  * - 存储：按会话只存关闭清单，默认全开，重新勾上会清掉条目，会话之间互不影响；
  * - 路由：GET state / POST toggle（单组 + 整表覆盖），x-drc-pair 与回环守卫、未知组 400；
  * - 宿主：把关闭组落成 agent.ctx.tools.restrict({ deny }) 遮罩（重新勾选撤销）、
@@ -59,16 +59,20 @@ function callRoute(
   })
 }
 
-test('目录：6 组 / 42 个已注册工具成员；OpenBone 在骨骼组；Tripo 与小云雀不在面板', () => {
+test('目录：6 组 / 45 个已注册工具成员；OpenBone 在骨骼组、scene_art_* 在场景组；Tripo 与小云雀不在面板', () => {
   assert.deepEqual(
     TOOLBOX_GROUPS.map((g) => g.id),
     ['skeletal', 'sprite', 'blender-bob', 'scene', 'vision', 'research'],
   )
   assert.equal(toolsForDisabledGroups(['skeletal']).length, 8)
   assert.equal(toolsForDisabledGroups(['sprite']).length, 24)
+  assert.equal(toolsForDisabledGroups(['scene']).length, 3)
   assert.equal(toolsForDisabledGroups(['vision']).length, 2)
   assert.equal(toolsForDisabledGroups(['research']).length, 8)
-  assert.equal(toolsForDisabledGroups(TOOLBOX_GROUPS.map((g) => g.id)).length, 42)
+  assert.equal(toolsForDisabledGroups(TOOLBOX_GROUPS.map((g) => g.id)).length, 45)
+  assert.equal(groupForTool('scene_art_workflow')?.id, 'scene')
+  assert.equal(groupForTool('scene_art_capture')?.id, 'scene')
+  assert.equal(groupForTool('scene_art_guide')?.id, 'scene')
   assert.equal(groupForTool('openbone_render')?.id, 'skeletal')
   assert.equal(groupForTool('jyc_motion_run')?.id, 'skeletal')
   assert.equal(groupForTool('sprite_t0143_verify')?.id, 'sprite')
@@ -333,9 +337,9 @@ test('宿主：关闭组 → restrict 遮罩 / 技能影子 / 提示词；重新
       '浏览器路由必须显式 anonymous',
     )
 
-    // A 初始：skeletal 的 8 个工具 deny；mainline-scene-design 技能影子；提示词含两组
+    // A 初始：skeletal 的 8 个 + scene 的 3 个工具 deny；两个场景技能影子；提示词含已关两组
     assert.equal(agentA.calls.restrict.length, 1)
-    assert.deepEqual([...agentA.calls.restrict[0]!.deny].sort(), toolsForDisabledGroups(['skeletal']).sort())
+    assert.deepEqual([...agentA.calls.restrict[0]!.deny].sort(), toolsForDisabledGroups(['skeletal', 'scene']).sort())
     assert.equal(agentA.calls.shadows.length, 2)
     assert.deepEqual(agentA.calls.shadows.map((shadow) => shadow.name), ['mainline-scene-design', 'scene-art-feedback'])
     assert.deepEqual(agentA.calls.shadows[0]!.invocation, { modelInvocable: false, userInvocable: true })
@@ -348,7 +352,7 @@ test('宿主：关闭组 → restrict 遮罩 / 技能影子 / 提示词；重新
     const toggleH = webRoutes.find((r) => r.path === TOOLBOX_TOGGLE_ROUTE)!.handler
     const stateH = webRoutes.find((r) => r.path === TOOLBOX_STATE_ROUTE)!.handler
 
-    // 重新勾选骨骼动画：旧遮罩撤销，skeletal 不再 deny（scene 无注册工具 -> 无新遮罩）
+    // 重新勾选骨骼动画：旧遮罩撤销，skeletal 不再 deny；scene 仍关着，重挂 scene_art_* 的遮罩
     const res1 = await callRoute(
       toggleH,
       'POST',
@@ -359,7 +363,8 @@ test('宿主：关闭组 → restrict 遮罩 / 技能影子 / 提示词；重新
     assert.equal(res1.status, 200)
     await flush()
     assert.equal(agentA.calls.restrictDisposed, 1)
-    assert.equal(agentA.calls.restrict.length, 1, '只剩 scene 时没有工具名可 deny，不应再挂空遮罩')
+    assert.equal(agentA.calls.restrict.length, 2, '只剩 scene 时仍应挂 scene_art_* 遮罩')
+    assert.deepEqual([...agentA.calls.restrict.at(-1)!.deny].sort(), toolsForDisabledGroups(['scene']).sort())
     assert.ok(!String((agentA.calls.prompts[0]!.text as () => string)()).includes('骨骼动画制作'))
 
     // 关闭序列帧：新遮罩含 sprite 24 个（不含 openbone），并给 dafeiyu-sprite 挂影子
@@ -372,10 +377,11 @@ test('宿主：关闭组 → restrict 遮罩 / 技能影子 / 提示词；重新
     )
     assert.equal(res2.status, 200)
     await flush()
-    assert.equal(agentA.calls.restrict.length, 2)
-    const deny2 = agentA.calls.restrict[1]!.deny
+    assert.equal(agentA.calls.restrict.length, 3)
+    const deny2 = agentA.calls.restrict.at(-1)!.deny
     assert.ok(deny2.includes('sprite_prepare'))
     assert.ok(deny2.includes('sprite_t0143_run'))
+    assert.ok(deny2.includes('scene_art_workflow'))
     assert.ok(!deny2.includes('openbone_render'))
     assert.ok(agentA.calls.shadows.some((s) => s.name === 'dafeiyu-sprite'))
 
@@ -445,8 +451,8 @@ test('宿主：关闭组 → restrict 遮罩 / 技能影子 / 提示词；重新
     handle.stop()
     assert.equal(agentB.calls.promptDisposed, 1)
     assert.equal(agentA.calls.promptDisposed, 1)
-    assert.equal(agentA.calls.restrict.length, 3, 'scene 勾回后序列帧仍关着，会重挂一份 sprite 遮罩')
-    assert.equal(agentA.calls.restrictDisposed, 3)
+    assert.equal(agentA.calls.restrict.length, 4, 'scene 勾回后序列帧仍关着，会重挂一份 sprite 遮罩')
+    assert.equal(agentA.calls.restrictDisposed, 4)
     assert.equal(listeners.get('agent/created')?.length ?? 0, 0)
     assert.equal(listeners.get('agent/disposed')?.length ?? 0, 0)
     assert.equal(listeners.get('tools/result')?.length ?? 0, 0)

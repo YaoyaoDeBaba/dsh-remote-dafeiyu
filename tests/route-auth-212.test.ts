@@ -291,6 +291,7 @@ const CALL_PATTERNS: ReadonlyArray<{ re: RegExp; kind: CallSite['kind'] }> = [
  */
 const TOOL_REGISTER_CALLS: ReadonlySet<string> = new Set([
   'groups/start.ts|definition',
+  'scene-art/start.ts|definition',
   'wechatide-probe/start.ts|definition',
   'websearch/start.ts|definition',
   'request/start.ts|definition',

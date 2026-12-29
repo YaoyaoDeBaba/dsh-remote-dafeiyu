@@ -4,6 +4,8 @@
 
 项目使用 Node 24.14.1。离线命令只依赖 Node 内置模块，需支持 `node:zlib.crc32`。不运行安装程序，不访问小云雀。`$S` 指向解压后的 `scene-art-feedback`，`$D` 是本次新建、可写、独立的工作目录。文件使用 UTF-8。将工作目录放在工具包外，避免改变验包清单。下面为 PowerShell 示例。
 
+> **在 DSH 里**：用 scene_art_guide 读本页；用 scene_art_workflow（plan/attach/review/draft/check）和 scene_art_capture（before/control/after）调用同一套脚本，参数、文件契约和边界与下面的命令行完全一致；工具只把工作目录限制为绝对路径，失败回 {ok:false, errorKind, message}。
+
 ```powershell
 $S = (Resolve-Path './scene-art-feedback').Path
 $D = (New-Item -ItemType Directory -Path '../scene-review-01' -ErrorAction Stop).FullName

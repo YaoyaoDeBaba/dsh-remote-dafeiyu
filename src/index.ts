@@ -79,6 +79,8 @@ import { startRelay, type RelayHandle } from './relay/start.js'
 // 只软探测 tools；子进程只在 platform 适配器里起（本域 core 不认 node:child_process）。
 import { startWechatIdeProbe, type WechatIdeProbeHandle } from './wechatide-probe/start.js'
 import { createWechatIdePort } from './platform/wechatide-probe.js'
+import { startSceneArt, type SceneArtHandle } from './scene-art/start.js'
+import { createSceneArtPort } from './platform/scene-art.js'
 import { startRelayHost, type RelayHostHandle } from './relayhost/start.js'
 // 序列帧精灵图（0.9.0.55 → 2026-11-16 搬去独立包 `dsh-dev-kit-dafeiyu`）：20 个工具、
 // 工具页 `/plugins/dafeiyu-sprite/`、skill 安装器全在那边；它自己领房间 `sprite`（order60）。
@@ -1444,6 +1446,8 @@ function applyInner(ctx: LooseContext, injected: Partial<PluginConfig>, clock: C
     relay?: Record<string, string>
     /** 微信开发者工具运行时读写（wechatide 域）：tools 挂没挂上、端口是不是子进程适配器。 */
     wechatide?: Record<string, string>
+    /** 关卡场景美术回改（scene-art 域）：tools 挂没挂上、端口与 guide 资产探针。 */
+    sceneArt?: Record<string, string>
     relayhost?: Record<string, string>
   } = {}
 
@@ -2203,6 +2207,28 @@ if (!hasImages && agent && typeof agent.inject === 'function' && agent.status ==
   softProbe.wechatide = wechatIdeHandle?.probe
 
   /**
+   * 关卡场景美术回改（T-0184 / scene-art-feedback）：scene_art_workflow /
+   * scene_art_capture / scene_art_guide。只读写独立工作目录，默认不启用时不影响其它域；
+   * 子进程只在 platform/scene-art.ts 适配器里创建（node workflow.mjs / capture-r5.mjs）。
+   */
+  let sceneArtHandle: SceneArtHandle | undefined
+  try {
+    sceneArtHandle = startSceneArt(ctx as never, {
+      port: createSceneArtPort({
+        scriptsDir: path.join(packageRoot(), 'assets', 'skills', 'scene-art-feedback', 'scripts'),
+      }),
+      packageRoot: packageRoot(),
+      log,
+    })
+  } catch (error) {
+    sceneArtHandle = undefined
+    log('关卡场景美术回改工具起不来（其它功能不受影响）', {
+      message: String((error as Error)?.message ?? error).slice(0, 200),
+    })
+  }
+  softProbe.sceneArt = sceneArtHandle?.probe
+
+  /**
    * 本机中继（2026-11-24）：一键部署 + 随宿主自启。
    *
    * 与别的域同一套纪律：整段包 try，起不来只是少一个能力（手机连不上自建中继），
@@ -2399,6 +2425,11 @@ if (!hasImages && agent && typeof agent.inject === 'function' && agent.status ==
       // 微信读写只有一个等 tools 的轮询定时器，同样要停（不然它能活过停机继续找 tools）。
       try {
         wechatIdeHandle?.stop()
+      } catch {
+        /* 停机动作不许拖住停机 */
+      }
+      try {
+        sceneArtHandle?.stop()
       } catch {
         /* 停机动作不许拖住停机 */
       }
